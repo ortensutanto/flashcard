@@ -5,7 +5,7 @@ import Entypo from '@expo/vector-icons/Entypo';
 interface FormInputProps {
     label: string;
     value: string;
-    onChangeText: (text: string) => void;
+    onChangeText?: (text: string) => void;
     placeholder?: string;
     isDropdown?: boolean;
     onPress?: () => void;
@@ -29,10 +29,10 @@ const FormInput: React.FC<FormInputProps> = ({
             <Container
                 onPress={onPress}
                 activeOpacity={0.7}
-                className="bg-gray-100 rounded-xl flex-row items-center border border-transparent focus:border-s-blue-400"
+                className="bg-gray-100 rounded-xl flex-row items-center border border-transparent focus:border-s-blue-400 px-4 py-3"
             >
                 {isDropdown ? (
-                    <Text className={`text-base ${value ? 'text-gray-900' : 'text-gray-400'}`}>
+                    <Text className={`text-base flex-1 ${value ? 'text-gray-900' : 'text-gray-400'}`}>
                         {value || placeholder}
                     </Text>
                 ) : (
@@ -45,7 +45,7 @@ const FormInput: React.FC<FormInputProps> = ({
                     />
                 )}
                 {isDropdown && (
-                    <Entypo name="chevron-down" size={24} color="black" />
+                    <Entypo name="chevron-down" size={24} color="black" className="ml-2" />
                 )}
             </Container>
         </View>
