@@ -325,7 +325,6 @@ const CreateCardPage = () => {
         <View className="h-20" />
       </ScrollView>
 
-      {/* Bottom Bar for Image Occlusion only */}
       {(mode === 'Image Occlusion' && !!imageUri) && (
         <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-6 py-4 flex-row items-center justify-center gap-8 shadow-lg">
           <TouchableOpacity 
@@ -343,7 +342,6 @@ const CreateCardPage = () => {
         </View>
       )}
 
-      {/* AI Modal (truncated) */}
       <Modal visible={isAiModalVisible} transparent animationType="fade">
         <View className="flex-1 bg-black/50 justify-center items-center px-6">
           <View className="bg-white w-full rounded-3xl p-6">

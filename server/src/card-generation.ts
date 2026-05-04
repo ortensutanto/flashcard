@@ -1,0 +1,90 @@
+import {createPartFromUri, GoogleGenAI, type ContentListUnion} from '@google/genai';
+import dotenv from 'dotenv';
+dotenv.config();
+
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+if (!GEMINI_API_KEY) {
+    throw new Error("Missing GEMINI_API_KEY in environment variables");
+}
+
+const ai = new GoogleGenAI({apiKey: GEMINI_API_KEY});
+
+async function generateQnA(userPrompt: string, file?: Blob) {
+    const content: ContentListUnion = [];
+    const prompt = "Create a question and answer card in the format 'Front: {Question} Back: {Answer}' based on the following prompt" + userPrompt;
+    content.push(prompt);
+
+    if (file) {
+        const uploadFile = await ai.files.upload({
+            file: file,
+        });
+        
+        let getFile = await ai.files.get({name: uploadFile.name as string});
+        while (getFile.state === 'PROCESSING') {
+            getFile = await ai.files.get({name: uploadFile.name as string});
+            console.log(`Current file status: ${getFile.state}`);
+            console.log('File is still processing, retrying in 5 seconds');
+
+            await new Promise((resolve) => {
+            setTimeout(resolve, 5000);
+            });
+        }
+        if (getFile.state === 'FAILED') {
+            throw new Error("File Processing Failed");
+        }
+
+        if (getFile.uri && getFile.mimeType) {
+            const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
+            content.push(fileContent);
+        }
+    }
+
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: content,
+    });
+
+    console.log(response.text);
+}
+
+async function generateCloze(userPrompt: string, file?: Blob) {
+    const content: ContentListUnion = [];
+    const prompt = "Create a cloze card in the format 'Lorem Ipsum {cX:{Answer}}' if there are multiple good question and answers increment X starting from 1 based on the following prompt" + userPrompt;
+    content.push(prompt);
+
+    if (file) {
+        const uploadFile = await ai.files.upload({
+            file: file,
+        });
+        
+        let getFile = await ai.files.get({name: uploadFile.name as string});
+        while (getFile.state === 'PROCESSING') {
+            getFile = await ai.files.get({name: uploadFile.name as string});
+            console.log(`Current file status: ${getFile.state}`);
+            console.log('File is still processing, retrying in 5 seconds');
+
+            await new Promise((resolve) => {
+            setTimeout(resolve, 5000);
+            });
+        }
+        if (getFile.state === 'FAILED') {
+            throw new Error("File Processing Failed");
+        }
+
+        if (getFile.uri && getFile.mimeType) {
+            const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
+            content.push(fileContent);
+        }
+    }
+
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: content,
+    });
+
+    console.log(response.text);
+}
+
+generateQnA("Question about mitochondria")
+generateCloze("Question about mitochondria")
