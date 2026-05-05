@@ -17,7 +17,7 @@ export default function Index() {
 */
 import { Link } from 'expo-router';
 import React from 'react';
-import { StyleSheet, View, Image, Dimensions } from 'react-native';
+import { StyleSheet, View, Image, Dimensions, Text } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 const { width, height } = Dimensions.get('window');
@@ -25,15 +25,18 @@ const { width, height } = Dimensions.get('window');
 const ImageOverlayPage = () => {
   return (
     <View style={styles.container}>
-	<Link href="/create-card">Create Card </Link>
+      <Link href="/create-card">Create Card </Link>
+      <Text style={{ color: 'black', fontSize: 20 }}>Split</Text>
+      <Link href="/create-card2">Create Card2 </Link>
     </View>
+
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: '#fff',
   },
   backgroundImage: {
     width: width,

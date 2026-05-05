@@ -1,4 +1,4 @@
-import {createPartFromUri, GoogleGenAI, type ContentListUnion} from '@google/genai';
+import { createPartFromUri, GoogleGenAI, type ContentListUnion } from '@google/genai';
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -8,7 +8,7 @@ if (!GEMINI_API_KEY) {
     throw new Error("Missing GEMINI_API_KEY in environment variables");
 }
 
-const ai = new GoogleGenAI({apiKey: GEMINI_API_KEY});
+const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
 
 async function generateQnA(userPrompt: string, file?: Blob) {
     const content: ContentListUnion = [];
@@ -19,15 +19,15 @@ async function generateQnA(userPrompt: string, file?: Blob) {
         const uploadFile = await ai.files.upload({
             file: file,
         });
-        
-        let getFile = await ai.files.get({name: uploadFile.name as string});
+
+        let getFile = await ai.files.get({ name: uploadFile.name as string });
         while (getFile.state === 'PROCESSING') {
-            getFile = await ai.files.get({name: uploadFile.name as string});
+            getFile = await ai.files.get({ name: uploadFile.name as string });
             console.log(`Current file status: ${getFile.state}`);
             console.log('File is still processing, retrying in 5 seconds');
 
             await new Promise((resolve) => {
-            setTimeout(resolve, 5000);
+                setTimeout(resolve, 5000);
             });
         }
         if (getFile.state === 'FAILED') {
@@ -50,22 +50,22 @@ async function generateQnA(userPrompt: string, file?: Blob) {
 
 async function generateCloze(userPrompt: string, file?: Blob) {
     const content: ContentListUnion = [];
-    const prompt = "Create a cloze card in the format 'Lorem Ipsum {cX:{Answer}}' if there are multiple good question and answers increment X starting from 1 based on the following prompt" + userPrompt;
+    const prompt = "Create a cloze card in the format 'Lorem Ipsum {{cX::Answer}}' if there are multiple good question and answers increment X starting from 1 based on the following prompt. Do not add anything else besides the sentence and the formatting." + userPrompt;
     content.push(prompt);
 
     if (file) {
         const uploadFile = await ai.files.upload({
             file: file,
         });
-        
-        let getFile = await ai.files.get({name: uploadFile.name as string});
+
+        let getFile = await ai.files.get({ name: uploadFile.name as string });
         while (getFile.state === 'PROCESSING') {
-            getFile = await ai.files.get({name: uploadFile.name as string});
+            getFile = await ai.files.get({ name: uploadFile.name as string });
             console.log(`Current file status: ${getFile.state}`);
             console.log('File is still processing, retrying in 5 seconds');
 
             await new Promise((resolve) => {
-            setTimeout(resolve, 5000);
+                setTimeout(resolve, 5000);
             });
         }
         if (getFile.state === 'FAILED') {
@@ -86,5 +86,7 @@ async function generateCloze(userPrompt: string, file?: Blob) {
     console.log(response.text);
 }
 
-generateQnA("Question about mitochondria")
-generateCloze("Question about mitochondria")
+console.log("1. QnA")
+await generateQnA("Question about mitochondria")
+console.log("2. Cloze")
+await generateCloze("Question about mitochondria")

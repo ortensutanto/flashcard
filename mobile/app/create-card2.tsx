@@ -10,6 +10,7 @@ import Fontisto from '@expo/vector-icons/Fontisto';
 import Entypo from '@expo/vector-icons/Entypo';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as ImagePicker from 'expo-image-picker';
+import * as ContextMenu from 'zeego/context-menu';
 import FormInput from '../components/form-input';
 import '../global.css';
 
@@ -42,6 +43,8 @@ const CreateCard2Page = () => {
   const [qnaFront, setQnaFront] = useState('');
   const [qnaBack, setQnaBack] = useState('');
   const [clozeText, setClozeText] = useState('');
+  const [clozeSelection, setClozeSelection] = useState({ start: 0, end: 0 });
+  const [clozeCount, setClozeCount] = useState(1);
   const [imageUri, setImageUri] = useState<string | null>(null);
 
   const pickImage = async () => {
@@ -58,6 +61,21 @@ const CreateCard2Page = () => {
   const handleAttachmentSelect = (label: string) => {
     console.log('Attachment selected:', label);
     setIsAttachmentMenuVisible(false);
+  };
+
+  const handleClozeAction = () => {
+    const { start, end } = clozeSelection;
+    if (start === end) return;
+    const before = clozeText.substring(0, start);
+    const selected = clozeText.substring(start, end);
+    const after = clozeText.substring(end);
+    setClozeText(`${before}{{c${clozeCount}::${selected}}}${after}`);
+    setClozeCount(clozeCount + 1);
+  };
+
+  const handleSelectionChange = (evt: any) => {
+    const { start, end } = evt.nativeEvent.selection;
+    setClozeSelection({ start, end });
   };
 
   const handleAiOk = () => {
@@ -91,19 +109,41 @@ const CreateCard2Page = () => {
       );
     }
 
-    const placeholder =
-      cardType === 'Cloze Deletion' ? 'Enter text for cloze deletion...' : 'Enter question...';
-    const value = cardType === 'Cloze Deletion' ? clozeText : qnaFront;
-    const setter = cardType === 'Cloze Deletion' ? setClozeText : setQnaFront;
+    if (cardType === 'Cloze Deletion') {
+      return (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>
+            <View>
+              <TextInput
+                multiline
+                className="text-base text-gray-800 min-h-[120px]"
+                placeholder="Enter text for cloze deletion..."
+                placeholderTextColor="#9CA3AF"
+                value={clozeText}
+                onChangeText={setClozeText}
+                onSelectionChange={handleSelectionChange}
+                selectionColor="#1e40af"
+                textAlignVertical="top"
+              />
+            </View>
+          </ContextMenu.Trigger>
+          <ContextMenu.Content>
+            <ContextMenu.Item key="cloze" onSelect={handleClozeAction}>
+              <ContextMenu.ItemTitle>Cloze ({`{{c${clozeCount}}}`})</ContextMenu.ItemTitle>
+            </ContextMenu.Item>
+          </ContextMenu.Content>
+        </ContextMenu.Root>
+      );
+    }
 
     return (
       <TextInput
         multiline
         className="text-base text-gray-800 min-h-[120px]"
-        placeholder={placeholder}
+        placeholder="Enter question..."
         placeholderTextColor="#9CA3AF"
-        value={value}
-        onChangeText={setter}
+        value={qnaFront}
+        onChangeText={setQnaFront}
         textAlignVertical="top"
       />
     );
