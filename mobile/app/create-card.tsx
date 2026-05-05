@@ -25,30 +25,26 @@ interface Rectangle {
 }
 
 const CreateCardPage = () => {
+  // Temporary State
   const [deck, setDeck] = useState('Deck 1');
   const [mode, setMode] = useState<CardMode>('Question and Answer');
   
-  // QnA State
   const [qnaFront, setQnaFront] = useState('');
   const [qnaBack, setQnaBack] = useState('');
   
-  // Cloze State
   const [clozeText, setClozeText] = useState('');
   const [clozeSelection, setClozeSelection] = useState({ start: 0, end: 0 });
   const [clozeCount, setClozeCount] = useState(1);
   
-  // Image Occlusion State
   const [imageUri, setImageUri] = useState<string | null>(null);
-  const [rects, setRects] = useState<Rectangle[]>([]);
-  const [currentRect, setCurrentRect] = useState<Rectangle | null>(null);
+  const [rectangles, setRectangles] = useState<Rectangle[]>([]);
+  const [currentRectangle, setCurrentRectangle] = useState<Rectangle | null>(null);
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
   const [isDrawingMode, setIsDrawingMode] = useState(false);
 
-  // Accordion State
   const [isFrontExpanded, setIsFrontExpanded] = useState(true);
   const [isBackExpanded, setIsBackExpanded] = useState(true);
 
-  // AI Modal State
   const [isAiModalVisible, setIsAiModalVisible] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiAttachment, setAiAttachment] = useState<string | null>(null);
@@ -58,7 +54,7 @@ const CreateCardPage = () => {
       onStartShouldSetPanResponder: () => mode === 'Image Occlusion' && !!imageUri && isDrawingMode,
       onPanResponderGrant: (evt) => {
         const { locationX, locationY } = evt.nativeEvent;
-        setCurrentRect({
+        setCurrentRectangle({
           x: locationX,
           y: locationY,
           width: 0,
@@ -67,26 +63,26 @@ const CreateCardPage = () => {
         });
       },
       onPanResponderMove: (evt) => {
-        if (!currentRect) return;
+        if (!currentRectangle) return;
         const { locationX, locationY } = evt.nativeEvent;
-        setCurrentRect({
-          ...currentRect,
-          width: locationX - currentRect.x,
-          height: locationY - currentRect.y,
+        setCurrentRectangle({
+          ...currentRectangle,
+          width: locationX - currentRectangle.x,
+          height: locationY - currentRectangle.y,
         });
       },
       onPanResponderRelease: () => {
-        if (currentRect && Math.abs(currentRect.width) > 5 && Math.abs(currentRect.height) > 5) {
+        if (currentRectangle && Math.abs(currentRectangle.width) > 5 && Math.abs(currentRectangle.height) > 5) {
           const normalized = {
-            ...currentRect,
-            x: currentRect.width < 0 ? currentRect.x + currentRect.width : currentRect.x,
-            y: currentRect.height < 0 ? currentRect.y + currentRect.height : currentRect.y,
-            width: Math.abs(currentRect.width),
-            height: Math.abs(currentRect.height),
+            ...currentRectangle,
+            x: currentRectangle.width < 0 ? currentRectangle.x + currentRectangle.width : currentRectangle.x,
+            y: currentRectangle.height < 0 ? currentRectangle.y + currentRectangle.height : currentRectangle.y,
+            width: Math.abs(currentRectangle.width),
+            height: Math.abs(currentRectangle.height),
           };
-          setRects([...rects, normalized]);
+          setRectangles([...rectangles, normalized]);
         }
-        setCurrentRect(null);
+        setCurrentRectangle(null);
       },
     })
   ).current;
@@ -106,7 +102,7 @@ const CreateCardPage = () => {
         width: containerWidth,
         height: result.assets[0].height * scale,
       });
-      setRects([]);
+      setRectangles([]);
     }
   };
 
@@ -215,7 +211,7 @@ const CreateCardPage = () => {
                       resizeMode="contain"
                     />
                     <Svg style={StyleSheet.absoluteFill}>
-                      {rects.map((r) => (
+                      {rectangles.map((r) => (
                         <Rect
                           key={r.id}
                           x={r.x}
@@ -227,12 +223,12 @@ const CreateCardPage = () => {
                           strokeWidth="1"
                         />
                       ))}
-                      {currentRect && (
+                      {currentRectangle && (
                         <Rect
-                          x={currentRect.width < 0 ? currentRect.x + currentRect.width : currentRect.x}
-                          y={currentRect.height < 0 ? currentRect.y + currentRect.height : currentRect.y}
-                          width={Math.abs(currentRect.width)}
-                          height={Math.abs(currentRect.height)}
+                          x={currentRectangle.width < 0 ? currentRectangle.x + currentRectangle.width : currentRectangle.x}
+                          y={currentRectangle.height < 0 ? currentRectangle.y + currentRectangle.height : currentRectangle.y}
+                          width={Math.abs(currentRectangle.width)}
+                          height={Math.abs(currentRectangle.height)}
                           fill="rgba(30, 64, 175, 0.3)"
                           stroke="#1e40af"
                           strokeWidth="1"
@@ -334,7 +330,7 @@ const CreateCardPage = () => {
             <MaterialCommunityIcons name="rectangle-outline" size={28} color={isDrawingMode ? "white" : "black"} />
           </TouchableOpacity>
           <TouchableOpacity 
-            onPress={() => setRects([])}
+            onPress={() => setRectangles([])}
             className="p-3 rounded-xl bg-gray-100"
           >
             <Ionicons name="trash" size={28} color="red" />
