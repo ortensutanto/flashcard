@@ -1,11 +1,4 @@
 // app/create-card.tsx
-// Perubahan dari versi lama:
-//  1. Import useImageOcclusion + ImageOcclusion component
-//  2. State baru: originalImageSize, aiBoxes, currentBoxes, isGenerating, isSaving
-//  3. handleAiGenerate → panggil generateBoxes() untuk mode Image Occlusion
-//  4. handleSave (tombol ✓) → panggil saveCard()
-//  5. renderFront Image Occlusion → pakai <ImageOcclusion> bukan SVG inline
-//  6. Modal AI diberi placeholder text sesuai mode
 
 import { Stack } from 'expo-router';
 import React, { useState, useRef } from 'react';
@@ -16,7 +9,6 @@ import {
   Text,
   TextInput,
   Dimensions,
-  PanResponder,
   ScrollView,
   Modal,
   Alert,
@@ -31,7 +23,6 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ContextMenu from 'zeego/context-menu';
 import FormInput from '../components/form-input';
 
-// ── TAMBAHAN BARU ──
 import ImageOcclusion from '../components/ImageOcclusion';
 import { useImageOcclusion, OcclusionBox } from '../hooks/useImageOcclusion';
 
@@ -41,6 +32,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 type CardMode = 'Question and Answer' | 'Cloze Deletion' | 'Image Occlusion';
 
 const CreateCardPage = () => {
+  // Temporary State
   const [deck, setDeck] = useState('Deck 1');
   const [mode, setMode] = useState<CardMode>('Question and Answer');
 
@@ -55,23 +47,17 @@ const CreateCardPage = () => {
 
   // Image Occlusion State
   const [imageUri, setImageUri] = useState<string | null>(null);
-  // ── TAMBAHAN: simpan dimensi asli untuk viewBox SVG yang akurat
   const [originalImageSize, setOriginalImageSize] = useState({ width: 1, height: 1 });
-  // ── TAMBAHAN: kotak dari AI
   const [aiBoxes, setAiBoxes] = useState<OcclusionBox[]>([]);
-  // ── TAMBAHAN: gabungan AI + manual, dikirim dari komponen ImageOcclusion
   const [currentBoxes, setCurrentBoxes] = useState<OcclusionBox[]>([]);
   const [isDrawingMode, setIsDrawingMode] = useState(false);
 
-  // Accordion State
   const [isFrontExpanded, setIsFrontExpanded] = useState(true);
   const [isBackExpanded, setIsBackExpanded] = useState(true);
 
-  // AI Modal State
   const [isAiModalVisible, setIsAiModalVisible] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
 
-  // ── TAMBAHAN: hook untuk AI + database
   const { generateBoxes, saveCard, isGenerating, isSaving, error, clearError } =
     useImageOcclusion();
 
@@ -79,13 +65,12 @@ const CreateCardPage = () => {
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: false, // false agar koordinat tidak geser
+      allowsEditing: false,
       quality: 1,
     });
     if (!result.canceled) {
       const asset = result.assets[0];
       setImageUri(asset.uri);
-      // ── TAMBAHAN: simpan dimensi asli
       setOriginalImageSize({ width: asset.width, height: asset.height });
       setAiBoxes([]);
       setCurrentBoxes([]);
@@ -104,7 +89,6 @@ const CreateCardPage = () => {
   };
 
   // ── AI Generate ───────────────────────────────────────────────────────────
-  // ── DIUBAH: sekarang memanggil generateBoxes() untuk Image Occlusion
   const handleAiGenerate = async () => {
     if (!aiPrompt.trim()) {
       Alert.alert('Prompt kosong', 'Masukkan deskripsi elemen yang ingin disembunyikan.');
@@ -139,7 +123,6 @@ const CreateCardPage = () => {
   };
 
   // ── Save ──────────────────────────────────────────────────────────────────
-  // ── TAMBAHAN: tombol ✓ sekarang menyimpan ke database
   const handleSave = async () => {
     if (mode === 'Image Occlusion') {
       if (!imageUri) { Alert.alert('Gambar belum dipilih'); return; }
@@ -228,11 +211,10 @@ const CreateCardPage = () => {
               </ContextMenu.Root>
             )}
 
-            {/* ── Image Occlusion ── DIUBAH: pakai komponen ImageOcclusion */}
+            {/* Image Occlusion */}
             {mode === 'Image Occlusion' && (
               <>
                 {!imageUri ? (
-                  /* Placeholder — sama persis dengan tampilan di screenshot */
                   <TouchableOpacity
                     onPress={pickImage}
                     className="h-40 border-2 border-dashed border-gray-300 rounded-xl flex items-center justify-center"
@@ -241,7 +223,6 @@ const CreateCardPage = () => {
                   </TouchableOpacity>
                 ) : (
                   <>
-                    {/* Komponen ImageOcclusion */}
                     <ImageOcclusion
                       imageUri={imageUri}
                       imageWidth={originalImageSize.width}
@@ -302,7 +283,6 @@ const CreateCardPage = () => {
   // ── Render Back ───────────────────────────────────────────────────────────
   const renderBack = () => {
     if (mode === 'Cloze Deletion') return null;
-    // Image Occlusion tidak butuh "Back" section
     if (mode === 'Image Occlusion') return null;
 
     return (
@@ -340,7 +320,6 @@ const CreateCardPage = () => {
               <TouchableOpacity onPress={() => console.log('Preview')}>
                 <Fontisto name="eye" size={24} color="black" />
               </TouchableOpacity>
-              {/* ── DIUBAH: tombol ✓ sekarang memanggil handleSave() */}
               <TouchableOpacity onPress={handleSave} disabled={isSaving}>
                 {isSaving
                   ? <ActivityIndicator size="small" color="#1e40af" />
@@ -373,7 +352,7 @@ const CreateCardPage = () => {
           </View>
         </View>
 
-        {/* Tombol AI Generate — sama persis dengan screenshot */}
+        {/* Tombol AI Generate */}
         <TouchableOpacity
           className="bg-blue-800 flex-row items-center justify-center py-4 rounded-xl mt-2 mb-6"
           onPress={() => { clearError(); setIsAiModalVisible(true); }}
@@ -393,7 +372,7 @@ const CreateCardPage = () => {
         <View className="h-20" />
       </ScrollView>
 
-      {/* Bottom Toolbar untuk Image Occlusion — sama dengan versi lama */}
+      {/* Bottom Toolbar untuk Image Occlusion */}
       {mode === 'Image Occlusion' && !!imageUri && (
         <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-6 py-4 flex-row items-center justify-center gap-8 shadow-lg">
           {/* Toggle drawing mode */}
@@ -426,13 +405,12 @@ const CreateCardPage = () => {
         </View>
       )}
 
-      {/* ── AI Modal — sama persis dengan screenshot (judul "AI Generate", input "Prompt") */}
+      {/* AI Modal */}
       <Modal visible={isAiModalVisible} transparent animationType="fade">
         <View className="flex-1 bg-black/50 justify-center items-center px-6">
           <View className="bg-white w-full rounded-3xl p-6">
             <Text className="text-blue-900 text-2xl font-bold mb-6 text-center">AI Generate</Text>
 
-            {/* Placeholder prompt berbeda sesuai mode */}
             <FormInput
               label="Prompt"
               value={aiPrompt}
