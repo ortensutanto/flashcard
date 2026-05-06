@@ -1,0 +1,384 @@
+import { Stack } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity, ScrollView,
+  Modal, Image, StyleSheet,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import Fontisto from '@expo/vector-icons/Fontisto';
+import Entypo from '@expo/vector-icons/Entypo';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import * as ImagePicker from 'expo-image-picker';
+import * as ContextMenu from 'zeego/context-menu';
+import FormInput from '../components/form-input';
+import '../global.css';
+
+type CardMode = 'Question and Answer' | 'Cloze Deletion' | 'Image Occlusion';
+
+const CARD_TYPES: CardMode[] = ['Question and Answer', 'Cloze Deletion', 'Image Occlusion'];
+
+const ATTACHMENT_OPTIONS = [
+  { label: 'Photo / Image', icon: 'image-outline' as const },
+  { label: 'PDF Document', icon: 'document-text-outline' as const },
+  { label: 'PowerPoint', icon: 'easel-outline' as const },
+  { label: 'File / Other', icon: 'attach-outline' as const },
+];
+
+const generateWithAI = (cardType: CardMode) => {
+  console.log('generateWithAI called with type:', cardType);
+};
+
+const CreateCard2Page = () => {
+  const [deck, setDeck] = useState('');
+  const [cardType, setCardType] = useState<CardMode>('Question and Answer');
+  const [isTypeModalVisible, setIsTypeModalVisible] = useState(false);
+  const [isAiModalVisible, setIsAiModalVisible] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [isAttachmentMenuVisible, setIsAttachmentMenuVisible] = useState(false);
+
+  const [isFrontExpanded, setIsFrontExpanded] = useState(true);
+  const [isBackExpanded, setIsBackExpanded] = useState(true);
+
+  const [qnaFront, setQnaFront] = useState('');
+  const [qnaBack, setQnaBack] = useState('');
+  const [clozeText, setClozeText] = useState('');
+  const [clozeSelection, setClozeSelection] = useState({ start: 0, end: 0 });
+  const [clozeCount, setClozeCount] = useState(1);
+  const [imageUri, setImageUri] = useState<string | null>(null);
+
+  const pickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 1,
+    });
+    if (!result.canceled) {
+      setImageUri(result.assets[0].uri);
+    }
+  };
+
+  const handleAttachmentSelect = (label: string) => {
+    console.log('Attachment selected:', label);
+    setIsAttachmentMenuVisible(false);
+  };
+
+  const handleClozeAction = () => {
+    const { start, end } = clozeSelection;
+    if (start === end) return;
+    const before = clozeText.substring(0, start);
+    const selected = clozeText.substring(start, end);
+    const after = clozeText.substring(end);
+    setClozeText(`${before}{{c${clozeCount}::${selected}}}${after}`);
+    setClozeCount(clozeCount + 1);
+  };
+
+  const handleSelectionChange = (evt: any) => {
+    const { start, end } = evt.nativeEvent.selection;
+    setClozeSelection({ start, end });
+  };
+
+  const handleAiOk = () => {
+    generateWithAI(cardType);
+    setIsAiModalVisible(false);
+    setAiPrompt('');
+  };
+
+  const renderFrontContent = () => {
+    if (cardType === 'Image Occlusion') {
+      return (
+        <TouchableOpacity
+          onPress={pickImage}
+          className={`border-2 border-dashed rounded-2xl items-center justify-center ${imageUri ? 'border-transparent' : 'border-gray-300'}`}
+          style={{ minHeight: 180 }}
+          activeOpacity={0.7}
+        >
+          {imageUri ? (
+            <Image
+              source={{ uri: imageUri }}
+              style={{ width: '100%', height: 220, borderRadius: 16 }}
+              resizeMode="contain"
+            />
+          ) : (
+            <View className="items-center gap-2 py-10">
+              <Ionicons name="image-outline" size={40} color="#9CA3AF" />
+              <Text className="text-gray-400 text-base">Tap to select an image</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      );
+    }
+
+    if (cardType === 'Cloze Deletion') {
+      return (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>
+            <View>
+              <TextInput
+                multiline
+                className="text-base text-gray-800 min-h-[120px]"
+                placeholder="Enter text for cloze deletion..."
+                placeholderTextColor="#9CA3AF"
+                value={clozeText}
+                onChangeText={setClozeText}
+                onSelectionChange={handleSelectionChange}
+                selectionColor="#1e40af"
+                textAlignVertical="top"
+              />
+            </View>
+          </ContextMenu.Trigger>
+          <ContextMenu.Content>
+            <ContextMenu.Item key="cloze" onSelect={handleClozeAction}>
+              <ContextMenu.ItemTitle>Cloze ({`{{c${clozeCount}}}`})</ContextMenu.ItemTitle>
+            </ContextMenu.Item>
+          </ContextMenu.Content>
+        </ContextMenu.Root>
+      );
+    }
+
+    return (
+      <TextInput
+        multiline
+        className="text-base text-gray-800 min-h-[120px]"
+        placeholder="Enter question..."
+        placeholderTextColor="#9CA3AF"
+        value={qnaFront}
+        onChangeText={setQnaFront}
+        textAlignVertical="top"
+      />
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
+      <Stack.Screen
+        options={{
+          title: 'Create Card',
+          headerRight: () => (
+            <View className="flex-row items-center gap-2">
+              <TouchableOpacity onPress={() => console.log('Preview')}>
+                <Fontisto name="eye" size={22} color="black" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => console.log('Save')}>
+                <Ionicons name="checkmark-sharp" size={24} color="black" />
+              </TouchableOpacity>
+            </View>
+          ),
+        }}
+      />
+
+      <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false}>
+        <FormInput
+          label="Deck"
+          value={deck}
+          onChangeText={setDeck}
+          placeholder="Enter deck name"
+        />
+
+        <FormInput
+          label="Type"
+          value={cardType}
+          isDropdown
+          onPress={() => setIsTypeModalVisible(true)}
+        />
+
+        <FormInput
+          label="Tags"
+          value=""
+          isDropdown
+          onPress={() => console.log('Tags modal (not implemented)')}
+          placeholder="Select tags"
+        />
+
+        <TouchableOpacity
+          className="bg-blue-800 flex-row items-center justify-center py-4 rounded-2xl mt-2 mb-6"
+          activeOpacity={0.85}
+          onPress={() => setIsAiModalVisible(true)}
+        >
+          <Ionicons name="sparkles" size={22} color="white" />
+          <Text className="text-white font-bold ml-2 text-base">Generate With AI</Text>
+        </TouchableOpacity>
+
+        <View className="bg-white rounded-2xl mb-4 overflow-hidden" style={styles.card}>
+          <TouchableOpacity
+            onPress={() => setIsFrontExpanded(!isFrontExpanded)}
+            className="flex-row justify-between items-center px-5 py-4"
+            activeOpacity={0.7}
+          >
+            <Text className="text-blue-900 text-lg font-bold">
+              {cardType === 'Image Occlusion' ? 'Front (Image)' : 'Front'}
+            </Text>
+            <View className="flex-row items-center gap-3">
+              {cardType === 'Image Occlusion' && imageUri && (
+                <TouchableOpacity
+                  onPress={pickImage}
+                  className="bg-blue-100 p-2 rounded-lg"
+                >
+                  <Ionicons name="image-outline" size={18} color="#1e40af" />
+                </TouchableOpacity>
+              )}
+              <Entypo
+                name={isFrontExpanded ? 'chevron-up' : 'chevron-down'}
+                size={22}
+                color="#1e3a8a"
+              />
+            </View>
+          </TouchableOpacity>
+          {isFrontExpanded && (
+            <View className="px-5 pb-5">{renderFrontContent()}</View>
+          )}
+        </View>
+
+        {cardType === 'Question and Answer' && (
+          <View className="bg-white rounded-2xl mb-10 overflow-hidden" style={styles.card}>
+            <TouchableOpacity
+              onPress={() => setIsBackExpanded(!isBackExpanded)}
+              className="flex-row justify-between items-center px-5 py-4"
+              activeOpacity={0.7}
+            >
+              <Text className="text-blue-900 text-lg font-bold">Back</Text>
+              <Entypo
+                name={isBackExpanded ? 'chevron-up' : 'chevron-down'}
+                size={22}
+                color="#1e3a8a"
+              />
+            </TouchableOpacity>
+            {isBackExpanded && (
+              <View className="px-5 pb-5">
+                <TextInput
+                  multiline
+                  className="text-base text-gray-800 min-h-[120px]"
+                  placeholder="Enter answer..."
+                  placeholderTextColor="#9CA3AF"
+                  value={qnaBack}
+                  onChangeText={setQnaBack}
+                  textAlignVertical="top"
+                />
+              </View>
+            )}
+          </View>
+        )}
+
+        <View className="h-8" />
+      </ScrollView>
+
+      <Modal visible={isTypeModalVisible} transparent animationType="slide">
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={() => setIsTypeModalVisible(false)}
+        />
+        <View className="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl px-6 pt-4 pb-10">
+          <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
+          <Text className="text-blue-900 text-lg font-bold mb-4">Select Type</Text>
+          {CARD_TYPES.map((type) => (
+            <TouchableOpacity
+              key={type}
+              onPress={() => {
+                setCardType(type);
+                setIsTypeModalVisible(false);
+              }}
+              className={`flex-row items-center justify-between px-4 py-4 rounded-xl mb-2 ${cardType === type ? 'bg-blue-50 border border-blue-200' : 'bg-gray-50'}`}
+              activeOpacity={0.7}
+            >
+              <Text className={`text-base font-semibold ${cardType === type ? 'text-blue-800' : 'text-gray-700'}`}>
+                {type}
+              </Text>
+              {cardType === type && (
+                <Ionicons name="checkmark-circle" size={22} color="#1d4ed8" />
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+      </Modal>
+
+      <Modal visible={isAiModalVisible} transparent animationType="fade">
+        <View style={styles.backdrop} className="justify-center items-center px-6">
+          <View className="bg-white w-full rounded-3xl p-6">
+            <Text className="text-blue-900 text-xl font-bold mb-5">Generate With AI</Text>
+
+            <View className="bg-gray-100 rounded-2xl px-4 py-3 flex-row items-end gap-3">
+              <TextInput
+                className="flex-1 text-base text-gray-800 max-h-32"
+                placeholder="Enter a prompt..."
+                placeholderTextColor="#9CA3AF"
+                value={aiPrompt}
+                onChangeText={setAiPrompt}
+                multiline
+                textAlignVertical="top"
+              />
+              <TouchableOpacity
+                onPress={() => setIsAttachmentMenuVisible(true)}
+                className="pb-0.5"
+              >
+                <Ionicons name="attach" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <View className="flex-row justify-end gap-3 mt-6">
+              <TouchableOpacity
+                onPress={() => {
+                  setIsAiModalVisible(false);
+                  setAiPrompt('');
+                }}
+                className="px-5 py-2.5 rounded-xl bg-gray-100"
+                activeOpacity={0.7}
+              >
+                <Text className="text-gray-700 font-semibold">Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleAiOk}
+                className="px-6 py-2.5 rounded-xl bg-blue-800"
+                activeOpacity={0.85}
+              >
+                <Text className="text-white font-semibold">OK</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={isAttachmentMenuVisible} transparent animationType="slide">
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={() => setIsAttachmentMenuVisible(false)}
+        />
+        <View className="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl px-6 pt-4 pb-10">
+          <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
+          <Text className="text-blue-900 text-lg font-bold mb-4">Add Attachment</Text>
+          {ATTACHMENT_OPTIONS.map((opt) => (
+            <TouchableOpacity
+              key={opt.label}
+              onPress={() => handleAttachmentSelect(opt.label)}
+              className="flex-row items-center gap-4 px-4 py-4 rounded-xl mb-2 bg-gray-50"
+              activeOpacity={0.7}
+            >
+              <View className="bg-blue-100 p-2 rounded-lg">
+                <Ionicons name={opt.icon} size={20} color="#1d4ed8" />
+              </View>
+              <Text className="text-base text-gray-700 font-medium">{opt.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F9FAFB' },
+  card: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+});
+
+export default CreateCard2Page;

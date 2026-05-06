@@ -9,6 +9,7 @@ export default function RootLayout() {
 	  >
 		<Stack.Screen name="index" options={{title: 'Test Image'}} />
 		<Stack.Screen name="create-card" options={{title: 'Create Card'}} />
+		<Stack.Screen name="create-card2" options={{title: 'Create Card'}} />
 	  </Stack>
   );
 }
