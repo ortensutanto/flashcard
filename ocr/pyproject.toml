@@ -1,0 +1,12 @@
+["./tesseract.py".project]
+name = "ocr"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi[standard]>=0.136.1",
+    "opencv-python>=4.13.0.92",
+    "pillow>=12.2.0",
+    "pytesseract>=0.3.13",
+]

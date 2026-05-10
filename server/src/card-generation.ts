@@ -1,6 +1,4 @@
 import { createPartFromUri, GoogleGenAI, type ContentListUnion } from '@google/genai';
-import dotenv from 'dotenv';
-dotenv.config();
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -10,7 +8,7 @@ if (!GEMINI_API_KEY) {
 
 const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
 
-async function generateQnA(userPrompt: string, file?: Blob) {
+export async function generateQnA(userPrompt: string, file?: Blob) {
     const content: ContentListUnion = [];
     const prompt = "Create a question and answer card in the format 'Front: {Question} Back: {Answer}' based on the following prompt" + userPrompt;
     content.push(prompt);
@@ -45,10 +43,10 @@ async function generateQnA(userPrompt: string, file?: Blob) {
         contents: content,
     });
 
-    console.log(response.text);
+	return response.text;
 }
 
-async function generateCloze(userPrompt: string, file?: Blob) {
+export async function generateCloze(userPrompt: string, file?: Blob) {
     const content: ContentListUnion = [];
     const prompt = "Create a cloze card in the format 'Lorem Ipsum {{cX::Answer}}' if there are multiple good question and answers increment X starting from 1 based on the following prompt. Do not add anything else besides the sentence and the formatting." + userPrompt;
     content.push(prompt);
@@ -83,10 +81,6 @@ async function generateCloze(userPrompt: string, file?: Blob) {
         contents: content,
     });
 
-    console.log(response.text);
+	return response.text;
 }
 
-console.log("1. QnA")
-await generateQnA("Question about mitochondria")
-console.log("2. Cloze")
-await generateCloze("Question about mitochondria")
