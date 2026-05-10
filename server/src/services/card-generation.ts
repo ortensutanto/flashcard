@@ -1,4 +1,5 @@
 import { createPartFromUri, GoogleGenAI, type ContentListUnion } from '@google/genai';
+import * as PaddleOCR from '../api/paddle-ocr.js';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -84,3 +85,23 @@ export async function generateCloze(userPrompt: string, file?: Blob) {
 	return response.text;
 }
 
+export async function imageOcclusionLink(filePath: string) {
+	// temp any
+	const paddleResponse: any = await PaddleOCR.getOCR(filePath);
+
+	const outerData = JSON.parse(paddleResponse);
+	const ocrData = outerData.result;
+
+
+	const { width, height } = ocrData.dataInfo;
+
+	const polys: number[][][] = ocrData.ocrResults[0].prunedResult.dt_polys;
+
+	const polygons = polys.map((poly) => 
+	   poly.map(([x, y]) => `${x},${y}`).join(" "));
+
+	return {
+		dimensions: { width, height },
+		polygons: polygons
+	};
+}
