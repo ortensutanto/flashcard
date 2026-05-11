@@ -1,13 +1,19 @@
 import express from "express";
 import * as CardGeneration from "./services/card-generation.js";
-import * as PaddleOCR from "./api/paddle-ocr.js";
+import multer from "multer";
 
 const app = express();
 const PORT = 4000;
 
+// RAM
+const memoryUpload = multer({ storage: multer.memoryStorage() });
+
+// Temp Files
+const diskUpload = multer({ dest: '/tmp/uploads/' });
+
 app.use(express.json());
 
-app.post("/generate/qna", async(req, res) => {
+app.post("/generate/qna", memoryUpload.single("file"), async(req, res) => {
 	try {
         const { prompt } = req.body;
         
@@ -15,14 +21,14 @@ app.post("/generate/qna", async(req, res) => {
             return res.status(400).json({ error: "Prompt is required" });
         }
 
-        const result = await CardGeneration.generateQnA(prompt);
+        const result = await CardGeneration.generateQnA(prompt, req.file);
         res.json({ success: true, data: result });
     } catch (error: any) {
         res.status(500).json({ error: error.message });
     }
 })
 
-app.post('/generate/cloze', async (req, res) => {
+app.post('/generate/cloze', memoryUpload.single("file"), async (req, res) => {
     try {
         const { prompt } = req.body;
         
@@ -30,7 +36,7 @@ app.post('/generate/cloze', async (req, res) => {
             return res.status(400).json({ error: "Prompt is required" });
         }
 
-        const result = await CardGeneration.generateCloze(prompt);
+        const result = await CardGeneration.generateCloze(prompt, req.file);
         res.json({ success: true, data: result });
     } catch (error: any) {
         res.status(500).json({ error: error.message });
@@ -38,13 +44,18 @@ app.post('/generate/cloze', async (req, res) => {
 });
 
 // temp any
-app.post('/ocr/paddle', async (req: any, res: any) => {
+app.post('/ocr/paddle', diskUpload.single("file"), async (req: any, res: any) => {
 	try {
-		if (!req.body) {
+		if (!req.file && !req.body) {
 			return res.status(400).json({ error: "No image file provided" });
 		}
 
-		const filePath = req.body.path;
+		let filePath = ""
+		if (req.file) {
+			filePath = req.file.path;
+		} else {
+			filePath = req.body.path;
+		}
 
 		const result = await CardGeneration.imageOcclusionLink(filePath);
 

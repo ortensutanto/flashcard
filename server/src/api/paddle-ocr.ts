@@ -10,7 +10,6 @@ export async function getOCR(filePath: string) {
 	const MODEL = "PP-OCRv5";
 	const headers = {
 		"Authorization": `bearer ${process.env.PADDLE_OCR_TOKEN}`,
-		"Content-Type": "application/json"
 	}
 	const optionalPayload = {
 		"useDocOrientationClassify": false,
@@ -29,7 +28,7 @@ export async function getOCR(filePath: string) {
 			const response = await fetch(JOB_URL, {
 				method: "POST",
 				body: JSON.stringify(payload),
-				headers: headers
+				headers: { ...headers, "Content-Type": "application/json" }
 			});
 			// temp any
 			const result = (await response.json()) as any;
@@ -47,15 +46,17 @@ export async function getOCR(filePath: string) {
 			// Image / File
 			const fileBuffer = await readFile(filePath);
 			const fileBlob = new Blob([fileBuffer]);
-			form.append('file', fileBlob);
+			// const fileBlob = fileBuffer.toString('base64');
+			form.append('file', fileBlob, path.basename(filePath));
 
 			const response = await fetch(JOB_URL, {
 				method: "POST",
 				body: form,
 				headers: headers
 			});
-			const result = (await response.json()) as PaddleOCRJobResponse;
-			jobId = result.jobId;
+			const result = (await response.json()) as any;
+			console.log(result);
+			jobId = result.data.jobId;
 		}
 
 		console.log(`Job submitted successfuly. Job ID: ${jobId}`);
@@ -85,9 +86,12 @@ export async function getOCR(filePath: string) {
 			const jsonResponse = await fetch(jsonUrl);
 			const text = await jsonResponse.text();
 			const lines = text.trim().split('\n');
+			// Exists check maybe change
+			if (lines[0]) {
+				return JSON.parse(lines[0]);
+			}
 
-			return lines;
-
+			/*
 			await ensureDir(outputDir);
 			let pageNum = 0;
 
@@ -106,6 +110,7 @@ export async function getOCR(filePath: string) {
 					pageNum++;
 				}
 			}
+			*/
 		}
 	} catch (error) {
 		console.error("OCR Error:", error instanceof Error ? error.message : error);
