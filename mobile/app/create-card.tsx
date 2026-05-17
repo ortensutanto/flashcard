@@ -20,7 +20,7 @@ import Fontisto from '@expo/vector-icons/Fontisto';
 import Entypo from '@expo/vector-icons/Entypo';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as ImagePicker from 'expo-image-picker';
-import * as ContextMenu from 'zeego/context-menu';
+// import * as ContextMenu from 'zeego/context-menu';
 import FormInput from '../components/form-input';
 
 import ImageOcclusion from '../components/ImageOcclusion';

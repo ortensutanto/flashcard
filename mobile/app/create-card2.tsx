@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView,
-  Modal, Image, StyleSheet,
+  Modal, Image, StyleSheet, Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -10,9 +10,13 @@ import Fontisto from '@expo/vector-icons/Fontisto';
 import Entypo from '@expo/vector-icons/Entypo';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as ImagePicker from 'expo-image-picker';
-import * as ContextMenu from 'zeego/context-menu';
+// import * as ContextMenu from 'zeego/context-menu';
 import FormInput from '../components/form-input';
 import '../global.css';
+
+const api_url = "https://e1ba-2001-448a-20b1-238-48e-a87-a58c-ff27.ngrok-free.app";
+// const api_url = "http://192.168.100.116:4000";
+
 
 type CardMode = 'Question and Answer' | 'Cloze Deletion' | 'Image Occlusion';
 
@@ -25,9 +29,8 @@ const ATTACHMENT_OPTIONS = [
   { label: 'File / Other', icon: 'attach-outline' as const },
 ];
 
-const generateWithAI = (cardType: CardMode) => {
-  console.log('generateWithAI called with type:', cardType);
-};
+
+
 
 const CreateCard2Page = () => {
   const [deck, setDeck] = useState('');
@@ -35,6 +38,7 @@ const CreateCard2Page = () => {
   const [isTypeModalVisible, setIsTypeModalVisible] = useState(false);
   const [isAiModalVisible, setIsAiModalVisible] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
+  const [aiAttachment, setAiAttachment] = useState<{ uri: string; name: string; type: string } | null>(null);
   const [isAttachmentMenuVisible, setIsAttachmentMenuVisible] = useState(false);
 
   const [isFrontExpanded, setIsFrontExpanded] = useState(true);
@@ -46,6 +50,143 @@ const CreateCard2Page = () => {
   const [clozeSelection, setClozeSelection] = useState({ start: 0, end: 0 });
   const [clozeCount, setClozeCount] = useState(1);
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const generateWithAI = async (type: CardMode, prompt: string, attachment: any) => {
+    console.log('generateWithAI called with type:', type);
+
+    if (type === 'Question and Answer') {
+      await generateQna(
+        prompt,
+        attachment?.uri || '',
+        attachment?.name || 'file',
+        attachment?.type || 'application/octet-stream'
+      );
+    } else if (type === 'Cloze Deletion') {
+      await generateCloze(
+        prompt,
+        attachment?.uri || '',
+        attachment?.name || 'file',
+        attachment?.type || 'application/octet-stream'
+      );
+    } else if (type === 'Image Occlusion') {
+      await generateImageOcclusion(
+        attachment?.uri || imageUri || '',
+        attachment?.name || 'image.jpg',
+        attachment?.type || 'image/jpeg'
+      );
+    } else {
+      console.log(`AI generation for ${type} not yet implemented`);
+    }
+  };
+
+  const generateQna = async (prompt: string, fileUri: string, fileName: string, fileType: string) => {
+    const formData = new FormData();
+
+    formData.append("prompt", prompt);
+
+    if (fileUri && fileUri.trim() !== '') {
+      formData.append("file", {
+        uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
+        name: fileName,
+        type: fileType
+      } as any);
+    }
+
+    console.log(formData);
+    try {
+      const response = await fetch(api_url + "/generate/qna", {
+        method: "POST",
+        headers: {
+          "Accept": "application/json"
+        },
+        body: formData
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        // Maybe add a previous state
+        setQnaFront(result.data.front);
+        setQnaBack(result.data.back);
+      }
+    } catch (error: any) {
+      console.log("Full Fetch Error:", error);
+      console.log("Error Message:", error.message);
+    }
+  }
+
+  const generateCloze = async (prompt: string, fileUri: string, fileName: string, fileType: string) => {
+    const formData = new FormData();
+
+    formData.append("prompt", prompt);
+
+    if (fileUri && fileUri.trim() !== '') {
+      formData.append("file", {
+        uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
+        name: fileName,
+        type: fileType
+      } as any);
+    }
+
+    console.log(formData);
+    try {
+      const response = await fetch(api_url + "/generate/cloze", {
+        method: "POST",
+        headers: {
+          "Accept": "application/json"
+        },
+        body: formData
+      });
+
+      const result = await response.json();
+      console.log(result);
+      if (response.ok) {
+        setClozeText(result.data.front);
+      }
+    } catch (error: any) {
+      console.log("Full Fetch Error:", error);
+      console.log("Error Message:", error.message);
+    }
+  }
+
+  const generateImageOcclusion = async (fileUri: string, fileName: string, fileType: string) => {
+    const formData = new FormData();
+
+    if (fileUri && fileUri.trim() !== '') {
+      formData.append("file", {
+        uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
+        name: fileName,
+        type: fileType
+      } as any);
+    } else {
+      console.log("No file provided for image occlusion");
+      return;
+    }
+
+    console.log(formData);
+    try {
+      const response = await fetch(api_url + "/ocr/paddle", {
+        method: "POST",
+        headers: {
+          "Accept": "application/json"
+        },
+        body: formData
+      });
+
+      const result = await response.json();
+      console.log("Image Occlusion Data:", result);
+
+      if (response.ok) {
+        if (result.data && result.data.ocrImage) {
+          setImageUri(result.data.ocrImage);
+        } else {
+          setImageUri(fileUri);
+        }
+      }
+    } catch (error: any) {
+      console.log("Full Fetch Error:", error);
+      console.log("Error Message:", error.message);
+    }
+  }
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -58,9 +199,27 @@ const CreateCard2Page = () => {
     }
   };
 
-  const handleAttachmentSelect = (label: string) => {
-    console.log('Attachment selected:', label);
+  const handleAttachmentSelect = async (label: string) => {
     setIsAttachmentMenuVisible(false);
+
+    if (label === 'Photo / Image') {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 1,
+      });
+
+      if (!result.canceled) {
+        setAiAttachment({
+          uri: result.assets[0].uri,
+          name: result.assets[0].fileName || 'image.jpg',
+          type: 'image/jpeg'
+        });
+      }
+    } else {
+      // Placeholder for other file types
+      console.log('Attachment selected:', label);
+    }
   };
 
   const handleClozeAction = () => {
@@ -79,9 +238,10 @@ const CreateCard2Page = () => {
   };
 
   const handleAiOk = () => {
-    generateWithAI(cardType);
+    generateWithAI(cardType, aiPrompt, aiAttachment);
     setIsAiModalVisible(false);
     setAiPrompt('');
+    setAiAttachment(null);
   };
 
   const renderFrontContent = () => {
@@ -109,6 +269,7 @@ const CreateCard2Page = () => {
       );
     }
 
+    /*
     if (cardType === 'Cloze Deletion') {
       return (
         <ContextMenu.Root>
@@ -133,6 +294,25 @@ const CreateCard2Page = () => {
             </ContextMenu.Item>
           </ContextMenu.Content>
         </ContextMenu.Root>
+      );
+    }
+    */
+
+    if (cardType === 'Cloze Deletion') {
+      return (
+        <View>
+          <TextInput
+            multiline
+            className="text-base text-gray-800 min-h-[120px]"
+            placeholder="Enter text for cloze deletion..."
+            placeholderTextColor="#9CA3AF"
+            value={clozeText}
+            onChangeText={setClozeText}
+            onSelectionChange={handleSelectionChange}
+            selectionColor="#1e40af"
+            textAlignVertical="top"
+          />
+        </View>
       );
     }
 
@@ -309,11 +489,26 @@ const CreateCard2Page = () => {
               />
               <TouchableOpacity
                 onPress={() => setIsAttachmentMenuVisible(true)}
-                className="pb-0.5"
+                className="pb-0.5 relative"
               >
-                <Ionicons name="attach" size={24} color="#6B7280" />
+                <Ionicons name="attach" size={24} color={aiAttachment ? "#1e40af" : "#6B7280"} />
+                {aiAttachment && (
+                  <View className="absolute -top-1 -right-1 bg-blue-600 w-3 h-3 rounded-full border-2 border-white" />
+                )}
               </TouchableOpacity>
             </View>
+
+            {aiAttachment && (
+              <View className="mt-2 flex-row items-center bg-blue-50 px-3 py-2 rounded-xl">
+                <Ionicons name="document-outline" size={16} color="#1e40af" />
+                <Text className="text-blue-800 text-xs ml-2 flex-1" numberOfLines={1}>
+                  {aiAttachment.name}
+                </Text>
+                <TouchableOpacity onPress={() => setAiAttachment(null)}>
+                  <Ionicons name="close-circle" size={18} color="#1e40af" />
+                </TouchableOpacity>
+              </View>
+            )}
 
             <View className="flex-row justify-end gap-3 mt-6">
               <TouchableOpacity

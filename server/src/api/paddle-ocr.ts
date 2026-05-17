@@ -70,16 +70,16 @@ export async function getOCR(filePath: string) {
 			const state = pollResult.data.state;
 
 			if (state === 'pending') {
-                console.log("Status: Pending...");
-            } else if (state === 'running') {
-                console.log("Status: Running...");
-            } else if (state === 'done') {
-                console.log("Job completed successfully.");
-                jsonUrl = pollResult.data.resultUrl.jsonUrl;
-                break;
-            } else if (state === 'failed') {
-                throw new Error(`OCR Job Failed: ${pollResult.data.errorMsg}`);
-            }
+				console.log("Status: Pending...");
+			} else if (state === 'running') {
+				console.log("Status: Running...");
+			} else if (state === 'done') {
+				console.log("Job completed successfully.");
+				jsonUrl = pollResult.data.resultUrl.jsonUrl;
+				break;
+			} else if (state === 'failed') {
+				throw new Error(`OCR Job Failed: ${pollResult.data.errorMsg}`);
+			}
 
 			await new Promise(resolve => setTimeout(resolve, 5000)); // Set delay before next poll
 		} if (jsonUrl) {

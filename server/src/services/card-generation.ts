@@ -12,15 +12,31 @@ const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
 
 export async function generateQnA(userPrompt: string, file?: any) {
     const content: ContentListUnion = [];
-    const prompt = "Create a question and answer card in the format 'Front: {Question} Back: {Answer}' based on the following prompt" + userPrompt;
+    // const prompt = "Create a question and answer card in the format 'Front: {Question} Back: {Answer}' based on the following prompt" + userPrompt;
+    const systemPrompt = `You are a strict JSON generation API. Your task is to create a question and answer card based on the user prompt provided below.
+
+    ### Output Format Rules:
+    1. Respond ONLY with a valid, raw JSON object. 
+    2. Do NOT wrap the JSON in markdown code blocks (e.g., do NOT use \`\`\`json or \`\`\`).
+    3. Do NOT include any conversational text, explanations, or notes.
+    4. The JSON must exactly match this schema:
+    {
+    "front": "The question or prompt for the front of the card",
+    "back": "The answer or explanation for the back of the card"
+    }
+
+    ### Input Prompt:
+    `
+
+    const prompt = systemPrompt + userPrompt;
     content.push(prompt);
 
     if (file) {
-		const blob = new Blob([file.buffer], { type: file.mimeType });
+        const blob = new Blob([file.buffer], { type: file.mimeType });
 
         const uploadFile = await ai.files.upload({
             file: blob,
-			config: { displayName: file.originalname }
+            config: { displayName: file.originalname }
         });
 
         let getFile = await ai.files.get({ name: uploadFile.name as string });
@@ -48,20 +64,45 @@ export async function generateQnA(userPrompt: string, file?: any) {
         contents: content,
     });
 
-	return response.text;
+    if (response.text != null) {
+        const responseJson = JSON.parse(response.text);
+        return responseJson;
+    } else {
+        throw new Error("No response from LLM");
+    }
 }
 
 export async function generateCloze(userPrompt: string, file?: any) {
     const content: ContentListUnion = [];
-    const prompt = "Create a cloze card in the format 'Lorem Ipsum {{cX::Answer}}' if there are multiple good question and answers increment X starting from 1 based on the following prompt. Do not add anything else besides the sentence and the formatting." + userPrompt;
+
+    const systemPrompt = `
+    You are a strict JSON generation API. Your task is to create a cloze card based on the user prompt provided below.
+
+    ### Output Format Rules:
+    1. Respond ONLY with a valid, raw JSON object. 
+    2. Do NOT wrap the JSON in markdown code blocks (e.g., do NOT use \`\`\`json or \`\`\`).
+    3. Do NOT include any conversational text, explanations, or notes.
+    4. The JSON must exactly match this schema:
+    {
+    "front": "String containing the text and cloze deletions"
+    }
+
+    ### Cloze Deletion Rules:
+    - Format clozes exactly as: {{cX::Answer}}
+    - If there are multiple good questions/answers that are NOT related to each other, increment X starting from 1 (e.g., {{c1::Answer}}, {{c2::Different Answer}}).
+    - If the questions/answers ARE related to each other, use the same X value (e.g., {{c1::First Part}}, {{c1::Second Part}}).
+
+    ### Input Prompt:`
+
+    const prompt = systemPrompt + userPrompt;
     content.push(prompt);
 
     if (file) {
-		const blob = new Blob([file.buffer], { type: file.mimeType });
+        const blob = new Blob([file.buffer], { type: file.mimeType });
 
         const uploadFile = await ai.files.upload({
             file: blob,
-			config: { displayName: file.originalname }
+            config: { displayName: file.originalname }
         });
 
         let getFile = await ai.files.get({ name: uploadFile.name as string });
@@ -89,36 +130,42 @@ export async function generateCloze(userPrompt: string, file?: any) {
         contents: content,
     });
 
-	return response.text;
+    if (response.text != null) {
+        const responseJson = JSON.parse(response.text);
+        return responseJson;
+    } else {
+        throw new Error("No response from LLM");
+    }
 }
 
 export async function imageOcclusionLink(filePath: string) {
-	// temp any
-	try {
-		const paddleResponse: any = await PaddleOCR.getOCR(filePath);
+    // temp any
+    try {
+        const paddleResponse: any = await PaddleOCR.getOCR(filePath);
 
-		const ocrData = paddleResponse.result;
+        const ocrData = paddleResponse.result;
 
-		const { width, height } = ocrData.dataInfo;
+        const { width, height } = ocrData.dataInfo;
 
-		const polys: number[][][] = ocrData.ocrResults[0].prunedResult.dt_polys;
+        const polys: number[][][] = ocrData.ocrResults[0].prunedResult.dt_polys;
 
-		const polygons = polys.map((poly) => 
-		   poly.map(([x, y]) => `${x},${y}`).join(" "));
+        const polygons = polys.map((poly) =>
+            poly.map(([x, y]) => `${x},${y}`).join(" "));
 
-		if (fs.existsSync(filePath)) {
-			fs.unlinkSync(filePath);
-		}
+        if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+        }
 
-		return {
-			dimensions: { width, height },
-			polygons: polygons
-		};
+        return {
+            dimensions: { width, height },
+            polygons: polygons,
+            ocrImage: ocrData.ocrResults[0].ocrImage
+        };
 
-	} catch (error) {
-		if (fs.existsSync(filePath)) {
-			fs.unlinkSync(filePath);
-		}
-		throw error;
-	}
+    } catch (error) {
+        if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+        }
+        throw error;
+    }
 }
