@@ -1,6 +1,7 @@
 import express from "express";
 import * as CardGeneration from "./services/card-generation.js";
 import multer from "multer";
+import prisma from "./lib/prisma.js";
 
 const app = express();
 const PORT = 4000;
@@ -35,9 +36,19 @@ app.post("/generate/qna", memoryUpload.single("file"), async (req, res) => {
         }
 
         const result = await CardGeneration.generateQnA(prompt, req.file);
+
+        const card = await prisma.card.create({
+            data: {
+                type: 'QNA',
+                front: result.front,
+                back: result.back,
+            }
+        });
+
         res.json({
             success: true,
             data: {
+                id: card.id,
                 front: result.front,
                 back: result.back
             }
@@ -56,9 +67,18 @@ app.post('/generate/cloze', memoryUpload.single("file"), async (req, res) => {
         }
 
         const result = await CardGeneration.generateCloze(prompt, req.file);
+
+        const card = await prisma.card.create({
+            data: {
+                type: 'CLOZE',
+                front: result.front,
+            }
+        });
+
         res.json({
             success: true,
             data: {
+                id: card.id,
                 front: result.front
             }
         });
@@ -83,9 +103,23 @@ app.post('/ocr/paddle', diskUpload.single("file"), async (req: any, res: any) =>
 
         const result = await CardGeneration.imageOcclusionLink(filePath);
 
+        const card = await prisma.card.create({
+            data: {
+                type: 'IMAGE_OCCLUSION',
+                front: '',
+                occlusionBoxes: {
+                    create: result.polygons.map((points: string) => ({ points }))
+                }
+            },
+            include: { occlusionBoxes: true }
+        });
+
         res.status(200).json({
             message: "OCR Processing Complete",
-            data: result
+            data: {
+                id: card.id,
+                ...result
+            }
         });
     } catch (error) {
         console.error(error);

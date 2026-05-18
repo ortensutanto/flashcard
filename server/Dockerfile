@@ -29,6 +29,7 @@ RUN --mount=type=bind,source=package.json,target=package.json \
     --mount=type=cache,target=/root/.npm \
     npm ci --omit=dev
 
+
 ################################################################################
 # Create a stage for building the application.
 FROM deps as build
@@ -39,6 +40,9 @@ RUN --mount=type=bind,source=package.json,target=package.json \
     --mount=type=bind,source=package-lock.json,target=package-lock.json \
     --mount=type=cache,target=/root/.npm \
     npm ci
+
+COPY prisma ./prisma/
+RUN npx prisma generate
 
 # Copy the rest of the source files into the image.
 COPY . .
@@ -64,6 +68,8 @@ COPY package.json .
 COPY --from=deps /usr/src/app/node_modules ./node_modules
 COPY --from=build /usr/src/app/dist/ ./dist/
 
+COPY --from=build /usr/src/app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=build /usr/src/app/node_modules/@prisma/client ./node_modules/@prisma/client
 
 # Expose the port that the application listens on.
 EXPOSE 4000

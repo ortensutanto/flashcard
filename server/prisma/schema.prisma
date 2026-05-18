@@ -1,0 +1,37 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CardType {
+  QNA
+  CLOZE
+  IMAGE_OCCLUSION
+}
+
+model Card {
+  id        String     @id @default(uuid())
+  type      CardType
+  front     String
+  back      String?
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  occlusionBoxes OcclusionBox[]
+
+  @@map("cards")
+}
+
+model OcclusionBox {
+  id     String @id @default(uuid())
+  cardId String @map("card_id")
+  // SVG polygon coordinates stored as a string, e.g. "102,45 250,45 250,80 102,80"
+  points String
+
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@map("occlusion_boxes")
+}
