@@ -14,8 +14,7 @@ import * as ImagePicker from 'expo-image-picker';
 import FormInput from '../components/form-input';
 import '../global.css';
 
-const api_url = "https://e1ba-2001-448a-20b1-238-48e-a87-a58c-ff27.ngrok-free.app";
-// const api_url = "http://192.168.100.116:4000";
+const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 
 
 type CardMode = 'Question and Answer' | 'Cloze Deletion' | 'Image Occlusion';

@@ -42,6 +42,10 @@ RUN --mount=type=bind,source=package.json,target=package.json \
 
 # Copy the rest of the source files into the image.
 COPY . .
+
+# Generate the Prisma client.
+RUN npx prisma generate
+
 # Run the build script.
 RUN npm run build
 
@@ -62,6 +66,8 @@ COPY package.json .
 # Copy the production dependencies from the deps stage and also
 # the built application from the build stage into the image.
 COPY --from=deps /usr/src/app/node_modules ./node_modules
+COPY --from=build /usr/src/app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=build /usr/src/app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=build /usr/src/app/dist/ ./dist/
 
 

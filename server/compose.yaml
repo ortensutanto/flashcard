@@ -13,20 +13,28 @@ services:
       context: .
     environment:
       NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:flashcardDbPassword@db:5432/flashcard
     ports:
       - 4000:4000
     env_file:
       - .env
-
-# The commented out section below is an example of how to define a PostgreSQL
-# database that your application can use. `depends_on` tells Docker Compose to
-# start the database before your application. The `db-data` volume persists the
-# database data between container restarts. The `db-password` secret is used
-# to set the database password. You must create `db/password.txt` and add
-# a password of your choosing to it before running `docker-compose up`.
     depends_on:
       db:
         condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+
+  db-migrate:
+    build:
+      context: .
+      target: build
+    environment:
+      DATABASE_URL: postgresql://postgres:flashcardDbPassword@db:5432/flashcard
+    command: npx prisma db push
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
     image: postgres
     restart: always
@@ -38,9 +46,9 @@ services:
     environment:
       - POSTGRES_DB=flashcard
       - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
-      - GEMINI_API_KEY=AIzaSyDgCDqTeNrycVxbXNEDTa7aOKCWCub2Wnk
-    expose:
-      - 5432
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    ports:
+      - 5432:5432
     healthcheck:
       test: [ "CMD", "pg_isready" ]
       interval: 10s
