@@ -10,8 +10,10 @@ import Fontisto from '@expo/vector-icons/Fontisto';
 import Entypo from '@expo/vector-icons/Entypo';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 // import * as ContextMenu from 'zeego/context-menu';
 import FormInput from '../components/form-input';
+import ImageOcclusion from '../components/ImageOcclusion';
 import '../global.css';
 
 const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
@@ -49,6 +51,49 @@ const CreateCard2Page = () => {
   const [clozeSelection, setClozeSelection] = useState({ start: 0, end: 0 });
   const [clozeCount, setClozeCount] = useState(1);
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
+  const [polygons, setPolygons] = useState<string[]>([]);
+
+  const handleSave = async () => {
+    const typeMap: Record<CardMode, string> = {
+      'Question and Answer': 'QNA',
+      'Cloze Deletion': 'CLOZE',
+      'Image Occlusion': 'IMAGE_OCCLUSION',
+    };
+
+    const payload: any = {
+      type: typeMap[cardType],
+      data: {},
+    };
+
+    if (cardType === 'Question and Answer') {
+      payload.data.front = qnaFront;
+      payload.data.back = qnaBack;
+    } else if (cardType === 'Cloze Deletion') {
+      payload.data.front = clozeText;
+    } else if (cardType === 'Image Occlusion') {
+      payload.data.front = '';
+      payload.data.occlusionBoxes = polygons;
+    }
+
+    try {
+      const response = await fetch(`${api_url}/cards`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+      if (response.ok) {
+        alert('Card saved successfully!');
+      } else {
+        alert(`Error saving card: ${result.error}`);
+      }
+    } catch (error: any) {
+      alert(`Network error: ${error.message}`);
+    }
+  };
+
   const generateWithAI = async (type: CardMode, prompt: string, attachment: any) => {
     console.log('generateWithAI called with type:', type);
 
@@ -175,10 +220,12 @@ const CreateCard2Page = () => {
       console.log("Image Occlusion Data:", result);
 
       if (response.ok) {
-        if (result.data && result.data.ocrImage) {
-          setImageUri(result.data.ocrImage);
-        } else {
-          setImageUri(fileUri);
+        setImageUri(fileUri);
+        if (result.data && result.data.dimensions) {
+          setImageDimensions(result.data.dimensions);
+        }
+        if (result.data && result.data.polygons) {
+          setPolygons(result.data.polygons);
         }
       }
     } catch (error: any) {
@@ -195,6 +242,10 @@ const CreateCard2Page = () => {
     });
     if (!result.canceled) {
       setImageUri(result.assets[0].uri);
+      setImageDimensions({
+        width: result.assets[0].width,
+        height: result.assets[0].height
+      });
     }
   };
 
@@ -216,8 +267,20 @@ const CreateCard2Page = () => {
         });
       }
     } else {
-      // Placeholder for other file types
-      console.log('Attachment selected:', label);
+      const result = await DocumentPicker.getDocumentAsync({
+        type: label === 'PDF Document' ? 'application/pdf' :
+          label === 'PowerPoint' ? ['application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'] :
+            '*/*',
+      });
+
+      if (!result.canceled) {
+        const file = result.assets[0];
+        setAiAttachment({
+          uri: file.uri,
+          name: file.name,
+          type: file.mimeType || 'application/octet-stream'
+        });
+      }
     }
   };
 
@@ -253,10 +316,11 @@ const CreateCard2Page = () => {
           activeOpacity={0.7}
         >
           {imageUri ? (
-            <Image
-              source={{ uri: imageUri }}
-              style={{ width: '100%', height: 220, borderRadius: 16 }}
-              resizeMode="contain"
+            <ImageOcclusion
+              imageUri={imageUri}
+              imageWidth={imageDimensions.width}
+              imageHeight={imageDimensions.height}
+              polygons={polygons}
             />
           ) : (
             <View className="items-center gap-2 py-10">
@@ -338,7 +402,7 @@ const CreateCard2Page = () => {
               <TouchableOpacity onPress={() => console.log('Preview')}>
                 <Fontisto name="eye" size={22} color="black" />
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => console.log('Save')}>
+              <TouchableOpacity onPress={handleSave}>
                 <Ionicons name="checkmark-sharp" size={24} color="black" />
               </TouchableOpacity>
             </View>

@@ -32,28 +32,32 @@ export async function generateQnA(userPrompt: string, file?: any) {
     content.push(prompt);
 
     if (file) {
-        const blob = new Blob([file.buffer], { type: file.mimeType });
+        console.log(`[File Processing] Received: ${file.originalname} (${file.mimetype})`);
+        const blob = new Blob([file.buffer], { type: file.mimetype });
 
+        console.log(`[File Processing] Uploading to Gemini...`);
         const uploadFile = await ai.files.upload({
             file: blob,
             config: { displayName: file.originalname }
         });
+        console.log(`[File Processing] Uploaded: ${uploadFile.name}`);
 
         let getFile = await ai.files.get({ name: uploadFile.name as string });
         while (getFile.state === 'PROCESSING') {
             getFile = await ai.files.get({ name: uploadFile.name as string });
-            console.log(`Current file status: ${getFile.state}`);
-            console.log('File is still processing, retrying in 5 seconds');
+            console.log(`[File Processing] Status: ${getFile.state}`);
 
             await new Promise((resolve) => {
                 setTimeout(resolve, 5000);
             });
         }
         if (getFile.state === 'FAILED') {
+            console.error(`[File Processing] Failed for ${file.originalname}`);
             throw new Error("File Processing Failed");
         }
 
         if (getFile.uri && getFile.mimeType) {
+            console.log(`[File Processing] Ready: ${getFile.uri}`);
             const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
             content.push(fileContent);
         }
@@ -98,28 +102,32 @@ export async function generateCloze(userPrompt: string, file?: any) {
     content.push(prompt);
 
     if (file) {
-        const blob = new Blob([file.buffer], { type: file.mimeType });
+        console.log(`[File Processing] Received: ${file.originalname} (${file.mimetype})`);
+        const blob = new Blob([file.buffer], { type: file.mimetype });
 
+        console.log(`[File Processing] Uploading to Gemini...`);
         const uploadFile = await ai.files.upload({
             file: blob,
             config: { displayName: file.originalname }
         });
+        console.log(`[File Processing] Uploaded: ${uploadFile.name}`);
 
         let getFile = await ai.files.get({ name: uploadFile.name as string });
         while (getFile.state === 'PROCESSING') {
             getFile = await ai.files.get({ name: uploadFile.name as string });
-            console.log(`Current file status: ${getFile.state}`);
-            console.log('File is still processing, retrying in 5 seconds');
+            console.log(`[File Processing] Status: ${getFile.state}`);
 
             await new Promise((resolve) => {
                 setTimeout(resolve, 5000);
             });
         }
         if (getFile.state === 'FAILED') {
+            console.error(`[File Processing] Failed for ${file.originalname}`);
             throw new Error("File Processing Failed");
         }
 
         if (getFile.uri && getFile.mimeType) {
+            console.log(`[File Processing] Ready: ${getFile.uri}`);
             const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
             content.push(fileContent);
         }
