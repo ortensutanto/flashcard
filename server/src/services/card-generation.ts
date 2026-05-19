@@ -11,15 +11,17 @@ if (!GEMINI_API_KEY) {
 const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
 
 export async function generateQnA(userPrompt: string, file?: any) {
-    const content: ContentListUnion = [];
-    // const prompt = "Create a question and answer card in the format 'Front: {Question} Back: {Answer}' based on the following prompt" + userPrompt;
-    const systemPrompt = `You are a strict JSON generation API. Your task is to create a question and answer card based on the user prompt provided below.
+    try {
+        const content: ContentListUnion = [];
+        // const prompt = "Create a question and answer card in the format 'Front: {Question} Back: {Answer}' based on the following prompt" + userPrompt;
+        const systemPrompt = `You are a strict JSON generation API. Your task is to create a question and answer card based on the user prompt provided below.
 
     ### Output Format Rules:
     1. Respond ONLY with a valid, raw JSON object. 
     2. Do NOT wrap the JSON in markdown code blocks (e.g., do NOT use \`\`\`json or \`\`\`).
-    3. Do NOT include any conversational text, explanations, or notes.
-    4. The JSON must exactly match this schema:
+    3. Once again DO NOT I repeat DO NOT surround the JSON with backticks. DO NOT wrap it in markdown. PAY ATTENTION DO NOT WRAP IN MARKDOWN
+    4. Do NOT include any conversational text, explanations, or notes.
+    5. The JSON must exactly match this schema:
     {
     "front": "The question or prompt for the front of the card",
     "back": "The answer or explanation for the back of the card"
@@ -28,58 +30,75 @@ export async function generateQnA(userPrompt: string, file?: any) {
     ### Input Prompt:
     `
 
-    const prompt = systemPrompt + userPrompt;
-    content.push(prompt);
+        const prompt = systemPrompt + userPrompt;
+        content.push(prompt);
 
-    if (file) {
-        console.log(`[File Processing] Received: ${file.originalname} (${file.mimetype})`);
-        const blob = new Blob([file.buffer], { type: file.mimetype });
+        if (file) {
+            console.log(`[generateQnA] [File Processing] Received: ${file.originalname} (${file.mimetype})`);
+            const blob = new Blob([file.buffer], { type: file.mimetype });
 
-        console.log(`[File Processing] Uploading to Gemini...`);
-        const uploadFile = await ai.files.upload({
-            file: blob,
-            config: { displayName: file.originalname }
-        });
-        console.log(`[File Processing] Uploaded: ${uploadFile.name}`);
-
-        let getFile = await ai.files.get({ name: uploadFile.name as string });
-        while (getFile.state === 'PROCESSING') {
-            getFile = await ai.files.get({ name: uploadFile.name as string });
-            console.log(`[File Processing] Status: ${getFile.state}`);
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 5000);
+            console.log(`[generateQnA] [File Processing] Uploading to Gemini...`);
+            const uploadFile = await ai.files.upload({
+                file: blob,
+                config: { displayName: file.originalname }
+            }).catch(err => {
+                console.error(`[generateQnA] [File Upload] Failed:`, err);
+                throw new Error("File Upload Failed");
             });
-        }
-        if (getFile.state === 'FAILED') {
-            console.error(`[File Processing] Failed for ${file.originalname}`);
-            throw new Error("File Processing Failed");
+            console.log(`[generateQnA] [File Processing] Uploaded: ${uploadFile.name}`);
+
+            let getFile = await ai.files.get({ name: uploadFile.name as string });
+            while (getFile.state === 'PROCESSING') {
+                getFile = await ai.files.get({ name: uploadFile.name as string });
+                console.log(`[generateQnA] [File Processing] Status: ${getFile.state}`);
+
+                await new Promise((resolve) => {
+                    setTimeout(resolve, 5000);
+                });
+            }
+            if (getFile.state === 'FAILED') {
+                console.error(`[generateQnA] [File Processing] Failed for ${file.originalname}`);
+                throw new Error("File Processing Failed");
+            }
+
+            if (getFile.uri && getFile.mimeType) {
+                console.log(`[generateQnA] [File Processing] Ready: ${getFile.uri}`);
+                const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
+                content.push(fileContent);
+            }
         }
 
-        if (getFile.uri && getFile.mimeType) {
-            console.log(`[File Processing] Ready: ${getFile.uri}`);
-            const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
-            content.push(fileContent);
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: content,
+        }).catch(err => {
+            console.error(`[generateQnA] [Content Generation] Failed:`, err);
+            throw err;
+        });
+
+        if (response.text != null) {
+            try {
+                const responseJson = JSON.parse(response.text);
+                return responseJson;
+            } catch (parseError) {
+                console.error(`[generateQnA] [JSON Parse] Failed to parse LLM response:`, response.text);
+                throw new Error("Invalid JSON response from LLM");
+            }
+        } else {
+            console.error(`[generateQnA] [Content Generation] No text in response`);
+            throw new Error("No response from LLM");
         }
-    }
-
-    const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: content,
-    });
-
-    if (response.text != null) {
-        const responseJson = JSON.parse(response.text);
-        return responseJson;
-    } else {
-        throw new Error("No response from LLM");
+    } catch (error) {
+        console.error(`[generateQnA] Error:`, error);
+        throw error;
     }
 }
 
 export async function generateCloze(userPrompt: string, file?: any) {
-    const content: ContentListUnion = [];
+    try {
+        const content: ContentListUnion = [];
 
-    const systemPrompt = `
+        const systemPrompt = `
     You are a strict JSON generation API. Your task is to create a cloze card based on the user prompt provided below.
 
     ### Output Format Rules:
@@ -98,51 +117,67 @@ export async function generateCloze(userPrompt: string, file?: any) {
 
     ### Input Prompt:`
 
-    const prompt = systemPrompt + userPrompt;
-    content.push(prompt);
+        const prompt = systemPrompt + userPrompt;
+        content.push(prompt);
 
-    if (file) {
-        console.log(`[File Processing] Received: ${file.originalname} (${file.mimetype})`);
-        const blob = new Blob([file.buffer], { type: file.mimetype });
+        if (file) {
+            console.log(`[generateCloze] [File Processing] Received: ${file.originalname} (${file.mimetype})`);
+            const blob = new Blob([file.buffer], { type: file.mimetype });
 
-        console.log(`[File Processing] Uploading to Gemini...`);
-        const uploadFile = await ai.files.upload({
-            file: blob,
-            config: { displayName: file.originalname }
-        });
-        console.log(`[File Processing] Uploaded: ${uploadFile.name}`);
-
-        let getFile = await ai.files.get({ name: uploadFile.name as string });
-        while (getFile.state === 'PROCESSING') {
-            getFile = await ai.files.get({ name: uploadFile.name as string });
-            console.log(`[File Processing] Status: ${getFile.state}`);
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 5000);
+            console.log(`[generateCloze] [File Processing] Uploading to Gemini...`);
+            const uploadFile = await ai.files.upload({
+                file: blob,
+                config: { displayName: file.originalname }
+            }).catch(err => {
+                console.error(`[generateCloze] [File Upload] Failed:`, err);
+                throw new Error("File Upload Failed");
             });
-        }
-        if (getFile.state === 'FAILED') {
-            console.error(`[File Processing] Failed for ${file.originalname}`);
-            throw new Error("File Processing Failed");
+            console.log(`[generateCloze] [File Processing] Uploaded: ${uploadFile.name}`);
+
+            let getFile = await ai.files.get({ name: uploadFile.name as string });
+            while (getFile.state === 'PROCESSING') {
+                getFile = await ai.files.get({ name: uploadFile.name as string });
+                console.log(`[generateCloze] [File Processing] Status: ${getFile.state}`);
+
+                await new Promise((resolve) => {
+                    setTimeout(resolve, 5000);
+                });
+            }
+            if (getFile.state === 'FAILED') {
+                console.error(`[generateCloze] [File Processing] Failed for ${file.originalname}`);
+                throw new Error("File Processing Failed");
+            }
+
+            if (getFile.uri && getFile.mimeType) {
+                console.log(`[generateCloze] [File Processing] Ready: ${getFile.uri}`);
+                const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
+                content.push(fileContent);
+            }
         }
 
-        if (getFile.uri && getFile.mimeType) {
-            console.log(`[File Processing] Ready: ${getFile.uri}`);
-            const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
-            content.push(fileContent);
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: content,
+        }).catch(err => {
+            console.error(`[generateCloze] [Content Generation] Failed:`, err);
+            throw err;
+        });
+
+        if (response.text != null) {
+            try {
+                const responseJson = JSON.parse(response.text);
+                return responseJson;
+            } catch (parseError) {
+                console.error(`[generateCloze] [JSON Parse] Failed to parse LLM response:`, response.text);
+                throw new Error("Invalid JSON response from LLM");
+            }
+        } else {
+            console.error(`[generateCloze] [Content Generation] No text in response`);
+            throw new Error("No response from LLM");
         }
-    }
-
-    const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: content,
-    });
-
-    if (response.text != null) {
-        const responseJson = JSON.parse(response.text);
-        return responseJson;
-    } else {
-        throw new Error("No response from LLM");
+    } catch (error) {
+        console.error(`[generateCloze] Error:`, error);
+        throw error;
     }
 }
 

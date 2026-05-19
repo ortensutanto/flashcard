@@ -375,6 +375,16 @@ const CreateCard2Page = () => {
             selectionColor="#1e40af"
             textAlignVertical="top"
           />
+          <View className="flex-row justify-end mt-2">
+            <TouchableOpacity
+              onPress={handleClozeAction}
+              className="bg-blue-100 px-4 py-2 rounded-xl flex-row items-center"
+              activeOpacity={0.7}
+            >
+              <MaterialCommunityIcons name="format-color-highlight" size={20} color="#1e40af" />
+              <Text className="text-blue-800 font-bold ml-2">Cloze</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       );
     }
