@@ -1,15 +1,23 @@
 import { Stack } from "expo-router";
+import { SQLiteProvider } from "expo-sqlite";
+import { initializeDatabase } from "@/db/schema";
 
 export default function RootLayout() {
-  return (
-	  <Stack
-		screenOptions={{
-			headerShadowVisible: false,
-		}}
-	  >
-		<Stack.Screen name="index" options={{title: 'Test Image'}} />
-		<Stack.Screen name="create-card" options={{title: 'Create Card'}} />
-		<Stack.Screen name="create-card2" options={{title: 'Create Card'}} />
-	  </Stack>
-  );
+	return (
+		<SQLiteProvider
+			databaseName="flashcard"
+			onInit={initializeDatabase}
+		>
+
+			<Stack
+				screenOptions={{
+					headerShadowVisible: false,
+				}}
+			>
+				<Stack.Screen name="index" options={{ title: 'Test Image' }} />
+				<Stack.Screen name="create-card" options={{ title: 'Create Card' }} />
+				<Stack.Screen name="create-card2" options={{ title: 'Create Card' }} />
+			</Stack>
+		</SQLiteProvider>
+	);
 }

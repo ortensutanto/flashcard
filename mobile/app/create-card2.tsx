@@ -15,9 +15,9 @@ import * as DocumentPicker from 'expo-document-picker';
 import FormInput from '../components/form-input';
 import ImageOcclusion from '../components/ImageOcclusion';
 import '../global.css';
+import { useSQLiteContext } from 'expo-sqlite';
 
 const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
-
 
 type CardMode = 'Question and Answer' | 'Cloze Deletion' | 'Image Occlusion';
 
@@ -29,9 +29,6 @@ const ATTACHMENT_OPTIONS = [
   { label: 'PowerPoint', icon: 'easel-outline' as const },
   { label: 'File / Other', icon: 'attach-outline' as const },
 ];
-
-
-
 
 const CreateCard2Page = () => {
   const [deck, setDeck] = useState('');
@@ -53,6 +50,8 @@ const CreateCard2Page = () => {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
   const [polygons, setPolygons] = useState<string[]>([]);
+
+  const db = useSQLiteContext();
 
   const handleSave = async () => {
     const typeMap: Record<CardMode, string> = {
@@ -77,6 +76,7 @@ const CreateCard2Page = () => {
     }
 
     try {
+      /*
       const response = await fetch(`${api_url}/cards`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -89,6 +89,7 @@ const CreateCard2Page = () => {
       } else {
         alert(`Error saving card: ${result.error}`);
       }
+      */
     } catch (error: any) {
       alert(`Network error: ${error.message}`);
     }

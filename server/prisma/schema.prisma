@@ -6,31 +6,58 @@ datasource db {
   provider = "postgresql"
 }
 
-enum CardType {
-  QNA
-  CLOZE
-  IMAGE_OCCLUSION
+model Deck {
+  id        String   @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String   @db.VarChar(255)
+  updatedAt BigInt   @map("updated_at")
+  isDeleted Boolean  @default(false) @map("is_deleted")
+  cards     Card[]
+
+  @@id([id, userId])
+  @@map("decks")
 }
 
 model Card {
-  id        String     @id @default(uuid())
-  type      CardType
-  front     String
-  back      String?
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime   @updatedAt @map("updated_at")
+  id               String      @db.Uuid
+  userId           String      @map("user_id") @db.Uuid
+  deckId           String      @map("deck_id") @db.Uuid
+  cardType         String      @map("card_type") @db.VarChar(50)
+  activeClozeIndex Int         @default(0) @map("active_cloze_index")
+  payload          Json
+  due              DateTime    @db.Timestamptz
+  stability        Float
+  difficulty       Float
+  elapsedDays      Int         @map("elapsed_days")
+  scheduledDays    Int         @map("scheduled_days")
+  reps             Int
+  lapses           Int
+  state            Int
+  lastReview       DateTime?   @map("last_review") @db.Timestamptz
+  updatedAt        BigInt      @map("updated_at")
+  isDeleted        Boolean     @default(false) @map("is_deleted")
+  deck             Deck        @relation(fields: [deckId, userId], references: [id, userId], onDelete: Cascade)
+  reviewLogs       ReviewLog[]
 
-  occlusionBoxes OcclusionBox[]
-
+  @@id([id, userId])
   @@map("cards")
 }
 
-model OcclusionBox {
-  id     String @id @default(uuid())
-  cardId String @map("card_id")
-  points String
+model ReviewLog {
+  id            String   @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  cardId        String   @map("card_id") @db.Uuid
+  rating        Int
+  state         Int
+  due           DateTime @db.Timestamptz
+  stability     Float
+  difficulty    Float
+  elapsedDays   Int      @map("elapsed_days")
+  scheduledDays Int      @map("scheduled_days")
+  review        DateTime @db.Timestamptz
+  updatedAt     BigInt   @map("updated_at")
+  card          Card     @relation(fields: [cardId, userId], references: [id, userId], onDelete: Cascade)
 
-  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
-
-  @@map("occlusion_boxes")
+  @@id([id, userId])
+  @@map("review_logs")
 }

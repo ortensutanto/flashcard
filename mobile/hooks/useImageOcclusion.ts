@@ -1,17 +1,8 @@
-// hooks/useImageOcclusion.ts
 import { useState, useCallback } from 'react';
 import { Alert } from 'react-native';
+import { OcclusionBox } from '../types';
 
 const BACKEND_URL = 'http://10.20.145.197:3000';
-
-export interface OcclusionBox {
-  id: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  label?: string;
-}
 
 export interface ImageOcclusionCard {
   id: string;

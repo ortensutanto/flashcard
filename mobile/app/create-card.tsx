@@ -24,7 +24,8 @@ import * as ImagePicker from 'expo-image-picker';
 import FormInput from '../components/form-input';
 
 import ImageOcclusion from '../components/ImageOcclusion';
-import { useImageOcclusion, OcclusionBox } from '../hooks/useImageOcclusion';
+import { useImageOcclusion } from '../hooks/useImageOcclusion';
+import { OcclusionBox } from '@/types';
 
 import "../global.css";
 

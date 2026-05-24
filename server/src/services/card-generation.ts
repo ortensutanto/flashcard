@@ -77,6 +77,7 @@ export async function generateQnA(userPrompt: string, file?: any) {
         });
 
         if (response.text != null) {
+            console.log(response.text);
             try {
                 const responseJson = JSON.parse(response.text);
                 return responseJson;
