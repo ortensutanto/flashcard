@@ -1,8 +1,8 @@
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams, router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView,
-  Modal, Image, StyleSheet, Platform
+  Modal, Image, StyleSheet, Platform, Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -16,6 +16,8 @@ import FormInput from '../components/form-input';
 import ImageOcclusion from '../components/ImageOcclusion';
 import '../global.css';
 import { useSQLiteContext } from 'expo-sqlite';
+import { saveCardLocal } from '../db/helpers/cards';
+import { getDecksLocal, createDeckLocal } from '../db/helpers/decks';
 
 const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -31,7 +33,8 @@ const ATTACHMENT_OPTIONS = [
 ];
 
 const CreateCard2Page = () => {
-  const [deck, setDeck] = useState('');
+  const { deckId } = useLocalSearchParams<{ deckId: string }>();
+  const [deck, setDeck] = useState(deckId || '');
   const [cardType, setCardType] = useState<CardMode>('Question and Answer');
   const [isTypeModalVisible, setIsTypeModalVisible] = useState(false);
   const [isAiModalVisible, setIsAiModalVisible] = useState(false);
@@ -54,44 +57,71 @@ const CreateCard2Page = () => {
   const db = useSQLiteContext();
 
   const handleSave = async () => {
-    const typeMap: Record<CardMode, string> = {
-      'Question and Answer': 'QNA',
-      'Cloze Deletion': 'CLOZE',
-      'Image Occlusion': 'IMAGE_OCCLUSION',
-    };
+    if (!deck.trim()) {
+      Alert.alert('Deck Required', 'Please enter or select a deck name.');
+      return;
+    }
 
-    const payload: any = {
-      type: typeMap[cardType],
-      data: {},
-    };
+    let payload: any = {};
 
     if (cardType === 'Question and Answer') {
-      payload.data.front = qnaFront;
-      payload.data.back = qnaBack;
+      if (!qnaFront.trim() || !qnaBack.trim()) {
+        Alert.alert('Input Required', 'Please fill both the Front and Back of the card.');
+        return;
+      }
+      payload = { front: qnaFront.trim(), back: qnaBack.trim() };
     } else if (cardType === 'Cloze Deletion') {
-      payload.data.front = clozeText;
+      if (!clozeText.trim()) {
+        Alert.alert('Input Required', 'Please enter cloze deletion text.');
+        return;
+      }
+      payload = { text: clozeText.trim() };
     } else if (cardType === 'Image Occlusion') {
-      payload.data.front = '';
-      payload.data.occlusionBoxes = polygons;
+      if (!imageUri) {
+        Alert.alert('Image Required', 'Please select an image for occlusion.');
+        return;
+      }
+      payload = {
+        imageUri,
+        imageWidth: imageDimensions.width,
+        imageHeight: imageDimensions.height,
+        boxes: polygons.map((poly, idx) => ({
+          id: idx.toString(),
+          x: 0,
+          y: 0,
+          width: 0,
+          height: 0,
+          label: poly
+        })),
+        prompt: aiPrompt || undefined
+      };
     }
 
     try {
-      /*
-      const response = await fetch(`${api_url}/cards`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+      const existingDecks = await getDecksLocal(db);
+      const matchedDeck = existingDecks.find(
+        (d) => d.title.trim().toLowerCase() === deck.trim().toLowerCase()
+      );
+
+      let resolvedDeckId = '';
+      if (matchedDeck) {
+        resolvedDeckId = matchedDeck.id;
+      } else {
+        const newDeck = await createDeckLocal(db, deck.trim());
+        resolvedDeckId = newDeck.id;
+      }
+
+      await saveCardLocal(db, {
+        deckId: resolvedDeckId,
+        cardType,
+        payload,
       });
 
-      const result = await response.json();
-      if (response.ok) {
-        alert('Card saved successfully!');
-      } else {
-        alert(`Error saving card: ${result.error}`);
-      }
-      */
+      Alert.alert('Success', 'Card saved successfully!', [
+        { text: 'OK', onPress: () => router.back() }
+      ]);
     } catch (error: any) {
-      alert(`Network error: ${error.message}`);
+      Alert.alert('Error Saving Card', `Failed to save to database: ${error.message}`);
     }
   };
 
