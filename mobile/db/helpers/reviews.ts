@@ -53,8 +53,8 @@ export async function submitReviewLocal(
   await db.runAsync(
     `INSERT INTO review_logs (
       id, card_id, rating, state, due, stability, difficulty, 
-      elapsed_days, scheduled_days, review, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      elapsed_days, last_elapsed_days, scheduled_days, learning_steps, review, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       logId,
       card.id,
@@ -64,7 +64,9 @@ export async function submitReviewLocal(
       updatedFsrsCard.stability,
       updatedFsrsCard.difficulty,
       updatedFsrsCard.elapsed_days,
+      card.elapsedDays,
       updatedFsrsCard.scheduled_days,
+      (updatedFsrsCard as any).learning_steps ?? 0,
       now,
       now
     ]

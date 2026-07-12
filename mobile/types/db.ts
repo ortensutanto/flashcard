@@ -1,6 +1,28 @@
+export interface AppSettingsRow {
+  id: number;
+  interface_language: string;
+  ai_assistant_enabled: number;
+  study_reminder_enabled: number;
+  study_reminder_time: string;
+  daily_goal_cards: number;
+  achievement_badges: string | null;
+  theme: string;
+  text_size: number;
+  updated_at: number;
+}
+
 export interface DeckRow {
   id: string;
   title: string;
+  updated_at: number;
+  is_deleted: number;
+}
+
+export interface DeckOptionsRow {
+  deck_id: string;
+  new_cards_per_day: number;
+  reviews_per_day: number;
+  new_cards_ignore_review_limit: number;
   updated_at: number;
   is_deleted: number;
 }
@@ -11,6 +33,7 @@ export interface CardRow {
   card_type: 'Question and Answer' | 'Cloze Deletion' | 'Image Occlusion';
   active_cloze_index: number;
   payload: string;
+  tags: string | null;
   due: number;
   stability: number;
   difficulty: number;
@@ -33,7 +56,9 @@ export interface ReviewLogRow {
   stability: number;
   difficulty: number;
   elapsed_days: number;
+  last_elapsed_days: number;
   scheduled_days: number;
+  learning_steps: number;
   review: number;
   updated_at: number;
 }

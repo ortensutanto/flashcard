@@ -10,12 +10,13 @@ export async function createCard(type: CardType, data: {
     front: string; 
     back?: string; 
     occlusionBoxes?: any[];
+    tags?: string;
 }) {
     const id = data.id ?? crypto.randomUUID();
     const userId = data.userId ?? "00000000-0000-0000-0000-000000000000";
     const deckId = data.deckId ?? "00000000-0000-0000-0000-000000000001";
 
-    await prisma.deck.upsert({
+    await prisma.syncUserDeck.upsert({
         where: {
             id_userId: { id: deckId, userId }
         },
@@ -43,7 +44,7 @@ export async function createCard(type: CardType, data: {
         };
     }
 
-    const card = await prisma.card.create({
+    const card = await prisma.syncUserCard.create({
         data: {
             id,
             userId,
@@ -51,6 +52,7 @@ export async function createCard(type: CardType, data: {
             cardType: type,
             activeClozeIndex: 0,
             payload,
+            tags: data.tags ?? "",
             due: new Date(),
             stability: 1.0,
             difficulty: 1.0,

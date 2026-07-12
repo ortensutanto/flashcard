@@ -6,4 +6,5 @@ organs.jpg
 test.jpg
 ~/
 mobile/~/target/output/path
-server/dist/
+server/dist
+server/dist/card-generation.d.ts

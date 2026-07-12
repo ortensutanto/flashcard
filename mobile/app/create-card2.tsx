@@ -18,6 +18,7 @@ import '../global.css';
 import { useSQLiteContext } from 'expo-sqlite';
 import { saveCardLocal } from '../db/helpers/cards';
 import { getDecksLocal, createDeckLocal } from '../db/helpers/decks';
+import { OcclusionBox } from '../types';
 
 const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -33,8 +34,22 @@ const ATTACHMENT_OPTIONS = [
 ];
 
 const CreateCard2Page = () => {
+  const db = useSQLiteContext();
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
-  const [deck, setDeck] = useState(deckId || '');
+  const [deckTitle, setDeckTitle] = useState('');
+  const [selectedDeckId, setSelectedDeckId] = useState(deckId || '');
+
+  React.useEffect(() => {
+    if (deckId) {
+      getDecksLocal(db).then((decks) => {
+        const matched = decks.find((d) => d.id === deckId);
+        if (matched) {
+          setDeckTitle(matched.title);
+        }
+      });
+    }
+  }, [deckId, db]);
+
   const [cardType, setCardType] = useState<CardMode>('Question and Answer');
   const [isTypeModalVisible, setIsTypeModalVisible] = useState(false);
   const [isAiModalVisible, setIsAiModalVisible] = useState(false);
@@ -53,11 +68,11 @@ const CreateCard2Page = () => {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
   const [polygons, setPolygons] = useState<string[]>([]);
-
-  const db = useSQLiteContext();
+  const [isDrawingMode, setIsDrawingMode] = useState(false);
+  const [manualBoxes, setManualBoxes] = useState<OcclusionBox[]>([]);
 
   const handleSave = async () => {
-    if (!deck.trim()) {
+    if (!deckTitle.trim()) {
       Alert.alert('Deck Required', 'Please enter or select a deck name.');
       return;
     }
@@ -100,22 +115,53 @@ const CreateCard2Page = () => {
     try {
       const existingDecks = await getDecksLocal(db);
       const matchedDeck = existingDecks.find(
-        (d) => d.title.trim().toLowerCase() === deck.trim().toLowerCase()
+        (d) => d.title.trim().toLowerCase() === deckTitle.trim().toLowerCase()
       );
 
       let resolvedDeckId = '';
       if (matchedDeck) {
         resolvedDeckId = matchedDeck.id;
       } else {
-        const newDeck = await createDeckLocal(db, deck.trim());
+        const newDeck = await createDeckLocal(db, deckTitle.trim());
         resolvedDeckId = newDeck.id;
       }
 
-      await saveCardLocal(db, {
-        deckId: resolvedDeckId,
-        cardType,
-        payload,
-      });
+      if (cardType === 'Image Occlusion') {
+        const boxesToSave = manualBoxes.length > 0 ? manualBoxes : polygons.map((poly, idx) => ({
+          id: idx.toString(),
+          x: 0,
+          y: 0,
+          width: 0,
+          height: 0,
+          label: poly
+        }));
+
+        if (boxesToSave.length === 0) {
+          Alert.alert('No Boxes', 'Please draw at least one occlusion box before saving.');
+          return;
+        }
+
+        for (let i = 0; i < boxesToSave.length; i++) {
+          const cardPayload = {
+            imageUri: imageUri!,
+            imageWidth: imageDimensions.width,
+            imageHeight: imageDimensions.height,
+            boxes: boxesToSave
+          };
+          await saveCardLocal(db, {
+            deckId: resolvedDeckId,
+            cardType,
+            activeClozeIndex: i,
+            payload: cardPayload
+          });
+        }
+      } else {
+        await saveCardLocal(db, {
+          deckId: resolvedDeckId,
+          cardType,
+          payload,
+        });
+      }
 
       Alert.alert('Success', 'Card saved successfully!', [
         { text: 'OK', onPress: () => router.back() }
@@ -339,26 +385,63 @@ const CreateCard2Page = () => {
 
   const renderFrontContent = () => {
     if (cardType === 'Image Occlusion') {
-      return (
-        <TouchableOpacity
-          onPress={pickImage}
-          className={`border-2 border-dashed rounded-2xl items-center justify-center ${imageUri ? 'border-transparent' : 'border-gray-300'}`}
-          style={{ minHeight: 180 }}
-          activeOpacity={0.7}
-        >
-          {imageUri ? (
+      if (imageUri) {
+        return (
+          <View style={{ position: 'relative' }}>
             <ImageOcclusion
               imageUri={imageUri}
               imageWidth={imageDimensions.width}
               imageHeight={imageDimensions.height}
               polygons={polygons}
+              boxes={manualBoxes}
+              onBoxesChange={setManualBoxes}
+              isDrawingEnabled={isDrawingMode}
             />
-          ) : (
-            <View className="items-center gap-2 py-10">
-              <Ionicons name="image-outline" size={40} color="#9CA3AF" />
-              <Text className="text-gray-400 text-base">Tap to select an image</Text>
+            <View className="flex-row justify-between items-center mt-3 bg-gray-50 p-2 rounded-xl">
+              <TouchableOpacity
+                onPress={() => setIsDrawingMode(!isDrawingMode)}
+                className={`flex-row items-center px-4 py-2 rounded-lg ${isDrawingMode ? 'bg-blue-600' : 'bg-gray-200'}`}
+              >
+                <Ionicons name="brush-outline" size={18} color={isDrawingMode ? '#fff' : '#4B5563'} />
+                <Text className={`font-medium ml-2 ${isDrawingMode ? 'text-white' : 'text-gray-600'}`}>
+                  {isDrawingMode ? 'Drawing On' : 'Draw Box'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setManualBoxes([]);
+                  setPolygons([]);
+                }}
+                className="flex-row items-center px-4 py-2 bg-red-100 rounded-lg"
+              >
+                <Ionicons name="trash-outline" size={18} color="#ef4444" />
+                <Text className="text-red-600 font-medium ml-2">Clear All</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={pickImage}
+                className="flex-row items-center px-4 py-2 bg-gray-200 rounded-lg"
+              >
+                <Ionicons name="image-outline" size={18} color="#4B5563" />
+                <Text className="text-gray-600 font-medium ml-2">Change</Text>
+              </TouchableOpacity>
             </View>
-          )}
+          </View>
+        );
+      }
+
+      return (
+        <TouchableOpacity
+          onPress={pickImage}
+          className="border-2 border-dashed border-gray-300 rounded-2xl items-center justify-center"
+          style={{ minHeight: 180 }}
+          activeOpacity={0.7}
+        >
+          <View className="items-center gap-2 py-10">
+            <Ionicons name="image-outline" size={40} color="#9CA3AF" />
+            <Text className="text-gray-400 text-base">Tap to select an image</Text>
+          </View>
         </TouchableOpacity>
       );
     }
@@ -451,11 +534,11 @@ const CreateCard2Page = () => {
         }}
       />
 
-      <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false}>
+      <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false} scrollEnabled={!isDrawingMode}>
         <FormInput
           label="Deck"
-          value={deck}
-          onChangeText={setDeck}
+          value={deckTitle}
+          onChangeText={setDeckTitle}
           placeholder="Enter deck name"
         />
 

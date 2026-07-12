@@ -33,6 +33,7 @@ export interface Card {
   cardType: CardMode;
   activeClozeIndex: number;
   payload: CardPayload;
+  tags?: string;
   due: Date;
   stability: number;
   difficulty: number;

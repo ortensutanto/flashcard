@@ -186,6 +186,7 @@ export async function imageOcclusionLink(filePath: string) {
     // temp any
     try {
         const paddleResponse: any = await PaddleOCR.getOCR(filePath);
+        console.log(paddleResponse);
 
         const ocrData = paddleResponse.result;
 

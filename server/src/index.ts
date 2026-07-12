@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import * as CardGeneration from "./services/card-generation.js";
 import * as CardService from "./services/card.js";

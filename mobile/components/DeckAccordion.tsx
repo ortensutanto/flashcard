@@ -61,8 +61,8 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards }) => 
             <View className="py-6 items-center justify-center">
               <Text className="text-gray-400 text-sm font-medium mb-3">No cards in this deck yet</Text>
               <Link
-                href={{ pathname: '/create-card2', params: { deckId: deck.title } }}
-                asChild
+                  href={{ pathname: "/create-card", params: { deckId: deck.id } }}
+                  asChild
               >
                 <TouchableOpacity className="bg-blue-50 px-4 py-2 rounded-xl">
                   <Text className="text-blue-800 font-bold text-xs">+ Add First Card</Text>
@@ -109,8 +109,8 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards }) => 
                   </TouchableOpacity>
                 </Link>
                 <Link
-                  href={{ pathname: '/create-card2', params: { deckId: deck.title } }}
-                  asChild
+                    href={{ pathname: "/create-card", params: { deckId: deck.id } }}
+                    asChild
                 >
                   <TouchableOpacity className="bg-blue-800 px-4 py-2.5 rounded-xl flex-row items-center gap-1.5">
                     <Ionicons name="add-circle" size={16} color="white" />
