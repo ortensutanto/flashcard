@@ -16,6 +16,8 @@ import Fontisto from '@expo/vector-icons/Fontisto';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import FormInput from "@/components/form-input";
 import Entypo from "@expo/vector-icons/Entypo";
+import SkiaImageOcclusion from "@/components/SkiaImageOcclusion";
+import { OcclusionBox } from "../types";
 
 const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -69,6 +71,11 @@ const CreateCardPage = () => {
     const [aiAttachment, setAiAttachment] = useState<{ uri: string; name: string; type: string } | null>(null);
     const [isAttachmentMenuVisible, setIsAttachmentMenuVisible] = useState(false);
 
+    // Skia Occlusion Editor States
+    const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
+    const [manualBoxes, setManualBoxes] = useState<OcclusionBox[]>([]);
+    const [isDrawingMode, setIsDrawingMode] = useState(false);
+
     const handleSelectionChange = (evt: any) => {
         const { start, end } = evt.nativeEvent.selection;
         setClozeSelection({ start, end });
@@ -106,6 +113,40 @@ const CreateCardPage = () => {
         } else {
             const newDeck = await createDeckLocal(db, deckTitle.trim());
             resolvedDeckId = newDeck.id;
+        }
+
+        if (cardType === "Image Occlusion") {
+            if (!imageUri) {
+                Alert.alert("Image Required", "Please select an image for occlusion.");
+                return;
+            }
+            if (manualBoxes.length === 0) {
+                Alert.alert("No Boxes", "Please draw or add at least one occlusion box before saving.");
+                return;
+            }
+
+            try {
+                for (let i = 0; i < manualBoxes.length; i++) {
+                    const cardPayload = {
+                        imageUri: imageUri,
+                        imageWidth: imageDimensions.width,
+                        imageHeight: imageDimensions.height,
+                        boxes: manualBoxes
+                    };
+                    await saveCardLocal(db, {
+                        deckId: resolvedDeckId,
+                        cardType,
+                        activeClozeIndex: i,
+                        payload: cardPayload
+                    });
+                }
+                Alert.alert('Success', 'Cards saved successfully!', [
+                    { text: 'OK', onPress: () => router.back() }
+                ]);
+            } catch (error: any) {
+                Alert.alert("Error Saving Cards", `Failed to save to database: ${error.message}`);
+            }
+            return;
         }
 
         let payload: any = {};
@@ -328,7 +369,7 @@ const CreateCardPage = () => {
 
     const renderPreview = (text: string) => {
         return <EnrichedMarkdownText markdown={text} />;
-    };
+    }
 
     const renderFrontContent = () => {
         if (cardType === "Cloze Deletion") {
@@ -378,6 +419,83 @@ const CreateCardPage = () => {
                     </View>
                 </View>
             );
+        } else if (cardType === "Image Occlusion") {
+            if (imageUri) {
+                return (
+                    <View style={{ position: "relative", width: "100%" }}>
+                        <SkiaImageOcclusion
+                            imageUri={imageUri}
+                            imageWidth={imageDimensions.width}
+                            imageHeight={imageDimensions.height}
+                            boxes={manualBoxes}
+                            onBoxesChange={setManualBoxes}
+                            selectedBoxId={selectedBoxId}
+                            onSelectBox={setSelectedBoxId}
+                            isDrawingEnabled={isDrawingMode}
+                        />
+                        <View className="flex-row justify-between items-center mt-3 bg-gray-50 p-2 rounded-xl">
+                            <View className="flex-row gap-2">
+                                <TouchableOpacity
+                                    onPress={() => setIsDrawingMode(!isDrawingMode)}
+                                    className={`flex-row items-center px-4 py-2 rounded-lg ${isDrawingMode ? "bg-blue-600" : "bg-gray-200"}`}
+                                >
+                                    <Ionicons name="add" size={18} color={isDrawingMode ? "#fff" : "#4B5563"} />
+                                    <Text className={`font-medium ml-1 ${isDrawingMode ? "text-white" : "text-gray-600"}`}>
+                                        Add Box
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {selectedBoxId && (
+                                    <TouchableOpacity
+                                        onPress={() => {
+                                            setManualBoxes(manualBoxes.filter((b) => b.id !== selectedBoxId));
+                                            setSelectedBoxId(null);
+                                        }}
+                                        className="flex-row items-center px-4 py-2 bg-red-100 rounded-lg"
+                                    >
+                                        <Ionicons name="trash-outline" size={18} color="#ef4444" />
+                                        <Text className="text-red-600 font-medium ml-1">Delete</Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+
+                            <View className="flex-row gap-2">
+                                <TouchableOpacity
+                                    onPress={() => {
+                                        setManualBoxes([]);
+                                        setSelectedBoxId(null);
+                                    }}
+                                    className="flex-row items-center px-3 py-2 bg-gray-200 rounded-lg"
+                                >
+                                    <Text className="text-gray-600 font-medium">Clear All</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    onPress={pickImage}
+                                    className="flex-row items-center px-3 py-2 bg-gray-200 rounded-lg"
+                                >
+                                    <Ionicons name="image-outline" size={18} color="#4B5563" />
+                                    <Text className="text-gray-600 font-medium ml-1">Change</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </View>
+                );
+            }
+
+            return (
+                <TouchableOpacity
+                    onPress={pickImage}
+                    className="border-2 border-dashed border-gray-300 rounded-2xl items-center justify-center"
+                    style={{ minHeight: 180 }}
+                    activeOpacity={0.7}
+                >
+                    <View className="items-center gap-2 py-10">
+                        <Ionicons name="image-outline" size={40} color="#9CA3AF" />
+                        <Text className="text-gray-400 text-base">Tap to select an image</Text>
+                    </View>
+                </TouchableOpacity>
+            );
         }
         return null;
     }
@@ -399,7 +517,7 @@ const CreateCardPage = () => {
                     ),
                 }}
             />
-            <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false}>
+            <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false} scrollEnabled={!isDrawingMode && !selectedBoxId}>
                 <FormInput
                     label="Deck"
                     value={deckTitle}
@@ -463,7 +581,7 @@ const CreateCardPage = () => {
                     )}
                 </View>
 
-                {cardType === "Question and Answer" && (
+                {cardType === 'Question and Answer' && (
                     <View className="bg-white rounded-2xl mb-10 overflow-hidden" style={styles.card}>
                         <TouchableOpacity
                             onPress={() => setIsBackExpanded(!isBackExpanded)}
@@ -500,6 +618,7 @@ const CreateCardPage = () => {
                 <View className="h-8" />
             </ScrollView>
 
+            {/* Select Card Type Modal */}
             <Modal visible={isTypeModalVisible} transparent animationType="slide">
                 <TouchableOpacity
                     style={styles.backdrop}
@@ -530,6 +649,7 @@ const CreateCardPage = () => {
                 </View>
             </Modal>
 
+            {/* AI Generator Modal */}
             <Modal visible={isAiModalVisible} transparent animationType="fade">
                 <View style={styles.backdrop} className="justify-center items-center px-6">
                     <View className="bg-white w-full rounded-3xl p-6">
@@ -591,6 +711,7 @@ const CreateCardPage = () => {
                 </View>
             </Modal>
 
+            {/* AI Attachment Modal */}
             <Modal visible={isAttachmentMenuVisible} transparent animationType="slide">
                 <TouchableOpacity
                     style={styles.backdrop}
