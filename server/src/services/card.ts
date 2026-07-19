@@ -1,7 +1,7 @@
 import prisma from "../lib/prisma.js";
 import crypto from "crypto";
 
-export type CardType = 'QNA' | 'CLOZE' | 'IMAGE_OCCLUSION';
+export type CardType = "QNA" | "CLOZE" | "IMAGE_OCCLUSION";
 
 export async function createCard(type: CardType, data: { 
     id?: string;
@@ -31,11 +31,11 @@ export async function createCard(type: CardType, data: {
     });
 
     let payload: any = {};
-    if (type === 'QNA') {
+    if (type === "QNA") {
         payload = { front: data.front, back: data.back ?? "" };
-    } else if (type === 'CLOZE') {
+    } else if (type === "CLOZE") {
         payload = { text: data.front };
-    } else if (type === 'IMAGE_OCCLUSION') {
+    } else if (type === "IMAGE_OCCLUSION") {
         payload = { 
             imageUri: data.front, 
             imageWidth: 800, 
@@ -44,15 +44,26 @@ export async function createCard(type: CardType, data: {
         };
     }
 
+    const noteId = crypto.randomUUID();
+    await prisma.syncUserNote.create({
+        data: {
+            id: noteId,
+            userId,
+            deckId,
+            cardType: type,
+            payload,
+            tags: data.tags ?? "",
+            updatedAt: BigInt(Date.now()),
+            isDeleted: false
+        }
+    });
+
     const card = await prisma.syncUserCard.create({
         data: {
             id,
             userId,
-            deckId,
-            cardType: type,
+            noteId,
             activeClozeIndex: 0,
-            payload,
-            tags: data.tags ?? "",
             due: new Date(),
             stability: 1.0,
             difficulty: 1.0,

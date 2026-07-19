@@ -27,24 +27,31 @@ export interface DeckOptionsRow {
   is_deleted: number;
 }
 
+export interface NoteRow {
+    id: string;
+    deck_id: string;
+    card_type: "Question and Answer" | "Cloze Deletion" | "Image Occlusion";
+    payload: string;
+    tags: string | null;
+    updated_at: number;
+    is_deleted: number;
+}
+
 export interface CardRow {
-  id: string;
-  deck_id: string;
-  card_type: 'Question and Answer' | 'Cloze Deletion' | 'Image Occlusion';
-  active_cloze_index: number;
-  payload: string;
-  tags: string | null;
-  due: number;
-  stability: number;
-  difficulty: number;
-  elapsed_days: number;
-  scheduled_days: number;
-  reps: number;
-  lapses: number;
-  state: number;
-  last_review: number | null;
-  updated_at: number;
-  is_deleted: number;
+    id: string;
+    note_id: string;
+    active_cloze_index: number;
+    due: number;
+    stability: number;
+    difficulty: number;
+    elapsed_days: number;
+    scheduled_days: number;
+    reps: number;
+    lapses: number;
+    state: number;
+    last_review: number | null;
+    updated_at: number;
+    is_deleted: number;
 }
 
 export interface ReviewLogRow {

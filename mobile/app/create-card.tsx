@@ -131,6 +131,12 @@ const CreateCardPage = () => {
                 return;
             }
 
+            const sharedNoteId = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+                const r = (Math.random() * 16) | 0;
+                const v = c === "x" ? r : (r & 0x3) | 0x8;
+                return v.toString(16);
+            });
+
             try {
                 for (let i = 0; i < manualBoxes.length; i++) {
                     const cardPayload = {
@@ -143,44 +149,8 @@ const CreateCardPage = () => {
                         deckId: resolvedDeckId,
                         cardType,
                         activeClozeIndex: i,
-                        payload: cardPayload
-                    });
-                }
-                Alert.alert('Success', 'Cards saved successfully!', [
-                    { text: 'OK', onPress: () => router.back() }
-                ]);
-            } catch (error: any) {
-                Alert.alert("Error Saving Cards", `Failed to save to database: ${error.message}`);
-            }
-            return;
-        }
-
-        if (cardType === "Cloze Deletion") {
-            if (!clozeText.trim()) {
-                Alert.alert("Input Required", "Please enter cloze deletion text.");
-                return;
-            }
-
-            const clozeRegex = /\{\{c(\d+)::/g;
-            const uniqueIndices = new Set<number>();
-            let match;
-            while ((match = clozeRegex.exec(clozeText)) !== null) {
-                uniqueIndices.add(parseInt(match[1], 10));
-            }
-
-            const indicesArray = Array.from(uniqueIndices);
-            if (indicesArray.length === 0) {
-                indicesArray.push(1);
-            }
-
-            try {
-                for (const idx of indicesArray) {
-                    const cardPayload = { text: clozeText.trim() };
-                    await saveCardLocal(db, {
-                        deckId: resolvedDeckId,
-                        cardType,
-                        activeClozeIndex: idx,
-                        payload: cardPayload
+                        payload: cardPayload,
+                        noteId: sharedNoteId
                     });
                 }
                 Alert.alert("Success", "Cards saved successfully!", [
@@ -200,6 +170,12 @@ const CreateCardPage = () => {
                 return;
             }
             payload = { front: qnaFront.trim(), back: qnaBack.trim() };
+        } else if (cardType === "Cloze Deletion") {
+            if (!clozeText.trim()) {
+                Alert.alert("Input Required", "Please enter cloze deletion text.");
+                return;
+            }
+            payload = { text: clozeText.trim() };
         }
 
         try {

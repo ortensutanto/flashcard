@@ -1,141 +1,156 @@
 generator client {
-  provider = "prisma-client-js"
+    provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+    provider = "postgresql"
 }
 
 model User {
-  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email               String                @unique @db.VarChar(255)
-  passwordHash        String                @map("password_hash") @db.VarChar(255)
-  displayName         String?               @map("display_name") @db.VarChar(100)
-  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  publicDecks         PublicDeck[]
-  syncUserSettings    SyncUserSettings?
-  syncUserDecks       SyncUserDeck[]
-  syncUserDeckOptions SyncUserDeckOptions[]
-  syncUserCards       SyncUserCard[]
-  syncUserReviewLogs  SyncUserReviewLog[]
+    id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+    email               String                @unique @db.VarChar(255)
+    passwordHash        String                @map("password_hash") @db.VarChar(255)
+    displayName         String?               @map("display_name") @db.VarChar(100)
+    createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz
+    updatedAt           DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+    publicDecks         PublicDeck[]
+    syncUserSettings    SyncUserSettings?
+    syncUserDecks       SyncUserDeck[]
+    syncUserDeckOptions SyncUserDeckOptions[]
+    syncUserNotes       SyncUserNote[]
+    syncUserCards       SyncUserCard[]
+    syncUserReviewLogs  SyncUserReviewLog[]
 
-  @@map("users")
+    @@map("users")
 }
 
 model PublicDeck {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  title          String       @db.VarChar(255)
-  description    String?      @db.Text
-  authorId       String?      @map("author_id") @db.Uuid
-  downloadsCount Int          @default(0) @map("downloads_count")
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  author         User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  publicCards    PublicCard[]
+    id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+    title          String       @db.VarChar(255)
+    description    String?      @db.Text
+    authorId       String?      @map("author_id") @db.Uuid
+    downloadsCount Int          @default(0) @map("downloads_count")
+    createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+    updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+    author         User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+    publicCards    PublicCard[]
 
-  @@map("public_decks")
+    @@map("public_decks")
 }
 
 model PublicCard {
-  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  publicDeckId String     @map("public_deck_id") @db.Uuid
-  cardType     String     @map("card_type") @db.VarChar(50)
-  payload      Json
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  publicDeck   PublicDeck @relation(fields: [publicDeckId], references: [id], onDelete: Cascade)
+    id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+    publicDeckId String     @map("public_deck_id") @db.Uuid
+    cardType     String     @map("card_type") @db.VarChar(50)
+    payload      Json
+    createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+    publicDeck   PublicDeck @relation(fields: [publicDeckId], references: [id], onDelete: Cascade)
 
-  @@map("public_cards")
+    @@map("public_cards")
 }
 
 model SyncUserSettings {
-  userId               String   @id @map("user_id") @db.Uuid
-  interfaceLanguage    String   @default("en") @map("interface_language") @db.VarChar(10)
-  aiAssistantEnabled   Boolean  @default(true) @map("ai_assistant_enabled")
-  studyReminderEnabled Boolean  @default(false) @map("study_reminder_enabled")
-  studyReminderTime    String   @default("20:00") @map("study_reminder_time") @db.VarChar(5)
-  dailyGoalCards       Int      @default(50) @map("daily_goal_cards")
-  achievementBadges    Boolean? @map("achievement_badges")
-  theme                String   @default("system") @map("theme") @db.VarChar(50)
-  textSize             String   @default("medium") @map("text_size") @db.VarChar(20)
-  updatedAt            BigInt   @map("updated_at")
-  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    userId               String   @id @map("user_id") @db.Uuid
+    interfaceLanguage    String   @default("en") @map("interface_language") @db.VarChar(10)
+    aiAssistantEnabled   Boolean  @default(true) @map("ai_assistant_enabled")
+    studyReminderEnabled Boolean  @default(false) @map("study_reminder_enabled")
+    studyReminderTime    String   @default("20:00") @map("study_reminder_time") @db.VarChar(5)
+    dailyGoalCards       Int      @default(50) @map("daily_goal_cards")
+    achievementBadges    Boolean? @map("achievement_badges")
+    theme                String   @default("system") @map("theme") @db.VarChar(50)
+    textSize             String   @default("medium") @map("text_size") @db.VarChar(20)
+    updatedAt            BigInt   @map("updated_at")
+    user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("sync_user_settings")
+    @@map("sync_user_settings")
 }
 
 model SyncUserDeck {
-  id            String         @db.Uuid
-  userId        String         @map("user_id") @db.Uuid
-  title         String         @db.VarChar(255)
-  updatedAt     BigInt         @map("updated_at")
-  isDeleted     Boolean        @default(false) @map("is_deleted")
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  syncUserCards SyncUserCard[]
+    id            String         @db.Uuid
+    userId        String         @map("user_id") @db.Uuid
+    title         String         @db.VarChar(255)
+    updatedAt     BigInt         @map("updated_at")
+    isDeleted     Boolean        @default(false) @map("is_deleted")
+    user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+    syncUserNotes SyncUserNote[]
 
-  @@id([id, userId])
-  @@map("sync_user_decks")
+    @@id([id, userId])
+    @@map("sync_user_decks")
 }
 
 model SyncUserDeckOptions {
-  deckId                    String  @map("deck_id") @db.Uuid
-  userId                    String  @map("user_id") @db.Uuid
-  newCardsPerDay            Int     @default(20) @map("new_cards_per_day")
-  reviewsPerDay             Int     @default(200) @map("reviews_per_day")
-  newCardsIgnoreReviewLimit Boolean @default(false) @map("new_cards_ignore_review_limit")
-  updatedAt                 BigInt  @map("updated_at")
-  isDeleted                 Boolean @default(false) @map("is_deleted")
-  user                      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+    deckId                    String  @map("deck_id") @db.Uuid
+    userId                    String  @map("user_id") @db.Uuid
+    newCardsPerDay            Int     @default(20) @map("new_cards_per_day")
+    reviewsPerDay             Int     @default(200) @map("reviews_per_day")
+    newCardsIgnoreReviewLimit Boolean @default(false) @map("new_cards_ignore_review_limit")
+    updatedAt                 BigInt  @map("updated_at")
+    isDeleted                 Boolean @default(false) @map("is_deleted")
+    user                      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@id([deckId, userId])
-  @@map("sync_user_deck_options")
+    @@id([deckId, userId])
+    @@map("sync_user_deck_options")
+}
+
+model SyncUserNote {
+    id            String         @db.Uuid
+    userId        String         @map("user_id") @db.Uuid
+    deckId        String         @map("deck_id") @db.Uuid
+    cardType      String         @map("card_type") @db.VarChar(50)
+    payload       Json           @map("payload")
+    tags          String         @map("tags") @db.Text
+    updatedAt     BigInt         @map("updated_at")
+    isDeleted     Boolean        @default(false) @map("is_deleted")
+    user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+    syncUserDeck  SyncUserDeck   @relation(fields: [deckId, userId], references: [id, userId], onDelete: Cascade)
+    syncUserCards SyncUserCard[]
+
+    @@id([id, userId])
+    @@map("sync_user_notes")
 }
 
 model SyncUserCard {
-  id               String              @db.Uuid
-  userId           String              @map("user_id") @db.Uuid
-  deckId           String              @map("deck_id") @db.Uuid
-  cardType         String              @map("card_type") @db.VarChar(50)
-  activeClozeIndex Int                 @default(0) @map("active_cloze_index")
-  payload          Json                @map("payload")
-  tags             String              @map("tags") @db.Text
-  due              DateTime            @db.Timestamptz
-  stability        Float               @db.DoublePrecision
-  difficulty       Float               @db.DoublePrecision
-  elapsedDays      Int                 @map("elapsed_days")
-  scheduledDays    Int                 @map("scheduled_days")
-  reps             Int
-  lapses           Int
-  state            Int
-  lastReview       DateTime?           @map("last_review") @db.Timestamptz
-  updatedAt        BigInt              @map("updated_at")
-  isDeleted        Boolean             @default(false) @map("is_deleted")
-  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  syncUserDeck     SyncUserDeck        @relation(fields: [deckId, userId], references: [id, userId], onDelete: Cascade)
-  syncUserReviewLogs SyncUserReviewLog[]
+    id                 String              @db.Uuid
+    userId             String              @map("user_id") @db.Uuid
+    noteId             String              @map("note_id") @db.Uuid
+    activeClozeIndex   Int                 @default(0) @map("active_cloze_index")
+    due                DateTime            @db.Timestamptz
+    stability          Float               @db.DoublePrecision
+    difficulty         Float               @db.DoublePrecision
+    elapsedDays        Int                 @map("elapsed_days")
+    scheduledDays      Int                 @map("scheduled_days")
+    reps               Int
+    lapses             Int
+    state              Int
+    lastReview         DateTime?           @map("last_review") @db.Timestamptz
+    updatedAt          BigInt              @map("updated_at")
+    isDeleted          Boolean             @default(false) @map("is_deleted")
+    user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+    syncUserNote       SyncUserNote        @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
+    syncUserReviewLogs SyncUserReviewLog[]
 
-  @@id([id, userId])
-  @@map("sync_user_cards")
+    @@id([id, userId])
+    @@map("sync_user_cards")
 }
 
 model SyncUserReviewLog {
-  id              String       @db.Uuid
-  userId          String       @map("user_id") @db.Uuid
-  cardId          String       @map("card_id") @db.Uuid
-  rating          Int
-  state           Int
-  due             DateTime     @db.Timestamptz
-  stability       Float        @db.DoublePrecision
-  difficulty      Float        @db.DoublePrecision
-  elapsedDays     Int          @map("elapsed_days")
-  lastElapsedDays Int          @map("last_elapsed_days")
-  scheduledDays   Int          @map("scheduled_days")
-  learningSteps   Int          @map("learning_steps")
-  review          DateTime     @db.Timestamptz
-  updatedAt       BigInt       @map("updated_at")
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  syncUserCard    SyncUserCard @relation(fields: [cardId, userId], references: [id, userId], onDelete: Cascade)
+    id              String       @db.Uuid
+    userId          String       @map("user_id") @db.Uuid
+    cardId          String       @map("card_id") @db.Uuid
+    rating          Int
+    state           Int
+    due             DateTime     @db.Timestamptz
+    stability       Float        @db.DoublePrecision
+    difficulty      Float        @db.DoublePrecision
+    elapsedDays     Int          @map("elapsed_days")
+    lastElapsedDays Int          @map("last_elapsed_days")
+    scheduledDays   Int          @map("scheduled_days")
+    learningSteps   Int          @map("learning_steps")
+    review          DateTime     @db.Timestamptz
+    updatedAt       BigInt       @map("updated_at")
+    user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+    syncUserCard    SyncUserCard @relation(fields: [cardId, userId], references: [id, userId], onDelete: Cascade)
 
-  @@id([id, userId])
-  @@map("sync_user_review_logs")
+    @@id([id, userId])
+    @@map("sync_user_review_logs")
 }
