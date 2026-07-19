@@ -1,17 +1,7 @@
 import { SQLiteDatabase } from "expo-sqlite";
+import * as Crypto from "expo-crypto";
 import { Card, CardMode, CardPayload } from "../../types";
 import { createEmptyCard } from "ts-fsrs";
-
-function generateUUID(): string {
-    if (typeof crypto !== "undefined" && crypto.randomUUID) {
-        return crypto.randomUUID();
-    }
-    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-        const r = (Math.random() * 16) | 0;
-        const v = c === "x" ? r : (r & 0x3) | 0x8;
-        return v.toString(16);
-    });
-}
 
 export interface CreateCardInput {
     deckId: string;
@@ -23,43 +13,48 @@ export interface CreateCardInput {
 }
 
 export async function saveCardLocal(db: SQLiteDatabase, input: CreateCardInput): Promise<Card> {
-    const id = generateUUID();
+    const id = Crypto.randomUUID();
     const now = Date.now();
     const emptyCard = createEmptyCard(new Date(now));
     const payloadString = JSON.stringify(input.payload);
 
     let resolvedNoteId = input.noteId;
     if (!resolvedNoteId) {
-        resolvedNoteId = generateUUID();
-        await db.runAsync(
-            "INSERT INTO notes (id, deck_id, card_type, payload, tags, updated_at, is_deleted) " +
-            "VALUES (?, ?, ?, ?, ?, ?, 0)",
-            [resolvedNoteId, input.deckId, input.cardType, payloadString, input.tags ?? null, now]
-        );
+        resolvedNoteId = Crypto.randomUUID();
     }
 
-    await db.runAsync(
-        "INSERT INTO cards (" +
-        "  id, note_id, active_cloze_index, " +
-        "  due, stability, difficulty, elapsed_days, scheduled_days, " +
-        "  reps, lapses, state, last_review, updated_at, is_deleted" +
-        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
-        [
-            id,
-            resolvedNoteId,
-            input.activeClozeIndex ?? 0,
-            emptyCard.due.getTime(),
-            emptyCard.stability,
-            emptyCard.difficulty,
-            emptyCard.elapsed_days,
-            emptyCard.scheduled_days,
-            emptyCard.reps,
-            emptyCard.lapses,
-            emptyCard.state,
-            emptyCard.last_review ? emptyCard.last_review.getTime() : null,
-            now
-        ]
-    );
+    const noteIdVal = resolvedNoteId;
+
+    await db.withTransactionAsync(async () => {
+        await db.runAsync(
+            "INSERT OR IGNORE INTO notes (id, deck_id, card_type, payload, tags, updated_at, is_deleted) " +
+            "VALUES (?, ?, ?, ?, ?, ?, 0)",
+            [noteIdVal, input.deckId, input.cardType, payloadString, input.tags ?? null, now]
+        );
+
+        await db.runAsync(
+            "INSERT INTO cards (" +
+            "  id, note_id, active_cloze_index, " +
+            "  due, stability, difficulty, elapsed_days, scheduled_days, " +
+            "  reps, lapses, state, last_review, updated_at, is_deleted" +
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+            [
+                id,
+                noteIdVal,
+                input.activeClozeIndex ?? 0,
+                emptyCard.due.getTime(),
+                emptyCard.stability,
+                emptyCard.difficulty,
+                emptyCard.elapsed_days,
+                emptyCard.scheduled_days,
+                emptyCard.reps,
+                emptyCard.lapses,
+                emptyCard.state,
+                emptyCard.last_review ? emptyCard.last_review.getTime() : null,
+                now
+            ]
+        );
+    });
 
     return {
         id,
