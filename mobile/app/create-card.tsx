@@ -75,10 +75,16 @@ const CreateCardPage = () => {
     const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
     const [manualBoxes, setManualBoxes] = useState<OcclusionBox[]>([]);
     const [isDrawingMode, setIsDrawingMode] = useState(false);
+    const [inputTrigger, setInputTrigger] = useState(0);
 
     const handleSelectionChange = (evt: any) => {
-        const { start, end } = evt.nativeEvent.selection;
-        setClozeSelection({ start, end });
+        if (!evt) return;
+        if (evt.nativeEvent && evt.nativeEvent.selection) {
+            const { start, end } = evt.nativeEvent.selection;
+            setClozeSelection({ start, end });
+        } else if (typeof evt.start === "number" && typeof evt.end === "number") {
+            setClozeSelection({ start: evt.start, end: evt.end });
+        }
     };
 
     const pickImage = async () => {
@@ -205,6 +211,7 @@ const CreateCardPage = () => {
             if (response.ok) {
                 setQnaFront(result.data.front);
                 setQnaBack(result.data.back);
+                setInputTrigger((prev) => prev + 1);
             }
         } catch (error: any) {
             console.log("Full Fetch Error:", error);
@@ -235,6 +242,7 @@ const CreateCardPage = () => {
             const result = await response.json();
             if (response.ok) {
                 setClozeText(result.data.front);
+                setInputTrigger((prev) => prev + 1);
             }
         } catch (error: any) {
             console.log("Full Fetch Error:", error);
@@ -365,6 +373,7 @@ const CreateCardPage = () => {
         const after = clozeText.substring(end);
 
         setClozeText(`${before}{{c${nextIndex}::${selected}}}${after}`);
+        setInputTrigger((prev) => prev + 1);
     }
 
     const renderPreview = (text: string) => {
@@ -376,6 +385,7 @@ const CreateCardPage = () => {
             return (
                 <View>
                     <EnrichedMarkdownTextInput
+                        key={"cloze-" + inputTrigger}
                         multiline
                         style={styles.textInput}
                         placeholder="Enter text for cloze deletion..."
@@ -405,6 +415,7 @@ const CreateCardPage = () => {
             return (
                 <View>
                     <EnrichedMarkdownTextInput
+                        key={"qna-front-" + inputTrigger}
                         multiline
                         style={styles.textInput}
                         placeholder="Front of the card..."
@@ -598,6 +609,7 @@ const CreateCardPage = () => {
                         {isBackExpanded && (
                             <View className="px-5 pb-5">
                                 <EnrichedMarkdownTextInput
+                                    key={"qna-back-" + inputTrigger}
                                     multiline
                                     style={styles.textInput}
                                     placeholder="Enter answer..."
