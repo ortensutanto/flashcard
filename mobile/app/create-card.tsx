@@ -155,6 +155,43 @@ const CreateCardPage = () => {
             return;
         }
 
+        if (cardType === "Cloze Deletion") {
+            if (!clozeText.trim()) {
+                Alert.alert("Input Required", "Please enter cloze deletion text.");
+                return;
+            }
+
+            const clozeRegex = /\{\{c(\d+)::/g;
+            const uniqueIndices = new Set<number>();
+            let match;
+            while ((match = clozeRegex.exec(clozeText)) !== null) {
+                uniqueIndices.add(parseInt(match[1], 10));
+            }
+
+            const indicesArray = Array.from(uniqueIndices);
+            if (indicesArray.length === 0) {
+                indicesArray.push(1);
+            }
+
+            try {
+                for (const idx of indicesArray) {
+                    const cardPayload = { text: clozeText.trim() };
+                    await saveCardLocal(db, {
+                        deckId: resolvedDeckId,
+                        cardType,
+                        activeClozeIndex: idx,
+                        payload: cardPayload
+                    });
+                }
+                Alert.alert("Success", "Cards saved successfully!", [
+                    { text: "OK", onPress: () => router.back() }
+                ]);
+            } catch (error: any) {
+                Alert.alert("Error Saving Cards", `Failed to save to database: ${error.message}`);
+            }
+            return;
+        }
+
         let payload: any = {};
 
         if (cardType === "Question and Answer") {
@@ -163,12 +200,6 @@ const CreateCardPage = () => {
                 return;
             }
             payload = { front: qnaFront.trim(), back: qnaBack.trim() };
-        } else if (cardType === "Cloze Deletion") {
-            if (!clozeText.trim()) {
-                Alert.alert("Input Required", "Please enter cloze deletion text.");
-                return;
-            }
-            payload = { text: clozeText.trim() };
         }
 
         try {
@@ -352,11 +383,55 @@ const CreateCardPage = () => {
         setAiAttachment(null);
     };
 
+    const getRawIndex = (raw: string, visibleTarget: number, isEnd: boolean): number => {
+        let rawIdx = 0;
+        let visibleIdx = 0;
+
+        while (rawIdx < raw.length) {
+            if (isEnd && visibleIdx === visibleTarget) {
+                return rawIdx;
+            }
+
+            const next2 = raw.substring(rawIdx, rawIdx + 2);
+            const isDoubleTag = next2 === "**" || next2 === "~~";
+            const isSingleTag = !isDoubleTag && "*_`".includes(raw[rawIdx]);
+
+            if (isDoubleTag || isSingleTag) {
+                rawIdx += isDoubleTag ? 2 : 1;
+                continue;
+            }
+
+            if (!isEnd && visibleIdx === visibleTarget) {
+                return rawIdx;
+            }
+
+            rawIdx++;
+            visibleIdx++;
+        }
+
+        return rawIdx;
+    };
+
     const handleClozeAction = () => {
         const { start, end } = clozeSelection;
         if (start === end) return;
 
-        const clozeRegex = /{{c(\d+)::/g
+        let rawStart = getRawIndex(clozeText, start, false);
+        let rawEnd = getRawIndex(clozeText, end, true);
+
+        const beforeSelection = clozeText.substring(0, rawStart);
+        const afterSelection = clozeText.substring(rawEnd);
+
+        if (beforeSelection.endsWith("**") && afterSelection.startsWith("**")) {
+            rawStart -= 2;
+            rawEnd += 2;
+        } else if ((beforeSelection.endsWith("*") && afterSelection.startsWith("*")) ||
+                   (beforeSelection.endsWith("_") && afterSelection.startsWith("_"))) {
+            rawStart -= 1;
+            rawEnd += 1;
+        }
+
+        const clozeRegex = /{{c(\d+)::/g;
         let maxIndex = 0;
         let match;
 
@@ -368,13 +443,13 @@ const CreateCardPage = () => {
         }
 
         const nextIndex = maxIndex + 1;
-        const before = clozeText.substring(0, start);
-        const selected = clozeText.substring(start, end);
-        const after = clozeText.substring(end);
+        const before = clozeText.substring(0, rawStart);
+        const selected = clozeText.substring(rawStart, rawEnd);
+        const after = clozeText.substring(rawEnd);
 
         setClozeText(`${before}{{c${nextIndex}::${selected}}}${after}`);
         setInputTrigger((prev) => prev + 1);
-    }
+    };
 
     const renderPreview = (text: string) => {
         return <EnrichedMarkdownText markdown={text} />;
