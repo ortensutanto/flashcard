@@ -14,7 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, Link, useNavigation } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import Svg, { Polygon } from "react-native-svg";
+import Svg, { Polygon, Rect } from "react-native-svg";
 import { fsrs, Rating, Card as FSRSCard } from "ts-fsrs";
 import { Card, CardMode, QnaPayload, ClozePayload, ImageOcclusionPayload } from "../types";
 import { getCardsLocal } from "../db/helpers/cards";
@@ -36,105 +36,120 @@ function formatInterval(due: Date, now: Date): string {
 }
 
 const QnaCardView = ({ payload, showAnswer }: { payload: QnaPayload; showAnswer: boolean }) => (
-    <>
-        <Text className="text-gray-400 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
-            Question
-        </Text>
-        <View className="px-4 mb-8 items-center">
-            <EnrichedMarkdownText markdown={payload.front} />
-        </View>
+  <>
+    <Text className="text-gray-400 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
+      Question
+    </Text>
+    <View className="px-4 mb-8 items-center">
+      <EnrichedMarkdownText markdown={payload.front} />
+    </View>
 
-        {showAnswer && (
-            <View className="w-full">
-                <View className="h-[1px] bg-gray-200 my-6 w-5/6 self-center" />
-                <Text className="text-gray-400 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
-                    Answer
-                </Text>
-                <View className="px-4 items-center">
-                    <EnrichedMarkdownText markdown={payload.back} />
-                </View>
-            </View>
-        )}
-    </>
+    {showAnswer && (
+      <View className="w-full">
+        <View className="h-[1px] bg-gray-200 my-6 w-5/6 self-center" />
+        <Text className="text-gray-400 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
+          Answer
+        </Text>
+        <View className="px-4 items-center">
+          <EnrichedMarkdownText markdown={payload.back} />
+        </View>
+      </View>
+    )}
+  </>
 );
 
 const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: ClozePayload; activeIdx: number; showAnswer: boolean }) => {
-    const displayMarkdown = useMemo(() => {
-        return payload.text.replace(/\{\{c(\d+)::(.*?)\}\}/g, (match, num, val) => {
-            if (parseInt(num, 10) === activeIdx) {
-                return showAnswer ? `**${val}**` : "**[...]**";
-            }
-            return val;
-        });
-    }, [payload.text, activeIdx, showAnswer]);
+  const displayMarkdown = useMemo(() => {
+    return payload.text.replace(/\{\{c(\d+)::(.*?)\}\}/g, (match, num, val) => {
+      if (parseInt(num, 10) === activeIdx) {
+        return showAnswer ? `**${val}**` : "**[...]**";
+      }
+      return val;
+    });
+  }, [payload.text, activeIdx, showAnswer]);
 
-    return (
-        <>
-            <Text className="text-gray-400 text-[10px] uppercase font-bold text-center tracking-wider mb-4">
-                Cloze Deletion
-            </Text>
-            <View className="px-4 items-center">
-                <EnrichedMarkdownText markdown={displayMarkdown} />
-            </View>
-        </>
-    );
+  return (
+    <>
+      <Text className="text-gray-400 text-[10px] uppercase font-bold text-center tracking-wider mb-4">
+        Cloze Deletion
+      </Text>
+      <View className="px-4 items-center">
+        <EnrichedMarkdownText markdown={displayMarkdown} />
+      </View>
+    </>
+  );
 };
 
 const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { payload: ImageOcclusionPayload; activeIdx: number; showAnswer: boolean }) => {
-    const aspectRatio = payload.imageWidth / payload.imageHeight;
+  const aspectRatio = payload.imageWidth / payload.imageHeight;
 
-    return (
-        <View className="flex-1 w-full justify-center items-center">
-            <Text className="text-gray-400 text-[10px] uppercase font-bold tracking-wider mb-2">
-                Image Occlusion
-            </Text>
-            <View style={{ width: "100%", aspectRatio }} className="bg-black rounded-3xl overflow-hidden relative border border-gray-100">
-                <Image
-                    source={{ uri: payload.imageUri }}
-                    style={StyleSheet.absoluteFill}
-                    resizeMode="contain"
-                />
-                <View style={StyleSheet.absoluteFill}>
-                    <Svg
-                        width="100%"
-                        height="100%"
-                        viewBox={`0 0 ${payload.imageWidth} ${payload.imageHeight}`}
-                        preserveAspectRatio="xMidYMid meet"
-                    >
-                        {payload.boxes.map((box, idx) => {
-                            const isQuestioned = idx === activeIdx;
+  return (
+    <View className="flex-1 w-full justify-center items-center">
+      <Text className="text-gray-400 text-[10px] uppercase font-bold tracking-wider mb-2">
+        Image Occlusion
+      </Text>
+      <View style={{ width: "100%", aspectRatio }} className="bg-black rounded-3xl overflow-hidden relative border border-gray-100">
+        <Image
+          source={{ uri: payload.imageUri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="contain"
+        />
+        <View style={StyleSheet.absoluteFill}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${payload.imageWidth} ${payload.imageHeight}`}
+            preserveAspectRatio="xMidYMid meet"
+          >
+            {payload.boxes.map((box, idx) => {
+              const isQuestioned = idx === activeIdx;
 
-                            let boxFill = "rgba(234, 179, 8, 0.5)";
-                            let boxStroke = "#eab308";
+              let boxFill = "rgba(234, 179, 8, 1.0)";
+              let boxStroke = "#eab308";
 
-                            if (isQuestioned) {
-                                if (showAnswer) {
-                                    boxFill = "rgba(16, 185, 129, 0.3)";
-                                    boxStroke = "#10b981";
-                                } else {
-                                    boxFill = "rgba(239, 68, 68, 0.72)";
-                                    boxStroke = "#ef4444";
-                                }
-                            }
+              if (isQuestioned) {
+                  if (showAnswer) {
+                      boxFill = "rgba(16, 185, 129, 0)";
+                      boxStroke = "#10b981";
+                  } else {
+                      boxFill = "rgba(239, 68, 68, 1.0)";
+                      boxStroke = "#ef4444";
+                  }
+              }
 
-                            if (box.label && box.label.includes(",")) {
-                                return (
-                                    <Polygon
-                                        key={box.id}
-                                        points={box.label}
-                                        fill={boxFill}
-                                        stroke={boxStroke}
-                                        strokeWidth="3.5"
-                                    />
-                                );
-                            }
-                            return null;
-                        })}
-                    </Svg>
-                </View>
-            </View>
+              if (box.width > 0 && box.height > 0) {
+                return (
+                  <Rect
+                    key={box.id}
+                    x={box.x}
+                    y={box.y}
+                    width={box.width}
+                    height={box.height}
+                    fill={boxFill}
+                    stroke={boxStroke}
+                    strokeWidth="3.5"
+                  />
+                );
+              }
+
+              if (box.label && box.label.includes(",")) {
+                return (
+                  <Polygon
+                    key={box.id}
+                    points={box.label}
+                    fill={boxFill}
+                    stroke={boxStroke}
+                    strokeWidth="3.5"
+                  />
+                );
+              }
+              return null;
+            })}
+          </Svg>
         </View>
-    );
+      </View>
+    </View>
+  );
 };
 
 export default function ReviewScreen() {
@@ -161,7 +176,7 @@ export default function ReviewScreen() {
         const deckCards = allCards.filter(
           (c) => c.deckId === deckId || c.deckId === deckTitle
         );
-        
+
         deckCards.sort((a, b) => a.due.getTime() - b.due.getTime());
         setCards(deckCards);
       } catch (e) {
@@ -237,31 +252,31 @@ export default function ReviewScreen() {
     const activeIdx = currentCard.activeClozeIndex || 1;
 
     if (currentCard.cardType === "Image Occlusion") {
-        return (
-            <ImageOcclusionCardView
-                payload={currentCard.payload as ImageOcclusionPayload}
-                activeIdx={currentCard.activeClozeIndex || 0}
-                showAnswer={showAnswer}
-            />
-        );
+      return (
+        <ImageOcclusionCardView
+          payload={currentCard.payload as ImageOcclusionPayload}
+          activeIdx={currentCard.activeClozeIndex || 0}
+          showAnswer={showAnswer}
+        />
+      );
     }
 
     const cardRenderers: Record<string, React.ReactNode> = {
-        "Question and Answer": (
-            <QnaCardView payload={currentCard.payload as QnaPayload} showAnswer={showAnswer} />
-        ),
-        "Cloze Deletion": (
-            <ClozeCardView payload={currentCard.payload as ClozePayload} activeIdx={activeIdx} showAnswer={showAnswer} />
-        )
+      "Question and Answer": (
+        <QnaCardView payload={currentCard.payload as QnaPayload} showAnswer={showAnswer} />
+      ),
+      "Cloze Deletion": (
+        <ClozeCardView payload={currentCard.payload as ClozePayload} activeIdx={activeIdx} showAnswer={showAnswer} />
+      )
     };
 
     const currentView = cardRenderers[currentCard.cardType];
     if (!currentView) return null;
 
     return (
-        <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
-            {currentView}
-        </ScrollView>
+      <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
+        {currentView}
+      </ScrollView>
     );
   };
 
