@@ -1,6 +1,7 @@
-import { createPartFromUri, GoogleGenAI, type ContentListUnion } from '@google/genai';
-import * as PaddleOCR from '../api/paddle-ocr.js';
-import fs from 'fs';
+import { createPartFromUri, GoogleGenAI, type ContentListUnion } from "@google/genai";
+import * as PaddleOCR from "../api/paddle-ocr.js";
+import fs from "fs";
+import crypto from "crypto";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -191,11 +192,36 @@ export async function imageOcclusionLink(filePath: string) {
         const ocrData = paddleResponse.result;
 
         const { width, height } = ocrData.dataInfo;
-
         const polys: number[][][] = ocrData.ocrResults[0].prunedResult.dt_polys;
 
-        const polygons = polys.map((poly) =>
-            poly.map(([x, y]) => `${x},${y}`).join(" "));
+        const boxes = polys.map((poly) => {
+            let minX = Infinity;
+            let maxX = -Infinity;
+            let minY = Infinity;
+            let maxY = -Infinity;
+
+            poly.forEach((pt) => {
+                if (pt && pt.length >= 2) {
+                    const x = pt[0];
+                    const y = pt[1];
+                    if (typeof x === "number" && typeof y === "number") {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+            });
+
+            return {
+                id: crypto.randomUUID(),
+                x: minX,
+                y: minY,
+                width: maxX - minX,
+                height: maxY - minY,
+                label: ""
+            };
+        });
 
         if (fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
@@ -203,7 +229,7 @@ export async function imageOcclusionLink(filePath: string) {
 
         return {
             dimensions: { width, height },
-            polygons: polygons,
+            boxes: boxes,
             ocrImage: ocrData.ocrResults[0].ocrImage
         };
 

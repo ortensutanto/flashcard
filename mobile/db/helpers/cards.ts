@@ -106,3 +106,11 @@ export async function getCardsLocal(db: SQLiteDatabase): Promise<Card[]> {
         isDeleted: row.is_deleted === 1,
     }));
 }
+
+export async function deleteCardLocal(db: SQLiteDatabase, cardId: string): Promise<void> {
+    const now = Date.now();
+    await db.runAsync(
+        "UPDATE cards SET is_deleted = 1, updated_at = ? WHERE id = ?",
+        [now, cardId]
+    );
+}

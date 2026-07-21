@@ -8,7 +8,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import React, { useState } from "react";
 import {
     View, Text, TextInput, TouchableOpacity, ScrollView,
-    Modal, StyleSheet, Platform, Alert
+    Modal, StyleSheet, Platform, Alert, ActivityIndicator
 } from "react-native";
 import { EnrichedMarkdownText, EnrichedMarkdownTextInput } from 'react-native-enriched-markdown';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -18,6 +18,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import FormInput from "@/components/form-input";
 import Entypo from "@expo/vector-icons/Entypo";
 import SkiaImageOcclusion from "@/components/SkiaImageOcclusion";
+import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { OcclusionBox } from "../types";
 
 const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
@@ -68,6 +69,9 @@ const CreateCardPage = () => {
 
     const [isTypeModalVisible, setIsTypeModalVisible] = useState(false);
     const [isAiModalVisible, setIsAiModalVisible] = useState(false);
+    const [isAiGenerating, setIsAiGenerating] = useState(false);
+    const [isPreviewModalVisible, setIsPreviewModalVisible] = useState(false);
+    const [isPreviewShowAnswer, setIsPreviewShowAnswer] = useState(false);
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiAttachment, setAiAttachment] = useState<{ uri: string; name: string; type: string } | null>(null);
     const [isAttachmentMenuVisible, setIsAttachmentMenuVisible] = useState(false);
@@ -236,6 +240,7 @@ const CreateCardPage = () => {
             } as any);
         }
 
+        setIsAiGenerating(true);
         try {
             const response = await fetch(api_url + "/generate/qna", {
                 method: "POST",
@@ -245,14 +250,19 @@ const CreateCardPage = () => {
                 body: formData
             });
 
-            const result = await response.json();
-            if (response.ok) {
-                setQnaFront(result.data.front);
-                setQnaBack(result.data.back);
-                setInputTrigger((prev) => prev + 1);
+            if (!response.ok) {
+                const errText = await response.text();
+                throw new Error(`Server error ${response.status}: ${errText}`);
             }
+
+            const result = await response.json();
+            setQnaFront(result.data.front);
+            setQnaBack(result.data.back);
+            setInputTrigger((prev) => prev + 1);
         } catch (error: any) {
-            console.log("Full Fetch Error:", error);
+            console.log("Full Fetch Error:", error.message || error);
+        } finally {
+            setIsAiGenerating(false);
         }
     }
 
@@ -260,7 +270,7 @@ const CreateCardPage = () => {
         const formData = new FormData();
         formData.append("prompt", prompt);
 
-        if (fileUri && fileUri.trim() !== '') {
+        if (fileUri && fileUri.trim() !== "") {
             formData.append("file", {
                 uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
                 name: fileName,
@@ -268,6 +278,7 @@ const CreateCardPage = () => {
             } as any);
         }
 
+        setIsAiGenerating(true);
         try {
             const response = await fetch(api_url + "/generate/cloze", {
                 method: "POST",
@@ -277,19 +288,24 @@ const CreateCardPage = () => {
                 body: formData
             });
 
-            const result = await response.json();
-            if (response.ok) {
-                setClozeText(result.data.front);
-                setInputTrigger((prev) => prev + 1);
+            if (!response.ok) {
+                const errText = await response.text();
+                throw new Error(`Server error ${response.status}: ${errText}`);
             }
+
+            const result = await response.json();
+            setClozeText(result.data.front);
+            setInputTrigger((prev) => prev + 1);
         } catch (error: any) {
-            console.log("Full Fetch Error:", error);
+            console.log("Full Fetch Error:", error.message || error);
+        } finally {
+            setIsAiGenerating(false);
         }
     }
 
     const generateImageOcclusion = async (fileUri: string, fileName: string, fileType: string) => {
         const formData = new FormData();
-        if (fileUri && fileUri.trim() !== '') {
+        if (fileUri && fileUri.trim() !== "") {
             formData.append("file", {
                 uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
                 name: fileName,
@@ -299,6 +315,7 @@ const CreateCardPage = () => {
             return;
         }
 
+        setIsAiGenerating(true);
         try {
             const response = await fetch(api_url + "/ocr/paddle", {
                 method: "POST",
@@ -308,18 +325,24 @@ const CreateCardPage = () => {
                 body: formData
             });
 
+            if (!response.ok) {
+                const errText = await response.text();
+                throw new Error(`Server error ${response.status}: ${errText}`);
+            }
+
             const result = await response.json();
-            if (response.ok) {
-                setImageUri(fileUri);
-                if (result.data && result.data.dimensions) {
-                    setImageDimensions(result.data.dimensions);
-                }
-                if (result.data && result.data.polygons) {
-                    setPolygons(result.data.polygons);
-                }
+            console.log("OCR Result data:", JSON.stringify(result, null, 2));
+            setImageUri(fileUri);
+            if (result.data && result.data.dimensions) {
+                setImageDimensions(result.data.dimensions);
+            }
+            if (result.data && result.data.boxes) {
+                setManualBoxes(result.data.boxes);
             }
         } catch (error: any) {
-            console.log("Full Fetch Error:", error);
+            console.log("Full Fetch Error:", error.message || error);
+        } finally {
+            setIsAiGenerating(false);
         }
     }
 
@@ -388,6 +411,27 @@ const CreateCardPage = () => {
         setIsAiModalVisible(false);
         setAiPrompt('');
         setAiAttachment(null);
+    };
+
+    const handleOpenPreview = () => {
+        if (cardType === "Question and Answer") {
+            if (!qnaFront.trim()) {
+                Alert.alert("Content Required", "Please enter a question to preview.");
+                return;
+            }
+        } else if (cardType === "Cloze Deletion") {
+            if (!clozeText.trim()) {
+                Alert.alert("Content Required", "Please enter cloze text to preview.");
+                return;
+            }
+        } else if (cardType === "Image Occlusion") {
+            if (!imageUri) {
+                Alert.alert("Image Required", "Please select an image first to preview.");
+                return;
+            }
+        }
+        setIsPreviewShowAnswer(false);
+        setIsPreviewModalVisible(true);
     };
 
     const getRawIndex = (raw: string, visibleTarget: number, isEnd: boolean): number => {
@@ -459,7 +503,7 @@ const CreateCardPage = () => {
     };
 
     const renderPreview = (text: string) => {
-        return <EnrichedMarkdownText markdown={text} />;
+        return <EnrichedMarkdownText flavor="github" markdown={text} />;
     }
 
     const renderFrontContent = () => {
@@ -600,7 +644,7 @@ const CreateCardPage = () => {
                     title: 'Create Card',
                     headerRight: () => (
                         <View className="flex-row items-center gap-2">
-                            <TouchableOpacity onPress={() => console.log('Preview')}>
+                            <TouchableOpacity onPress={handleOpenPreview}>
                                 <Fontisto name="eye" size={22} color="black" />
                             </TouchableOpacity>
                             <TouchableOpacity onPress={handleSave}>
@@ -636,10 +680,27 @@ const CreateCardPage = () => {
                 <TouchableOpacity
                     className="bg-blue-800 flex-row items-center justify-center py-4 rounded-2xl mt-2 mb-6"
                     activeOpacity={0.85}
-                    onPress={() => setIsAiModalVisible(true)}
+                    disabled={isAiGenerating}
+                    onPress={() => {
+                        if (cardType === "Image Occlusion") {
+                            if (!imageUri) {
+                                Alert.alert("Image Required", "Please select an image for occlusion first.");
+                                return;
+                            }
+                            generateImageOcclusion(imageUri, "image.jpg", "image/jpeg");
+                        } else {
+                            setIsAiModalVisible(true);
+                        }
+                    }}
                 >
-                    <Ionicons name="sparkles" size={22} color="white" />
-                    <Text className="text-white font-bold ml-2 text-base">Generate With AI</Text>
+                    {isAiGenerating ? (
+                        <ActivityIndicator size="small" color="white" />
+                    ) : (
+                        <>
+                            <Ionicons name="sparkles" size={22} color="white" />
+                            <Text className="text-white font-bold ml-2 text-base">Generate With AI</Text>
+                        </>
+                    )}
                 </TouchableOpacity>
 
                 <View className="bg-white rounded-2xl mb-4 overflow-hidden" style={styles.card}>
@@ -829,6 +890,72 @@ const CreateCardPage = () => {
                         </TouchableOpacity>
                     ))}
                 </View>
+            </Modal>
+            {/* Card Preview Modal */}
+            <Modal
+                visible={isPreviewModalVisible}
+                animationType="slide"
+                transparent={false}
+                onRequestClose={() => setIsPreviewModalVisible(false)}
+            >
+                <SafeAreaView className="flex-1 bg-gray-50">
+                    <View className="px-6 py-4 flex-row justify-between items-center bg-white border-b border-gray-100">
+                        <Text className="text-gray-900 text-lg font-black uppercase tracking-wider">
+                            Card Preview
+                        </Text>
+                        <TouchableOpacity onPress={() => setIsPreviewModalVisible(false)} className="p-1">
+                            <Ionicons name="close" size={26} color="#1e293b" />
+                        </TouchableOpacity>
+                    </View>
+
+                    <View className="flex-1 px-6 pt-6 pb-24 justify-center">
+                        <View className="bg-white rounded-3xl p-6 border border-gray-100 flex-1 justify-center items-center">
+                            {cardType === "Question and Answer" && (
+                                <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
+                                    <QnaCardView
+                                        payload={{ front: qnaFront, back: qnaBack }}
+                                        showAnswer={isPreviewShowAnswer}
+                                    />
+                                </ScrollView>
+                            )}
+
+                            {cardType === "Cloze Deletion" && (
+                                <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
+                                    <ClozeCardView
+                                        payload={{ text: clozeText }}
+                                        activeIdx={1}
+                                        showAnswer={isPreviewShowAnswer}
+                                    />
+                                </ScrollView>
+                            )}
+
+                            {cardType === "Image Occlusion" && imageUri && (
+                                <ImageOcclusionCardView
+                                    payload={{
+                                        imageUri: imageUri,
+                                        imageWidth: imageDimensions.width,
+                                        imageHeight: imageDimensions.height,
+                                        boxes: manualBoxes
+                                    }}
+                                    activeIdx={0}
+                                    showAnswer={isPreviewShowAnswer}
+                                />
+                            )}
+
+                            {!isPreviewShowAnswer && (
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
+                                    onPress={() => setIsPreviewShowAnswer(true)}
+                                    className="bg-[#98FDFF] border border-[#68e0e2] px-10 py-4 rounded-full mt-6 items-center justify-center"
+                                >
+                                    <Text className="text-blue-950 font-black text-base uppercase tracking-wider">
+                                        Show Answer
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+                    </View>
+                </SafeAreaView>
             </Modal>
         </SafeAreaView>
     );

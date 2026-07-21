@@ -31,3 +31,11 @@ export async function getDecksLocal(db: SQLiteDatabase): Promise<Deck[]> {
     isDeleted: row.is_deleted === 1,
   }));
 }
+
+export async function updateDeckTitleLocal(db: SQLiteDatabase, deckId: string, title: string): Promise<void> {
+    const now = Date.now();
+    await db.runAsync(
+        "UPDATE decks SET title = ?, updated_at = ? WHERE id = ?",
+        [title, now, deckId]
+    );
+}
