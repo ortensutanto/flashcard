@@ -87,6 +87,24 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
                 updated_at INTEGER NOT NULL,
                 FOREIGN KEY (card_id) REFERENCES cards (id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS tags (
+                id TEXT PRIMARY KEY NOT NULL,
+                name TEXT UNIQUE NOT NULL,
+                updated_at INTEGER NOT NULL,
+                is_deleted INTEGER DEFAULT 0
+            );
+            CREATE INDEX IF NOT EXISTS idx_tags_name ON tags (name);
+
+            CREATE TABLE IF NOT EXISTS note_tags (
+                note_id TEXT NOT NULL,
+                tag_id TEXT NOT NULL,
+                PRIMARY KEY (note_id, tag_id),
+                FOREIGN KEY (note_id) REFERENCES notes (id) ON DELETE CASCADE,
+                FOREIGN KEY (tag_id) REFERENCES tags (id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_note_tags_note ON note_tags (note_id);
+            CREATE INDEX IF NOT EXISTS idx_note_tags_tag ON note_tags (tag_id);
         `);
         await db.execAsync("PRAGMA user_version = 3;");
     } else if (currentVersion < 3) {

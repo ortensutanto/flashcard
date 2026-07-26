@@ -20,6 +20,7 @@ model User {
     syncUserNotes       SyncUserNote[]
     syncUserCards       SyncUserCard[]
     syncUserReviewLogs  SyncUserReviewLog[]
+    syncUserTags        SyncUserTag[]
 
     @@map("users")
 }
@@ -104,6 +105,7 @@ model SyncUserNote {
     user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
     syncUserDeck  SyncUserDeck   @relation(fields: [deckId, userId], references: [id, userId], onDelete: Cascade)
     syncUserCards SyncUserCard[]
+    syncNoteTags  SyncNoteTag[]
 
     @@id([id, userId])
     @@map("sync_user_notes")
@@ -153,4 +155,30 @@ model SyncUserReviewLog {
 
     @@id([id, userId])
     @@map("sync_user_review_logs")
+}
+
+model SyncUserTag {
+    id        String        @db.Uuid
+    userId    String        @map("user_id") @db.Uuid
+    name      String        @db.VarChar(100)
+    updatedAt BigInt        @map("updated_at")
+    isDeleted Boolean       @default(false) @map("is_deleted")
+    user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+    noteTags  SyncNoteTag[]
+
+    @@id([id, userId])
+    @@unique([userId, name])
+    @@map("sync_user_tags")
+}
+
+model SyncNoteTag {
+    noteId String @map("note_id") @db.Uuid
+    tagId  String @map("tag_id") @db.Uuid
+    userId String @map("user_id") @db.Uuid
+
+    syncUserNote SyncUserNote @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
+    syncUserTag  SyncUserTag  @relation(fields: [tagId, userId], references: [id, userId], onDelete: Cascade)
+
+    @@id([noteId, tagId, userId])
+    @@map("sync_note_tags")
 }

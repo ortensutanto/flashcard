@@ -10,12 +10,13 @@ import {
     Modal
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Entypo from "@expo/vector-icons/Entypo";
 import Fontisto from "@expo/vector-icons/Fontisto";
 import FormInput from "@/components/form-input";
+import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { Card, Deck } from "../types";
 import { getCardsLocal, deleteCardLocal } from "../db/helpers/cards";
@@ -41,9 +42,11 @@ export default function EditDeckScreen() {
     const [isPreviewModalVisible, setIsPreviewModalVisible] = useState(false);
     const [isPreviewShowAnswer, setIsPreviewShowAnswer] = useState(false);
 
-    useEffect(() => {
-        loadData();
-    }, [db, deckId]);
+    useFocusEffect(
+        React.useCallback(() => {
+            loadData();
+        }, [db, deckId])
+    );
 
     const loadData = async () => {
         try {
@@ -297,18 +300,16 @@ export default function EditDeckScreen() {
                                         <Text className="text-blue-900 text-xs font-bold mb-1">
                                             FRONT
                                         </Text>
-                                        <Text className="text-base text-gray-900 font-medium mb-2" numberOfLines={isExpanded ? undefined : 2}>
-                                            {frontText}
-                                        </Text>
+                                        <View className="mb-2">
+                                            <EnrichedMarkdownText flavor="github" markdown={frontText} />
+                                        </View>
 
                                         {isExpanded && (
                                             <View className="mt-2 pt-2 border-t border-gray-200">
                                                 <Text className="text-blue-900 text-xs font-bold mb-1">
                                                     BACK
                                                 </Text>
-                                                <Text className="text-base text-gray-700 font-medium">
-                                                    {backText}
-                                                </Text>
+                                                <EnrichedMarkdownText flavor="github" markdown={backText} />
                                             </View>
                                         )}
 

@@ -1,5 +1,6 @@
 import { saveCardLocal } from "@/db/helpers/cards";
 import { getDecksLocal, createDeckLocal } from "@/db/helpers/decks";
+import { getTagsLocal, createTagLocal } from "@/db/helpers/tags";
 import { Stack, useLocalSearchParams, router } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import * as Crypto from "expo-crypto";
@@ -83,6 +84,12 @@ const CreateCardPage = () => {
     const [isCreatingNewDeck, setIsCreatingNewDeck] = useState(false);
     const [newDeckInput, setNewDeckInput] = useState("");
 
+    const [selectedTags, setSelectedTags] = useState<string[]>([]);
+    const [isTagsModalVisible, setIsTagsModalVisible] = useState(false);
+    const [availableTags, setAvailableTags] = useState<string[]>([]);
+    const [newTagInput, setNewTagInput] = useState("");
+    const [isAddingTag, setIsAddingTag] = useState(false);
+
     // Skia Occlusion Editor States
     const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
     const [manualBoxes, setManualBoxes] = useState<OcclusionBox[]>([]);
@@ -158,7 +165,8 @@ const CreateCardPage = () => {
                         cardType,
                         activeClozeIndex: i,
                         payload: cardPayload,
-                        noteId: sharedNoteId
+                        noteId: sharedNoteId,
+                        tags: selectedTags.join(",")
                     });
                 }
                 Alert.alert("Success", "Cards saved successfully!", [
@@ -198,7 +206,8 @@ const CreateCardPage = () => {
                         cardType,
                         activeClozeIndex: idx,
                         payload: cardPayload,
-                        noteId: sharedNoteId
+                        noteId: sharedNoteId,
+                        tags: selectedTags.join(",")
                     });
                 }
                 Alert.alert("Success", "Cards saved successfully!", [
@@ -224,7 +233,8 @@ const CreateCardPage = () => {
             await saveCardLocal(db, {
                 deckId: resolvedDeckId,
                 cardType,
-                payload
+                payload,
+                tags: selectedTags.join(",")
             });
 
             Alert.alert("Success", "Card saved successfully!", [
@@ -418,6 +428,41 @@ const CreateCardPage = () => {
         setIsAiModalVisible(false);
         setAiPrompt('');
         setAiAttachment(null);
+    };
+
+    const handleToggleTag = (tag: string) => {
+        setSelectedTags((prev) =>
+            prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+        );
+    };
+
+    const handleAddCustomTag = async () => {
+        if (!newTagInput.trim()) return;
+        const cleanTag = newTagInput.trim();
+        try {
+            await createTagLocal(db, cleanTag);
+            const refreshed = await getTagsLocal(db);
+            setAvailableTags(refreshed.map((t) => t.name));
+            if (!selectedTags.includes(cleanTag)) {
+                setSelectedTags((prev) => [...prev, cleanTag]);
+            }
+            setNewTagInput("");
+            setIsAddingTag(false);
+        } catch (error) {
+            Alert.alert("Error", "Failed to create tag.");
+        }
+    };
+
+    const handleOpenTagsModal = async () => {
+        try {
+            const tagsList = await getTagsLocal(db);
+            setAvailableTags(tagsList.map((t) => t.name));
+            setIsAddingTag(false);
+            setNewTagInput("");
+            setIsTagsModalVisible(true);
+        } catch (error) {
+            Alert.alert("Error", "Failed to fetch tags.");
+        }
     };
 
     const handleOpenDeckModal = async () => {
@@ -711,9 +756,9 @@ const CreateCardPage = () => {
 
                 <FormInput
                     label="Tags"
-                    value=""
+                    value={selectedTags.join(", ")}
                     isDropdown
-                    onPress={() => console.log('Tags modal (not implemented)')}
+                    onPress={handleOpenTagsModal}
                     placeholder="Select tags"
                 />
 
@@ -1084,6 +1129,79 @@ const CreateCardPage = () => {
                                         </TouchableOpacity>
                                     );
                                 })}
+                        </ScrollView>
+                    </View>
+                </SafeAreaView>
+            </Modal>
+            {/* Tags Selection Modal */}
+            <Modal
+                visible={isTagsModalVisible}
+                animationType="slide"
+                transparent={false}
+                onRequestClose={() => setIsTagsModalVisible(false)}
+            >
+                <SafeAreaView className="flex-1 bg-gray-50">
+                    <View className="px-6 py-4 flex-row justify-between items-center bg-white border-b border-gray-100">
+                        <Text className="text-gray-900 text-lg font-black uppercase tracking-wider">
+                            Select Tags
+                        </Text>
+                        <View className="flex-row items-center gap-3">
+                            <TouchableOpacity onPress={() => setIsAddingTag(!isAddingTag)}>
+                                <Ionicons name="add" size={26} color="#1e293b" />
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={() => setIsTagsModalVisible(false)} className="p-1">
+                                <Ionicons name="close" size={26} color="#1e293b" />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    <View className="flex-1 px-6 pt-4">
+                        {isAddingTag && (
+                            <View className="bg-white border border-blue-200 p-4 rounded-2xl mb-4 shadow-xs">
+                                <Text className="text-blue-900 text-xs font-bold uppercase mb-2">New Tag Name</Text>
+                                <View className="flex-row gap-2">
+                                    <TextInput
+                                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900"
+                                        placeholder="Enter tag name..."
+                                        value={newTagInput}
+                                        onChangeText={setNewTagInput}
+                                        autoFocus
+                                    />
+                                    <TouchableOpacity onPress={handleAddCustomTag} className="bg-blue-800 px-4 py-2 rounded-xl justify-center">
+                                        <Text className="text-white font-bold text-xs">Add</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        )}
+
+                        <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+                            {availableTags.length === 0 ? (
+                                <View className="py-12 items-center justify-center bg-white rounded-2xl border border-gray-100">
+                                    <Text className="text-gray-400 text-sm font-medium">No tags created yet. Tap + to add a tag.</Text>
+                                </View>
+                            ) : (
+                                availableTags.map((tag) => {
+                                    const isChecked = selectedTags.includes(tag);
+                                    return (
+                                        <TouchableOpacity
+                                            key={tag}
+                                            onPress={() => handleToggleTag(tag)}
+                                            className={`p-4 rounded-2xl mb-3 flex-row justify-between items-center border ${
+                                                isChecked ? "bg-blue-50 border-blue-200" : "bg-white border-gray-100"
+                                            }`}
+                                        >
+                                            <Text className={`text-base font-bold ${isChecked ? "text-blue-900" : "text-gray-900"}`}>
+                                                {tag}
+                                            </Text>
+                                            <Ionicons
+                                                name={isChecked ? "checkbox" : "square-outline"}
+                                                size={22}
+                                                color={isChecked ? "#1e40af" : "#94a3b8"}
+                                            />
+                                        </TouchableOpacity>
+                                    );
+                                })
+                            )}
                         </ScrollView>
                     </View>
                 </SafeAreaView>

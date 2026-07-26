@@ -2,6 +2,7 @@ import { SQLiteDatabase } from "expo-sqlite";
 import * as Crypto from "expo-crypto";
 import { Card, CardMode, CardPayload } from "../../types";
 import { createEmptyCard } from "ts-fsrs";
+import { setNoteTagsLocal } from "./tags";
 
 export interface CreateCardInput {
     deckId: string;
@@ -54,6 +55,11 @@ export async function saveCardLocal(db: SQLiteDatabase, input: CreateCardInput):
                 now
             ]
         );
+
+        if (input.tags) {
+            const tagArray = input.tags.split(",").map((t) => t.trim()).filter(Boolean);
+            await setNoteTagsLocal(db, noteIdVal, tagArray);
+        }
     });
 
     return {

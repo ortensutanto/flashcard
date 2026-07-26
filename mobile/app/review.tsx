@@ -11,13 +11,14 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Stack, useLocalSearchParams, Link, useNavigation } from "expo-router";
+import { Stack, useLocalSearchParams, Link, useNavigation, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { fsrs, Rating, Card as FSRSCard } from "ts-fsrs";
 import { Card, CardMode, QnaPayload, ClozePayload, ImageOcclusionPayload } from "../types";
 import { getCardsLocal } from "../db/helpers/cards";
+import { getDeckQueueLocal } from "../db/helpers/queue";
 import { submitReviewLocal } from "../db/helpers/reviews";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 
@@ -47,6 +48,7 @@ export default function ReviewScreen() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
   const navigation = useNavigation();
+  const router = useRouter();
 
   useEffect(() => {
     navigation.setOptions({
@@ -57,13 +59,18 @@ export default function ReviewScreen() {
   useEffect(() => {
     async function loadCards() {
       try {
-        const allCards = await getCardsLocal(db);
-        const deckCards = allCards.filter(
-          (c) => c.deckId === deckId || c.deckId === deckTitle
-        );
-
-        deckCards.sort((a, b) => a.due.getTime() - b.due.getTime());
-        setCards(deckCards);
+        if (deckId) {
+          const res = await getDeckQueueLocal(db, deckId);
+          if (res.queue.length === 0) {
+            Alert.alert(
+              "Daily Study Completed",
+              "You have finished today's scheduled study for this deck! If you want to study outside the schedule, please use Custom Study.",
+              [{ text: "OK", onPress: () => router.back() }]
+            );
+            return;
+          }
+          setCards(res.queue);
+        }
       } catch (e) {
         Alert.alert("Error", "Failed to load cards for study.");
       } finally {
