@@ -76,6 +76,13 @@ const CreateCardPage = () => {
     const [aiAttachment, setAiAttachment] = useState<{ uri: string; name: string; type: string } | null>(null);
     const [isAttachmentMenuVisible, setIsAttachmentMenuVisible] = useState(false);
 
+    const [isDeckModalVisible, setIsDeckModalVisible] = useState(false);
+    const [availableDecks, setAvailableDecks] = useState<any[]>([]);
+    const [deckSearchQuery, setDeckSearchQuery] = useState("");
+    const [isDeckSearchActive, setIsDeckSearchActive] = useState(false);
+    const [isCreatingNewDeck, setIsCreatingNewDeck] = useState(false);
+    const [newDeckInput, setNewDeckInput] = useState("");
+
     // Skia Occlusion Editor States
     const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
     const [manualBoxes, setManualBoxes] = useState<OcclusionBox[]>([]);
@@ -413,6 +420,38 @@ const CreateCardPage = () => {
         setAiAttachment(null);
     };
 
+    const handleOpenDeckModal = async () => {
+        try {
+            const decksList = await getDecksLocal(db);
+            setAvailableDecks(decksList);
+            setDeckSearchQuery("");
+            setIsDeckSearchActive(false);
+            setIsCreatingNewDeck(false);
+            setNewDeckInput("");
+            setIsDeckModalVisible(true);
+        } catch (error) {
+            Alert.alert("Error", "Failed to fetch decks.");
+        }
+    };
+
+    const handleCreateNewDeckInModal = async () => {
+        if (!newDeckInput.trim()) {
+            Alert.alert("Input Required", "Please enter a deck name.");
+            return;
+        }
+        try {
+            const created = await createDeckLocal(db, newDeckInput.trim());
+            const refreshedDecks = await getDecksLocal(db);
+            setAvailableDecks(refreshedDecks);
+            setDeckTitle(created.title);
+            setNewDeckInput("");
+            setIsCreatingNewDeck(false);
+            setIsDeckModalVisible(false);
+        } catch (error) {
+            Alert.alert("Error", "Failed to create new deck.");
+        }
+    };
+
     const handleOpenPreview = () => {
         if (cardType === "Question and Answer") {
             if (!qnaFront.trim()) {
@@ -658,8 +697,9 @@ const CreateCardPage = () => {
                 <FormInput
                     label="Deck"
                     value={deckTitle}
-                    onChangeText={setDeckTitle}
-                    placeholder="Enter deck name"
+                    isDropdown
+                    onPress={handleOpenDeckModal}
+                    placeholder="Select deck"
                 />
 
                 <FormInput
@@ -954,6 +994,97 @@ const CreateCardPage = () => {
                                 </TouchableOpacity>
                             )}
                         </View>
+                    </View>
+                </SafeAreaView>
+            </Modal>
+            {/* Deck Selection Modal */}
+            <Modal
+                visible={isDeckModalVisible}
+                animationType="slide"
+                transparent={false}
+                onRequestClose={() => setIsDeckModalVisible(false)}
+            >
+                <SafeAreaView className="flex-1 bg-gray-50">
+                    <View className="px-6 py-4 flex-row justify-between items-center bg-white border-b border-gray-100">
+                        <Text className="text-gray-900 text-lg font-black uppercase tracking-wider">
+                            Select Deck
+                        </Text>
+                        <View className="flex-row items-center gap-3">
+                            <TouchableOpacity onPress={() => setIsDeckSearchActive(!isDeckSearchActive)}>
+                                <Ionicons name="search-outline" size={22} color="#1e293b" />
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={() => setIsCreatingNewDeck(!isCreatingNewDeck)}>
+                                <Ionicons name="add" size={26} color="#1e293b" />
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={() => setIsDeckModalVisible(false)} className="p-1">
+                                <Ionicons name="close" size={26} color="#1e293b" />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    <View className="flex-1 px-6 pt-4">
+                        {isDeckSearchActive && (
+                            <View className="bg-white border border-gray-200 rounded-2xl px-4 py-2.5 mb-4 flex-row items-center shadow-xs">
+                                <Ionicons name="search" size={18} color="#64748b" />
+                                <TextInput
+                                    className="flex-1 ml-2 text-sm text-gray-900"
+                                    placeholder="Search decks..."
+                                    value={deckSearchQuery}
+                                    onChangeText={setDeckSearchQuery}
+                                    autoFocus
+                                />
+                                {deckSearchQuery.length > 0 && (
+                                    <TouchableOpacity onPress={() => setDeckSearchQuery("")}>
+                                        <Ionicons name="close-circle" size={18} color="#94a3b8" />
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                        )}
+
+                        {isCreatingNewDeck && (
+                            <View className="bg-white border border-blue-200 p-4 rounded-2xl mb-4 shadow-xs">
+                                <Text className="text-blue-900 text-xs font-bold uppercase mb-2">New Deck Name</Text>
+                                <View className="flex-row gap-2">
+                                    <TextInput
+                                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900"
+                                        placeholder="Enter deck name..."
+                                        value={newDeckInput}
+                                        onChangeText={setNewDeckInput}
+                                        autoFocus
+                                    />
+                                    <TouchableOpacity onPress={handleCreateNewDeckInModal} className="bg-blue-800 px-4 py-2 rounded-xl justify-center">
+                                        <Text className="text-white font-bold text-xs">Create</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        )}
+
+                        <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+                            {availableDecks
+                                .filter((d) => d.title.toLowerCase().includes(deckSearchQuery.toLowerCase()))
+                                .map((item) => {
+                                    const isSelected = item.title === deckTitle;
+                                    return (
+                                        <TouchableOpacity
+                                            key={item.id}
+                                            onPress={() => {
+                                                setDeckTitle(item.title);
+                                                setIsDeckModalVisible(false);
+                                            }}
+                                            className={`p-4 rounded-2xl mb-3 flex-row justify-between items-center border ${
+                                                isSelected ? "bg-blue-50 border-blue-200" : "bg-white border-gray-100"
+                                            }`}
+                                        >
+                                            <Text className={`text-base font-bold ${isSelected ? "text-blue-900" : "text-gray-900"}`}>
+                                                {item.title}
+                                            </Text>
+                                            {isSelected && (
+                                                <Ionicons name="checkmark-circle" size={22} color="#1e40af" />
+                                            )}
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                        </ScrollView>
                     </View>
                 </SafeAreaView>
             </Modal>
