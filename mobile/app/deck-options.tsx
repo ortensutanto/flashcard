@@ -14,7 +14,34 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { getDeckOptionsLocal, saveDeckOptionsLocal } from "../db/helpers/decks";
+import {
+    getDeckOptionsLocal,
+    saveDeckOptionsLocal,
+    increaseTodayLimitsLocal
+} from "../db/helpers/decks";
+import {
+    CustomStudyFilterMode,
+    getMatchingCardsForCustomStudyLocal,
+    createCustomStudyDeckLocal,
+    getForgottenCardsForCustomStudyLocal,
+    getReviewAheadCardsForCustomStudyLocal,
+    getPreviewNewCardsForCustomStudyLocal
+} from "../db/helpers/custom-study";
+
+const FILTER_OPTIONS: { label: string; value: CustomStudyFilterMode }[] = [
+    { label: "New cards only", value: "new" },
+    { label: "Due cards only", value: "due" },
+    { label: "Review cards", value: "review" },
+    { label: "All cards but no reschedule", value: "all_no_reschedule" }
+];
+
+type CustomOptionType =
+    | "increase_new"
+    | "increase_review"
+    | "forgotten"
+    | "ahead"
+    | "preview_new"
+    | "by_tag";
 
 export default function DeckOptionsScreen() {
     const { deckId } = useLocalSearchParams<{ deckId: string }>();
@@ -24,7 +51,18 @@ export default function DeckOptionsScreen() {
     const [newCards, setNewCards] = useState(20);
     const [maxReviews, setMaxReviews] = useState(200);
     const [ignoreLimit, setIgnoreLimit] = useState(false);
+
+    const [isOptionsModalVisible, setIsOptionsModalVisible] = useState(false);
+    const [activePromptOption, setActivePromptOption] = useState<CustomOptionType | null>(null);
+    const [promptInputValue, setPromptInputValue] = useState("10");
+
     const [isCustomStudyModalVisible, setIsCustomStudyModalVisible] = useState(false);
+    const [customStep, setCustomStep] = useState<1 | 2>(1);
+    const [customCardCountInput, setCustomCardCountInput] = useState("20");
+    const [customFilterMode, setCustomFilterMode] = useState<CustomStudyFilterMode>("new");
+    const [availableTagsForCustom, setAvailableTagsForCustom] = useState<string[]>([]);
+    const [selectedTagsForCustom, setSelectedTagsForCustom] = useState<string[]>([]);
+    const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
 
     useEffect(() => {
         if (deckId) {
@@ -64,6 +102,152 @@ export default function DeckOptionsScreen() {
 
     const updateMaxReviews = (val: number) => {
         setMaxReviews(Math.max(0, val));
+    };
+
+    const handleSelectOption = (opt: CustomOptionType) => {
+        setIsOptionsModalVisible(false);
+        if (opt === "by_tag") {
+            setCustomStep(1);
+            setCustomCardCountInput("20");
+            setCustomFilterMode("new");
+            setAvailableTagsForCustom([]);
+            setSelectedTagsForCustom([]);
+            setIsCustomStudyModalVisible(true);
+        } else if (opt === "increase_new") {
+            setPromptInputValue("10");
+            setActivePromptOption(opt);
+        } else if (opt === "increase_review") {
+            setPromptInputValue("50");
+            setActivePromptOption(opt);
+        } else if (opt === "forgotten") {
+            setPromptInputValue("1");
+            setActivePromptOption(opt);
+        } else if (opt === "ahead") {
+            setPromptInputValue("3");
+            setActivePromptOption(opt);
+        } else if (opt === "preview_new") {
+            setPromptInputValue("20");
+            setActivePromptOption(opt);
+        }
+    };
+
+    const handleExecutePromptOption = async () => {
+        if (!activePromptOption) return;
+        const val = parseInt(promptInputValue, 10) || 1;
+        console.log("[CUSTOM_STUDY_LOG] handleExecutePromptOption start", { activePromptOption, deckId, val });
+        try {
+            if (activePromptOption === "increase_new") {
+                console.log("[CUSTOM_STUDY_LOG] calling increaseTodayLimitsLocal (new)", { deckId, val });
+                await increaseTodayLimitsLocal(db, deckId, val, 0);
+                console.log("[CUSTOM_STUDY_LOG] increaseTodayLimitsLocal finished, pushing /review");
+                setActivePromptOption(null);
+                router.push({
+                    pathname: "/review",
+                    params: { deckId, deckTitle: "Study" }
+                });
+            } else if (activePromptOption === "increase_review") {
+                console.log("[CUSTOM_STUDY_LOG] calling increaseTodayLimitsLocal (review)", { deckId, val });
+                await increaseTodayLimitsLocal(db, deckId, 0, val);
+                console.log("[CUSTOM_STUDY_LOG] increaseTodayLimitsLocal finished, pushing /review");
+                setActivePromptOption(null);
+                router.push({
+                    pathname: "/review",
+                    params: { deckId, deckTitle: "Study" }
+                });
+            } else if (activePromptOption === "forgotten") {
+                const customDeckId = await getForgottenCardsForCustomStudyLocal(db, deckId, val);
+                setActivePromptOption(null);
+                router.push({
+                    pathname: "/review",
+                    params: { deckId: customDeckId, deckTitle: "Custom Study Deck" }
+                });
+            } else if (activePromptOption === "ahead") {
+                const customDeckId = await getReviewAheadCardsForCustomStudyLocal(db, deckId, val);
+                setActivePromptOption(null);
+                router.push({
+                    pathname: "/review",
+                    params: { deckId: customDeckId, deckTitle: "Custom Study Deck" }
+                });
+            } else if (activePromptOption === "preview_new") {
+                const customDeckId = await getPreviewNewCardsForCustomStudyLocal(db, deckId, val);
+                setActivePromptOption(null);
+                router.push({
+                    pathname: "/review",
+                    params: { deckId: customDeckId, deckTitle: "Custom Study Deck", noReschedule: "true" }
+                });
+            }
+        } catch (error) {
+            Alert.alert("Error", "Failed to execute custom study option.");
+        }
+    };
+
+    const handleNextStep1 = async () => {
+        try {
+            const res = await getMatchingCardsForCustomStudyLocal(db, deckId, customFilterMode);
+            if (res.availableTags.length === 0) {
+                Alert.alert("Notice", "There are no cards that fit the description");
+                return;
+            }
+            setAvailableTagsForCustom(res.availableTags);
+            setSelectedTagsForCustom([...res.availableTags]);
+            setCustomStep(2);
+        } catch (error) {
+            Alert.alert("Error", "Failed to filter cards.");
+        }
+    };
+
+    const handleToggleCustomTag = (tag: string) => {
+        setSelectedTagsForCustom((prev) =>
+            prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+        );
+    };
+
+    const handleStartCustomStudy = async () => {
+        try {
+            const count = parseInt(customCardCountInput, 10) || 20;
+            const customDeckId = await createCustomStudyDeckLocal(
+                db,
+                deckId,
+                count,
+                customFilterMode,
+                selectedTagsForCustom
+            );
+            setIsCustomStudyModalVisible(false);
+            router.push({
+                pathname: "/review",
+                params: {
+                    deckId: customDeckId,
+                    deckTitle: "Custom Study Deck",
+                    noReschedule: customFilterMode === "all_no_reschedule" ? "true" : "false"
+                }
+            });
+        } catch (error) {
+            Alert.alert("Error", "Failed to create custom study deck.");
+        }
+    };
+
+    const selectedFilterLabel = FILTER_OPTIONS.find((f) => f.value === customFilterMode)?.label || "";
+
+    const getPromptTitle = () => {
+        switch (activePromptOption) {
+            case "increase_new": return "Increase today's new card limit";
+            case "increase_review": return "Increase today's review card limit";
+            case "forgotten": return "Review forgotten cards";
+            case "ahead": return "Review ahead";
+            case "preview_new": return "Preview new cards";
+            default: return "Custom Study";
+        }
+    };
+
+    const getPromptInputLabel = () => {
+        switch (activePromptOption) {
+            case "increase_new": return "New cards to add for today";
+            case "increase_review": return "Review cards to add for today";
+            case "forgotten": return "Forgotten in the last (days)";
+            case "ahead": return "Review ahead by (days)";
+            case "preview_new": return "New cards to preview";
+            default: return "Count";
+        }
     };
 
     return (
@@ -153,8 +337,8 @@ export default function DeckOptionsScreen() {
                 </View>
 
                 <TouchableOpacity
-                    onPress={() => setIsCustomStudyModalVisible(true)}
-                    className="bg-blue-800 py-4 rounded-2xl items-center justify-center flex-row gap-2"
+                    onPress={() => setIsOptionsModalVisible(true)}
+                    className="bg-blue-800 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-8"
                     activeOpacity={0.85}
                 >
                     <Ionicons name="sparkles-outline" size={18} color="white" />
@@ -164,6 +348,130 @@ export default function DeckOptionsScreen() {
                 </TouchableOpacity>
             </ScrollView>
 
+            {/* Custom Study Options Main Menu Modal */}
+            <Modal
+                visible={isOptionsModalVisible}
+                animationType="fade"
+                transparent={true}
+                onRequestClose={() => setIsOptionsModalVisible(false)}
+            >
+                <View className="flex-1 bg-black/50 justify-center items-center px-6">
+                    <View className="bg-white rounded-3xl p-6 w-full max-w-sm border border-gray-100 shadow-xl max-h-[85%]">
+                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 pb-3">
+                            <Text className="text-gray-900 text-lg font-black uppercase tracking-wider">
+                                Custom Study Options
+                            </Text>
+                            <TouchableOpacity onPress={() => setIsOptionsModalVisible(false)} className="p-1">
+                                <Ionicons name="close" size={24} color="#1e293b" />
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView showsVerticalScrollIndicator={false}>
+                            <TouchableOpacity
+                                onPress={() => handleSelectOption("increase_new")}
+                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                            >
+                                <Ionicons name="add-circle-outline" size={20} color="#1e40af" className="mr-3" />
+                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                    Increase today's new card limit
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={() => handleSelectOption("increase_review")}
+                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                            >
+                                <Ionicons name="add-circle-outline" size={20} color="#1e40af" className="mr-3" />
+                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                    Increase today's review card limit
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={() => handleSelectOption("forgotten")}
+                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                            >
+                                <Ionicons name="refresh-circle-outline" size={20} color="#1e40af" className="mr-3" />
+                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                    Review forgotten cards
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={() => handleSelectOption("ahead")}
+                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                            >
+                                <Ionicons name="play-forward-outline" size={20} color="#1e40af" className="mr-3" />
+                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                    Review ahead
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={() => handleSelectOption("preview_new")}
+                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                            >
+                                <Ionicons name="eye-outline" size={20} color="#1e40af" className="mr-3" />
+                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                    Preview new cards
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={() => handleSelectOption("by_tag")}
+                                className="bg-blue-800 p-3.5 rounded-2xl mb-2 flex-row items-center justify-center gap-2"
+                            >
+                                <Ionicons name="pricetag-outline" size={18} color="white" />
+                                <Text className="text-white font-bold text-sm">
+                                    Study by card state or tag
+                                </Text>
+                            </TouchableOpacity>
+                        </ScrollView>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* Prompt Input Modal for Custom Options 1-5 */}
+            <Modal
+                visible={activePromptOption !== null}
+                animationType="fade"
+                transparent={true}
+                onRequestClose={() => setActivePromptOption(null)}
+            >
+                <View className="flex-1 bg-black/50 justify-center items-center px-6">
+                    <View className="bg-white rounded-3xl p-6 w-full max-w-sm border border-gray-100 shadow-xl">
+                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 pb-3">
+                            <Text className="text-gray-900 text-sm font-black uppercase tracking-wider flex-1 pr-2">
+                                {getPromptTitle()}
+                            </Text>
+                            <TouchableOpacity onPress={() => setActivePromptOption(null)} className="p-1">
+                                <Ionicons name="close" size={24} color="#1e293b" />
+                            </TouchableOpacity>
+                        </View>
+
+                        <Text className="text-gray-700 text-xs font-bold uppercase mb-2">
+                            {getPromptInputLabel()}
+                        </Text>
+                        <TextInput
+                            className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base font-bold text-gray-900 mb-5"
+                            keyboardType="numeric"
+                            value={promptInputValue}
+                            onChangeText={setPromptInputValue}
+                            autoFocus
+                        />
+
+                        <TouchableOpacity
+                            onPress={handleExecutePromptOption}
+                            className="bg-blue-800 py-3.5 rounded-2xl items-center justify-center"
+                            activeOpacity={0.85}
+                        >
+                            <Text className="text-white font-extrabold text-sm uppercase tracking-wider">Start</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* Custom Study Wizard Modal (Option 6) */}
             <Modal
                 visible={isCustomStudyModalVisible}
                 animationType="fade"
@@ -171,33 +479,131 @@ export default function DeckOptionsScreen() {
                 onRequestClose={() => setIsCustomStudyModalVisible(false)}
             >
                 <View className="flex-1 bg-black/50 justify-center items-center px-6">
-                    <View className="bg-white rounded-3xl p-6 w-full max-w-sm border border-gray-100 shadow-xl">
-                        <View className="flex-row justify-between items-center mb-6 border-b border-gray-100 pb-3">
-                            <Text className="text-gray-900 text-lg font-black uppercase tracking-wider">
-                                Custom Study Options
+                    <View className="bg-white rounded-3xl p-6 w-full max-w-sm border border-gray-100 shadow-xl" style={{ height: 440 }}>
+                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 pb-3">
+                            <Text className="text-gray-900 text-base font-black uppercase tracking-wider">
+                                {customStep === 1 ? "Select how many cards" : "Select Tags"}
                             </Text>
                             <TouchableOpacity onPress={() => setIsCustomStudyModalVisible(false)} className="p-1">
                                 <Ionicons name="close" size={24} color="#1e293b" />
                             </TouchableOpacity>
                         </View>
 
-                        <TouchableOpacity
-                            onPress={() => {
-                                setIsCustomStudyModalVisible(false);
-                            }}
-                            className="bg-blue-800 py-3.5 px-4 rounded-2xl items-center flex-row justify-center gap-2 mb-3"
-                            activeOpacity={0.85}
-                        >
-                            <Ionicons name="pricetag-outline" size={18} color="white" />
-                            <Text className="text-white font-bold text-sm">Study by Tag</Text>
-                        </TouchableOpacity>
+                        {customStep === 1 ? (
+                            <View className="flex-1 justify-between">
+                                <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
+                                    <Text className="text-gray-700 text-xs font-bold uppercase mb-2">Max Cards Count</Text>
+                                    <TextInput
+                                        className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base font-bold text-gray-900 mb-4"
+                                        keyboardType="numeric"
+                                        value={customCardCountInput}
+                                        onChangeText={setCustomCardCountInput}
+                                        placeholder="Enter card limit..."
+                                    />
 
-                        <TouchableOpacity
-                            onPress={() => setIsCustomStudyModalVisible(false)}
-                            className="bg-gray-100 py-3.5 px-4 rounded-2xl items-center justify-center mt-2 border border-gray-200"
-                        >
-                            <Text className="text-gray-700 font-bold text-sm">Cancel</Text>
-                        </TouchableOpacity>
+                                    <Text className="text-gray-700 text-xs font-bold uppercase mb-2">Filter Mode</Text>
+                                    <TouchableOpacity
+                                        onPress={() => setIsFilterModalVisible(true)}
+                                        className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 flex-row justify-between items-center mb-4"
+                                    >
+                                        <Text className="text-sm font-bold text-gray-900 flex-1 pr-2">
+                                            {selectedFilterLabel}
+                                        </Text>
+                                        <Ionicons name="chevron-down" size={20} color="#64748b" />
+                                    </TouchableOpacity>
+                                </ScrollView>
+
+                                <TouchableOpacity
+                                    onPress={handleNextStep1}
+                                    className="bg-blue-800 py-3.5 rounded-2xl items-center justify-center mt-2"
+                                    activeOpacity={0.85}
+                                >
+                                    <Text className="text-white font-extrabold text-sm uppercase tracking-wider">Next</Text>
+                                </TouchableOpacity>
+                            </View>
+                        ) : (
+                            <View className="flex-1">
+                                <ScrollView className="flex-1 mb-3" showsVerticalScrollIndicator={false}>
+                                    {availableTagsForCustom.map((tag) => {
+                                        const isChecked = selectedTagsForCustom.includes(tag);
+                                        return (
+                                            <TouchableOpacity
+                                                key={tag}
+                                                onPress={() => handleToggleCustomTag(tag)}
+                                                className={`p-3.5 rounded-xl mb-2 flex-row justify-between items-center border ${
+                                                    isChecked ? "bg-blue-50 border-blue-200" : "bg-white border-gray-200"
+                                                }`}
+                                            >
+                                                <Text className={`text-sm font-bold ${isChecked ? "text-blue-900" : "text-gray-900"}`}>
+                                                    {tag}
+                                                </Text>
+                                                <Ionicons
+                                                    name={isChecked ? "checkbox" : "square-outline"}
+                                                    size={20}
+                                                    color={isChecked ? "#1e40af" : "#94a3b8"}
+                                                />
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </ScrollView>
+
+                                <TouchableOpacity
+                                    onPress={handleStartCustomStudy}
+                                    className="bg-blue-800 py-3.5 rounded-2xl items-center justify-center"
+                                    activeOpacity={0.85}
+                                >
+                                    <Text className="text-white font-extrabold text-sm uppercase tracking-wider">
+                                        Start Custom Study
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+                    </View>
+                </View>
+            </Modal>
+
+            {/* External Filter Mode Selector Modal */}
+            <Modal
+                visible={isFilterModalVisible}
+                animationType="fade"
+                transparent={true}
+                onRequestClose={() => setIsFilterModalVisible(false)}
+            >
+                <View className="flex-1 bg-black/50 justify-center items-center px-6">
+                    <View className="bg-white rounded-3xl p-6 w-full max-w-sm border border-gray-100 shadow-xl">
+                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 pb-3">
+                            <Text className="text-gray-900 text-base font-black uppercase tracking-wider">
+                                Select Filter Mode
+                            </Text>
+                            <TouchableOpacity onPress={() => setIsFilterModalVisible(false)} className="p-1">
+                                <Ionicons name="close" size={24} color="#1e293b" />
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView showsVerticalScrollIndicator={false}>
+                            {FILTER_OPTIONS.map((opt) => {
+                                const isSelected = customFilterMode === opt.value;
+                                return (
+                                    <TouchableOpacity
+                                        key={opt.value}
+                                        onPress={() => {
+                                            setCustomFilterMode(opt.value);
+                                            setIsFilterModalVisible(false);
+                                        }}
+                                        className={`p-3.5 rounded-xl mb-2 flex-row justify-between items-center border ${
+                                            isSelected ? "bg-blue-50 border-blue-200" : "bg-white border-gray-200"
+                                        }`}
+                                    >
+                                        <Text className={`text-sm font-bold ${isSelected ? "text-blue-900" : "text-gray-900"}`}>
+                                            {opt.label}
+                                        </Text>
+                                        {isSelected && (
+                                            <Ionicons name="checkmark-circle" size={20} color="#1e40af" />
+                                        )}
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
                     </View>
                 </View>
             </Modal>

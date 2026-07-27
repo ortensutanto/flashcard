@@ -64,6 +64,7 @@ export async function saveCardLocal(db: SQLiteDatabase, input: CreateCardInput):
 
     return {
         id,
+        noteId: noteIdVal,
         deckId: input.deckId,
         cardType: input.cardType,
         activeClozeIndex: input.activeClozeIndex ?? 0,
@@ -94,6 +95,7 @@ export async function getCardsLocal(db: SQLiteDatabase): Promise<Card[]> {
 
     return rows.map((row) => ({
         id: row.id,
+        noteId: row.note_id,
         deckId: row.deck_id,
         cardType: row.card_type as CardMode,
         activeClozeIndex: row.active_cloze_index,

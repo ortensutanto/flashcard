@@ -34,6 +34,9 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
                 new_cards_per_day INTEGER DEFAULT 20 NOT NULL,
                 reviews_per_day INTEGER DEFAULT 200 NOT NULL,
                 new_cards_ignore_review_limit INTEGER DEFAULT 0 NOT NULL,
+                extra_new_today INTEGER DEFAULT 0,
+                extra_review_today INTEGER DEFAULT 0,
+                last_extra_date INTEGER DEFAULT 0,
                 updated_at INTEGER NOT NULL,
                 is_deleted INTEGER DEFAULT 0,
                 FOREIGN KEY (deck_id) REFERENCES decks (id) ON DELETE CASCADE

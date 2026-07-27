@@ -3,6 +3,7 @@ import { State } from "ts-fsrs";
 import { Card } from "../../types";
 import { getCardsLocal } from "./cards";
 import { getDecksLocal, getDeckOptionsLocal } from "./decks";
+import { getCustomStudyCardsFromDbLocal } from "./custom-study";
 
 export interface DeckCounts {
     newCount: number;
@@ -61,25 +62,45 @@ export async function getDeckQueueLocal(
     deckId: string,
     rolloverHour: number = 4
 ): Promise<{ queue: Card[]; counts: DeckCounts }> {
+    if (deckId === "custom_study_deck") {
+        const deckCards = await getCustomStudyCardsFromDbLocal(db);
+        let newCount = 0;
+        let reviewCount = 0;
+        let learningCount = 0;
+        for (const c of deckCards) {
+            if (c.state === State.New) newCount++;
+            else if (c.state === State.Review) reviewCount++;
+            else learningCount++;
+        }
+        return {
+            queue: deckCards,
+            counts: {
+                newCount,
+                learningCount,
+                reviewCount,
+                dueToday: deckCards.length,
+                studiedToday: 0,
+                estimatedTimeSeconds: deckCards.length * 8
+            }
+        };
+    }
+
     const allDecks = await getDecksLocal(db);
     const targetDeck = allDecks.find((d) => d.id === deckId || d.title === deckId);
-    const validIds = new Set<string>();
+    const resolvedDeckId = targetDeck ? targetDeck.id : deckId;
+    const validIds = new Set<string>([resolvedDeckId]);
     if (targetDeck) {
-        validIds.add(targetDeck.id);
         validIds.add(targetDeck.title);
-    } else if (deckId) {
-        validIds.add(deckId);
     }
 
     const allCards = await getCardsLocal(db);
     const deckCards = allCards.filter((c) => validIds.has(c.deckId));
 
-    const options = await getDeckOptionsLocal(db, deckId);
-    const studied = await getStudiedTodayCountsLocal(db, deckId, rolloverHour);
+    const options = await getDeckOptionsLocal(db, resolvedDeckId);
+    const studied = await getStudiedTodayCountsLocal(db, resolvedDeckId, rolloverHour);
 
     const rolloverTs = getRolloverTimestamp(new Date(), rolloverHour);
     const endRolloverTs = rolloverTs + 24 * 60 * 60 * 1000 - 1;
-    const now = Date.now();
 
     const learningCards: Card[] = [];
     const reviewCards: Card[] = [];
@@ -89,7 +110,7 @@ export async function getDeckQueueLocal(
         if (card.state === State.Learning || card.state === State.Relearning) {
             learningCards.push(card);
         } else if (card.state === State.Review) {
-            if (card.due.getTime() <= endRolloverTs) {
+            if ((options.extraReviewToday && options.extraReviewToday > 0) || card.due.getTime() <= endRolloverTs) {
                 reviewCards.push(card);
             }
         } else if (card.state === State.New) {
@@ -99,20 +120,40 @@ export async function getDeckQueueLocal(
 
     reviewCards.sort((a, b) => a.due.getTime() - b.due.getTime());
 
-    const maxReviewsCapacity = Math.max(0, options.reviewsPerDay - studied.reviewStudied);
+    const totalReviewsAllowed = options.reviewsPerDay + (options.extraReviewToday || 0);
+    const maxReviewsCapacity = Math.max(0, totalReviewsAllowed - studied.reviewStudied);
     const selectedReviews = reviewCards.slice(0, maxReviewsCapacity);
 
-    let maxNewAllowed = options.newCardsPerDay;
-    if (!options.newCardsIgnoreReviewLimit) {
-        maxNewAllowed = Math.min(options.newCardsPerDay, maxReviewsCapacity);
-    }
-    const maxNewCapacity = Math.max(0, maxNewAllowed - studied.newStudied);
+    const baseNewAllowed = options.newCardsIgnoreReviewLimit
+        ? options.newCardsPerDay
+        : Math.min(options.newCardsPerDay, maxReviewsCapacity);
+    const totalNewAllowed = baseNewAllowed + (options.extraNewToday || 0);
+    const maxNewCapacity = Math.max(0, totalNewAllowed - studied.newStudied);
     const selectedNew = newCards.slice(0, maxNewCapacity);
 
     const queue = [...learningCards, ...selectedReviews, ...selectedNew];
 
     const dueToday = learningCards.length + selectedReviews.length + selectedNew.length;
     const estimatedTimeSeconds = dueToday * 8;
+
+    console.log("[CUSTOM_STUDY_LOG] getDeckQueueLocal summary", {
+        deckId,
+        resolvedDeckId,
+        deckCardsTotal: deckCards.length,
+        learningCount: learningCards.length,
+        reviewCardsFound: reviewCards.length,
+        newCardsFound: newCards.length,
+        options,
+        studied,
+        totalReviewsAllowed,
+        maxReviewsCapacity,
+        selectedReviewsCount: selectedReviews.length,
+        baseNewAllowed,
+        totalNewAllowed,
+        maxNewCapacity,
+        selectedNewCount: selectedNew.length,
+        finalQueueLength: queue.length
+    });
 
     return {
         queue,

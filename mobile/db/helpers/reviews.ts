@@ -7,38 +7,41 @@ export async function submitReviewLocal(
   db: SQLiteDatabase,
   card: Card,
   updatedFsrsCard: FSRSCard,
-  rating: Rating
+  rating: Rating,
+  reschedule: boolean = true
 ): Promise<void> {
   const now = Date.now();
   const logId = Crypto.randomUUID();
 
-  await db.runAsync(
-    `UPDATE cards SET 
-      due = ?, 
-      stability = ?, 
-      difficulty = ?, 
-      elapsed_days = ?, 
-      scheduled_days = ?, 
-      reps = ?, 
-      lapses = ?, 
-      state = ?, 
-      last_review = ?, 
-      updated_at = ? 
-    WHERE id = ?`,
-    [
-      updatedFsrsCard.due.getTime(),
-      updatedFsrsCard.stability,
-      updatedFsrsCard.difficulty,
-      updatedFsrsCard.elapsed_days,
-      updatedFsrsCard.scheduled_days,
-      updatedFsrsCard.reps,
-      updatedFsrsCard.lapses,
-      updatedFsrsCard.state,
-      updatedFsrsCard.last_review ? updatedFsrsCard.last_review.getTime() : null,
-      now,
-      card.id
-    ]
-  );
+  if (reschedule) {
+    await db.runAsync(
+      `UPDATE cards SET 
+        due = ?, 
+        stability = ?, 
+        difficulty = ?, 
+        elapsed_days = ?, 
+        scheduled_days = ?, 
+        reps = ?, 
+        lapses = ?, 
+        state = ?, 
+        last_review = ?, 
+        updated_at = ? 
+      WHERE id = ?`,
+      [
+        updatedFsrsCard.due.getTime(),
+        updatedFsrsCard.stability,
+        updatedFsrsCard.difficulty,
+        updatedFsrsCard.elapsed_days,
+        updatedFsrsCard.scheduled_days,
+        updatedFsrsCard.reps,
+        updatedFsrsCard.lapses,
+        updatedFsrsCard.state,
+        updatedFsrsCard.last_review ? updatedFsrsCard.last_review.getTime() : null,
+        now,
+        card.id
+      ]
+    );
+  }
 
     await db.runAsync(
         "INSERT INTO review_logs (" +

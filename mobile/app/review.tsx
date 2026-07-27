@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Stack, useLocalSearchParams, Link, useNavigation, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, Link, useNavigation, useRouter, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Polygon, Rect } from "react-native-svg";
@@ -39,7 +39,7 @@ function formatInterval(due: Date, now: Date): string {
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "../components/CardViewers";
 
 export default function ReviewScreen() {
-  const { deckId, deckTitle } = useLocalSearchParams<{ deckId: string; deckTitle: string }>();
+  const { deckId, deckTitle, noReschedule } = useLocalSearchParams<{ deckId: string; deckTitle: string; noReschedule?: string }>();
   const db = useSQLiteContext();
   const f = fsrs();
 
@@ -56,29 +56,43 @@ export default function ReviewScreen() {
     });
   }, [navigation, deckTitle]);
 
-  useEffect(() => {
-    async function loadCards() {
-      try {
-        if (deckId) {
-          const res = await getDeckQueueLocal(db, deckId);
-          if (res.queue.length === 0) {
-            Alert.alert(
-              "Daily Study Completed",
-              "You have finished today's scheduled study for this deck! If you want to study outside the schedule, please use Custom Study.",
-              [{ text: "OK", onPress: () => router.back() }]
-            );
-            return;
+  useFocusEffect(
+    useCallback(() => {
+      async function loadCards() {
+        try {
+          if (deckId) {
+            console.log("[CUSTOM_STUDY_LOG] ReviewScreen loadCards start", { deckId, deckTitle });
+            const res = await getDeckQueueLocal(db, deckId);
+            console.log("[CUSTOM_STUDY_LOG] ReviewScreen queue loaded", { deckId, queueLength: res.queue.length, counts: res.counts });
+            if (res.queue.length === 0) {
+              console.log("[CUSTOM_STUDY_LOG] ReviewScreen queue is 0, popping alert");
+              if (deckId === "custom_study_deck") {
+                Alert.alert(
+                  "No Cards Available",
+                  "There are no cards in this deck that fit the selected custom study criteria.",
+                  [{ text: "OK", onPress: () => router.back() }]
+                );
+              } else {
+                Alert.alert(
+                  "Daily Study Completed",
+                  "You have finished today's scheduled study for this deck! If you want to study outside the schedule, please use Custom Study.",
+                  [{ text: "OK", onPress: () => router.back() }]
+                );
+              }
+              return;
+            }
+            setCards(res.queue);
+            setCurrentIndex(0);
           }
-          setCards(res.queue);
+        } catch (e) {
+          Alert.alert("Error", "Failed to load cards for study.");
+        } finally {
+          setLoading(false);
         }
-      } catch (e) {
-        Alert.alert("Error", "Failed to load cards for study.");
-      } finally {
-        setLoading(false);
       }
-    }
-    loadCards();
-  }, [db, deckId, deckTitle]);
+      loadCards();
+    }, [db, deckId, deckTitle])
+  );
 
   if (loading) {
     return (
@@ -131,7 +145,8 @@ export default function ReviewScreen() {
   const handleRatingPress = async (rating: Rating) => {
     try {
       const scheduledResult = repeatResult[rating];
-      await submitReviewLocal(db, currentCard, scheduledResult.card, rating);
+      const isReschedule = noReschedule !== "true";
+      await submitReviewLocal(db, currentCard, scheduledResult.card, rating, isReschedule);
 
       setShowAnswer(false);
       setCurrentIndex(currentIndex + 1);

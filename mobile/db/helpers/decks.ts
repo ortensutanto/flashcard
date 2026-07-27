@@ -44,42 +44,146 @@ export interface DeckOptionsData {
     newCardsPerDay: number;
     reviewsPerDay: number;
     newCardsIgnoreReviewLimit: boolean;
+    extraNewToday: number;
+    extraReviewToday: number;
+    lastExtraDate: number;
+}
+
+export function getRolloverTimestampForDecks(now: Date = new Date(), rolloverHour: number = 4): number {
+    const d = new Date(now);
+    if (d.getHours() < rolloverHour) {
+        d.setDate(d.getDate() - 1);
+    }
+    d.setHours(rolloverHour, 0, 0, 0);
+    return d.getTime();
+}
+
+export async function resolveCanonicalDeckId(db: SQLiteDatabase, deckId: string): Promise<string> {
+    const row = await db.getFirstAsync<any>(
+        "SELECT id FROM decks WHERE (id = ? OR title = ?) AND is_deleted = 0",
+        [deckId, deckId]
+    );
+    return row ? row.id : deckId;
 }
 
 export async function getDeckOptionsLocal(db: SQLiteDatabase, deckId: string): Promise<DeckOptionsData> {
-    const row = await db.getFirstAsync<any>(
-        "SELECT * FROM deck_options WHERE deck_id = ? AND is_deleted = 0",
-        [deckId]
+    const canonicalId = await resolveCanonicalDeckId(db, deckId);
+
+    await db.execAsync(
+        "CREATE TABLE IF NOT EXISTS deck_options (" +
+        "deck_id TEXT PRIMARY KEY NOT NULL, " +
+        "new_cards_per_day INTEGER DEFAULT 20 NOT NULL, " +
+        "reviews_per_day INTEGER DEFAULT 200 NOT NULL, " +
+        "new_cards_ignore_review_limit INTEGER DEFAULT 0 NOT NULL, " +
+        "extra_new_today INTEGER DEFAULT 0, " +
+        "extra_review_today INTEGER DEFAULT 0, " +
+        "last_extra_date INTEGER DEFAULT 0, " +
+        "updated_at INTEGER NOT NULL, " +
+        "is_deleted INTEGER DEFAULT 0);"
     );
 
+    const row = await db.getFirstAsync<any>(
+        "SELECT * FROM deck_options WHERE deck_id = ? AND is_deleted = 0",
+        [canonicalId]
+    );
+
+    const todayRollover = getRolloverTimestampForDecks();
+
     if (!row) {
+        console.log("[CUSTOM_STUDY_LOG] getDeckOptionsLocal (no row found)", { deckId, canonicalId, todayRollover });
         return {
             newCardsPerDay: 20,
             reviewsPerDay: 200,
-            newCardsIgnoreReviewLimit: false
+            newCardsIgnoreReviewLimit: false,
+            extraNewToday: 0,
+            extraReviewToday: 0,
+            lastExtraDate: todayRollover
         };
     }
+
+    const isSameDay = row.last_extra_date >= todayRollover;
+    const extraNew = isSameDay ? (row.extra_new_today || 0) : 0;
+    const extraReview = isSameDay ? (row.extra_review_today || 0) : 0;
+
+    console.log("[CUSTOM_STUDY_LOG] getDeckOptionsLocal result", {
+        deckId,
+        canonicalId,
+        row,
+        todayRollover,
+        isSameDay,
+        extraNew,
+        extraReview
+    });
 
     return {
         newCardsPerDay: row.new_cards_per_day,
         reviewsPerDay: row.reviews_per_day,
-        newCardsIgnoreReviewLimit: row.new_cards_ignore_review_limit === 1
+        newCardsIgnoreReviewLimit: row.new_cards_ignore_review_limit === 1,
+        extraNewToday: extraNew,
+        extraReviewToday: extraReview,
+        lastExtraDate: row.last_extra_date || todayRollover
     };
 }
 
-export async function saveDeckOptionsLocal(db: SQLiteDatabase, deckId: string, options: DeckOptionsData): Promise<void> {
+export async function saveDeckOptionsLocal(db: SQLiteDatabase, deckId: string, options: Partial<DeckOptionsData>): Promise<void> {
+    const canonicalId = await resolveCanonicalDeckId(db, deckId);
     const now = Date.now();
-    const ignoreVal = options.newCardsIgnoreReviewLimit ? 1 : 0;
+    const current = await getDeckOptionsLocal(db, canonicalId);
+    const ignoreVal = (options.newCardsIgnoreReviewLimit ?? current.newCardsIgnoreReviewLimit) ? 1 : 0;
+    const newCards = options.newCardsPerDay ?? current.newCardsPerDay;
+    const reviews = options.reviewsPerDay ?? current.reviewsPerDay;
+    const extraNew = options.extraNewToday ?? current.extraNewToday;
+    const extraReview = options.extraReviewToday ?? current.extraReviewToday;
+    const lastDate = options.lastExtraDate ?? getRolloverTimestampForDecks();
+
+    console.log("[CUSTOM_STUDY_LOG] saveDeckOptionsLocal writing", {
+        deckId,
+        canonicalId,
+        newCards,
+        reviews,
+        extraNew,
+        extraReview,
+        lastDate
+    });
 
     await db.runAsync(
-        "INSERT INTO deck_options (deck_id, new_cards_per_day, reviews_per_day, new_cards_ignore_review_limit, updated_at, is_deleted) " +
-        "VALUES (?, ?, ?, ?, ?, 0) " +
+        "INSERT INTO deck_options (deck_id, new_cards_per_day, reviews_per_day, new_cards_ignore_review_limit, extra_new_today, extra_review_today, last_extra_date, updated_at, is_deleted) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0) " +
         "ON CONFLICT(deck_id) DO UPDATE SET " +
         "new_cards_per_day = excluded.new_cards_per_day, " +
         "reviews_per_day = excluded.reviews_per_day, " +
         "new_cards_ignore_review_limit = excluded.new_cards_ignore_review_limit, " +
+        "extra_new_today = excluded.extra_new_today, " +
+        "extra_review_today = excluded.extra_review_today, " +
+        "last_extra_date = excluded.last_extra_date, " +
         "updated_at = excluded.updated_at, " +
         "is_deleted = 0",
-        [deckId, options.newCardsPerDay, options.reviewsPerDay, ignoreVal, now]
+        [canonicalId, newCards, reviews, ignoreVal, extraNew, extraReview, lastDate, now]
     );
+}
+
+export async function increaseTodayLimitsLocal(
+    db: SQLiteDatabase,
+    deckId: string,
+    addExtraNew: number,
+    addExtraReview: number
+): Promise<void> {
+    const current = await getDeckOptionsLocal(db, deckId);
+    const todayRollover = getRolloverTimestampForDecks();
+
+    console.log("[CUSTOM_STUDY_LOG] increaseTodayLimitsLocal start", {
+        deckId,
+        addExtraNew,
+        addExtraReview,
+        currentExtraNew: current.extraNewToday,
+        currentExtraReview: current.extraReviewToday,
+        newTargetExtraNew: current.extraNewToday + addExtraNew,
+        newTargetExtraReview: current.extraReviewToday + addExtraReview
+    });
+
+    await saveDeckOptionsLocal(db, deckId, {
+        extraNewToday: current.extraNewToday + addExtraNew,
+        extraReviewToday: current.extraReviewToday + addExtraReview,
+        lastExtraDate: todayRollover
+    });
 }

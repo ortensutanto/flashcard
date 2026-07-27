@@ -29,6 +29,7 @@ export type CardPayload = QnaPayload | ClozePayload | ImageOcclusionPayload;
 
 export interface Card {
   id: string;
+  noteId: string;
   deckId: string;
   cardType: CardMode;
   activeClozeIndex: number;
