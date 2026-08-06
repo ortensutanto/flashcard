@@ -1,3 +1,5 @@
+import "../global.css";
+
 import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { initializeDatabase } from "@/db/schema";
@@ -17,6 +19,7 @@ export default function RootLayout() {
 				<Stack.Screen name="create-card" options={{ title: 'Create Card' }} />
 				<Stack.Screen name="create-card2" options={{ title: 'Create Card' }} />
 				<Stack.Screen name="review" options={{ title: 'Study' }} />
+				<Stack.Screen name="browse" options={{ headerShown: false }} />
 			</Stack>
 		</SQLiteProvider>
 	);
