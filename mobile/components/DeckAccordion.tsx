@@ -5,14 +5,16 @@ import { Deck, Card } from "../types";
 import { Link, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { getDeckQueueLocal, DeckCounts } from "../db/helpers/queue";
+import { deleteDeckLocal } from "../db/helpers/decks";
 
 interface DeckAccordionProps {
     deck: Deck;
     cards: Card[];
     onOpenOptions?: (deck: Deck) => void;
+    onDeleteDeck?: () => void;
 }
 
-export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpenOptions }) => {
+export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpenOptions, onDeleteDeck }) => {
     const [isOpen, setIsOpen] = useState(false);
     const db = useSQLiteContext();
     const router = useRouter();
@@ -54,11 +56,37 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
         router.push({ pathname: "/review", params: { deckId: deck.id, deckTitle: deck.title } });
     };
 
+    const handleLongPress = () => {
+        Alert.alert(
+            `Delete "${deck.title}"?`,
+            "Are you sure you want to delete this deck and all cards inside it? This action cannot be undone.",
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Delete Deck",
+                    style: "destructive",
+                    onPress: async () => {
+                        try {
+                            await deleteDeckLocal(db, deck.id);
+                            if (onDeleteDeck) {
+                                onDeleteDeck();
+                            }
+                        } catch (e) {
+                            Alert.alert("Error", "Failed to delete deck.");
+                        }
+                    }
+                }
+            ]
+        );
+    };
+
     return (
         <View className="bg-white rounded-3xl mb-4 border border-gray-100 overflow-hidden shadow-sm">
             <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={() => setIsOpen(!isOpen)}
+                onLongPress={handleLongPress}
+                delayLongPress={400}
                 className="p-5 bg-white"
             >
                 <View className="flex-row justify-between items-center mb-3">

@@ -9,9 +9,11 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
+  AppState,
+  Modal
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Stack, useLocalSearchParams, Link, useNavigation, useRouter, useFocusEffect } from "expo-router";
+import { Stack, useLocalSearchParams, useNavigation, useRouter, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Polygon, Rect } from "react-native-svg";
@@ -21,6 +23,8 @@ import { getCardsLocal } from "../db/helpers/cards";
 import { getDeckQueueLocal } from "../db/helpers/queue";
 import { submitReviewLocal } from "../db/helpers/reviews";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
+import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "../components/CardViewers";
+import { CardInfoModal } from "../components/CardInfoModal";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -36,8 +40,6 @@ function formatInterval(due: Date, now: Date): string {
   return `${diffMonths}mo`;
 }
 
-import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "../components/CardViewers";
-
 export default function ReviewScreen() {
   const { deckId, deckTitle, noReschedule } = useLocalSearchParams<{ deckId: string; deckTitle: string; noReschedule?: string }>();
   const db = useSQLiteContext();
@@ -47,12 +49,38 @@ export default function ReviewScreen() {
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
+  const [cardStartTime, setCardStartTime] = useState<number>(Date.now());
+  const [isMenuVisible, setIsMenuVisible] = useState(false);
+  const [isCardInfoVisible, setIsCardInfoVisible] = useState(false);
   const navigation = useNavigation();
   const router = useRouter();
 
   useEffect(() => {
+    setCardStartTime(Date.now());
+  }, [currentIndex]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextAppState) => {
+      if (nextAppState === "active") {
+        setCardStartTime(Date.now());
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     navigation.setOptions({
       title: deckTitle || "Study",
+      headerRight: () => (
+        <TouchableOpacity
+          onPress={() => setIsMenuVisible(true)}
+          className="p-1"
+        >
+          <Ionicons name="ellipsis-vertical" size={22} color="black" />
+        </TouchableOpacity>
+      )
     });
   }, [navigation, deckTitle]);
 
@@ -61,11 +89,8 @@ export default function ReviewScreen() {
       async function loadCards() {
         try {
           if (deckId) {
-            console.log("[CUSTOM_STUDY_LOG] ReviewScreen loadCards start", { deckId, deckTitle });
             const res = await getDeckQueueLocal(db, deckId);
-            console.log("[CUSTOM_STUDY_LOG] ReviewScreen queue loaded", { deckId, queueLength: res.queue.length, counts: res.counts });
             if (res.queue.length === 0) {
-              console.log("[CUSTOM_STUDY_LOG] ReviewScreen queue is 0, popping alert");
               if (deckId === "custom_study_deck") {
                 Alert.alert(
                   "No Cards Available",
@@ -113,13 +138,12 @@ export default function ReviewScreen() {
           <Text className="text-gray-400 text-sm text-center mt-2 max-w-[240px]">
             You have reviewed all cards in this deck. Great job!
           </Text>
-          <Link href="/">
-            <TouchableOpacity
-              className="bg-blue-800 px-8 py-3.5 rounded-2xl mt-6"
-            >
-              <Text className="text-white font-extrabold">Back to Decks</Text>
-            </TouchableOpacity>
-          </Link>
+          <TouchableOpacity
+            onPress={() => router.push("/")}
+            className="bg-blue-800 px-8 py-3.5 rounded-2xl mt-6"
+          >
+            <Text className="text-white font-extrabold">Back to Decks</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
@@ -146,7 +170,10 @@ export default function ReviewScreen() {
     try {
       const scheduledResult = repeatResult[rating];
       const isReschedule = noReschedule !== "true";
-      await submitReviewLocal(db, currentCard, scheduledResult.card, rating, isReschedule);
+      const rawDuration = Date.now() - cardStartTime;
+      const reviewDuration = Math.min(Math.max(rawDuration, 0), 60000);
+
+      await submitReviewLocal(db, currentCard, scheduledResult.card, rating, isReschedule, reviewDuration);
 
       setShowAnswer(false);
       setCurrentIndex(currentIndex + 1);
@@ -249,6 +276,54 @@ export default function ReviewScreen() {
           ))}
         </View>
       )}
+
+      <Modal
+        visible={isMenuVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setIsMenuVisible(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setIsMenuVisible(false)}
+          className="flex-1 bg-black/40 justify-start items-end pt-14 pr-4"
+        >
+          <View className="bg-white rounded-2xl p-2 w-48 border border-gray-100 shadow-xl">
+            <TouchableOpacity
+              onPress={() => {
+                setIsMenuVisible(false);
+                router.push({
+                  pathname: "/create-card",
+                  params: { deckId, cardId: currentCard.id }
+                });
+              }}
+              className="flex-row items-center gap-3 px-3 py-3 rounded-xl active:bg-gray-100"
+            >
+              <Ionicons name="pencil" size={18} color="#1e40af" />
+              <Text className="text-gray-900 font-bold text-sm">Edit Card</Text>
+            </TouchableOpacity>
+
+            <View className="h-[1px] bg-gray-100 my-1" />
+
+            <TouchableOpacity
+              onPress={() => {
+                setIsMenuVisible(false);
+                setIsCardInfoVisible(true);
+              }}
+              className="flex-row items-center gap-3 px-3 py-3 rounded-xl active:bg-gray-100"
+            >
+              <Ionicons name="stats-chart" size={18} color="#1e40af" />
+              <Text className="text-gray-900 font-bold text-sm">Show Stats</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      <CardInfoModal
+        visible={isCardInfoVisible}
+        cardId={currentCard ? currentCard.id : null}
+        onClose={() => setIsCardInfoVisible(false)}
+      />
     </SafeAreaView>
   );
 }

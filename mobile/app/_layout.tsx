@@ -15,10 +15,11 @@ export default function RootLayout() {
 					headerShadowVisible: false,
 				}}
 			>
-				<Stack.Screen name="index" options={{ title: 'Home' }} />
+				<Stack.Screen name="index" options={{ headerShown: false }} />
 				<Stack.Screen name="create-card" options={{ title: 'Create Card' }} />
 				<Stack.Screen name="create-card2" options={{ title: 'Create Card' }} />
 				<Stack.Screen name="review" options={{ title: 'Study' }} />
+				<Stack.Screen name="stats" options={{ title: 'User Statistics' }} />
 				<Stack.Screen name="browse" options={{ headerShown: false }} />
 			</Stack>
 		</SQLiteProvider>

@@ -136,25 +136,6 @@ export async function getDeckQueueLocal(
     const dueToday = learningCards.length + selectedReviews.length + selectedNew.length;
     const estimatedTimeSeconds = dueToday * 8;
 
-    console.log("[CUSTOM_STUDY_LOG] getDeckQueueLocal summary", {
-        deckId,
-        resolvedDeckId,
-        deckCardsTotal: deckCards.length,
-        learningCount: learningCards.length,
-        reviewCardsFound: reviewCards.length,
-        newCardsFound: newCards.length,
-        options,
-        studied,
-        totalReviewsAllowed,
-        maxReviewsCapacity,
-        selectedReviewsCount: selectedReviews.length,
-        baseNewAllowed,
-        totalNewAllowed,
-        maxNewCapacity,
-        selectedNewCount: selectedNew.length,
-        finalQueueLength: queue.length
-    });
-
     return {
         queue,
         counts: {

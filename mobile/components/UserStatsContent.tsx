@@ -1,0 +1,288 @@
+import React, { useEffect, useState, useCallback } from "react";
+import {
+    View,
+    Text,
+    ScrollView,
+    TouchableOpacity,
+    ActivityIndicator,
+    RefreshControl
+} from "react-native";
+import { useSQLiteContext } from "expo-sqlite";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import {
+    getUserGlobalStatsLocal,
+    UserGlobalStats
+} from "../db/helpers/user-stats";
+import { CalendarHeatmap } from "./charts/CalendarHeatmap";
+import { DonutChart } from "./charts/DonutChart";
+import { BarChart, BarChartItem } from "./charts/BarChart";
+import { HistogramChart } from "./charts/HistogramChart";
+
+interface UserStatsContentProps {
+    paddingBottom?: number;
+}
+
+export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBottom = 100 }) => {
+    const db = useSQLiteContext();
+    const [stats, setStats] = useState<UserGlobalStats | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [forecastRangeDays, setForecastRangeDays] = useState<number>(14);
+
+    const loadStats = useCallback(async () => {
+        try {
+            const data = await getUserGlobalStatsLocal(db, forecastRangeDays);
+            setStats(data);
+        } catch (e) {
+            console.error("Failed to load user stats:", e);
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, [db, forecastRangeDays]);
+
+    useEffect(() => {
+        loadStats();
+    }, [loadStats]);
+
+    const onRefresh = () => {
+        setRefreshing(true);
+        loadStats();
+    };
+
+    if (loading && !refreshing) {
+        return (
+            <View className="flex-1 justify-center items-center py-16">
+                <ActivityIndicator size="large" color="#1e40af" />
+                <Text className="text-gray-400 text-sm mt-3 font-semibold">
+                    Calculating statistics...
+                </Text>
+            </View>
+        );
+    }
+
+    const goalProgressPct = stats
+        ? Math.min(100, Math.round((stats.todayReviewsCount / stats.dailyGoalCards) * 100))
+        : 0;
+
+    const hourlyBarItems: BarChartItem[] = stats
+        ? stats.hourlyStats.map((h) => ({
+              label: h.label,
+              value: h.totalReviews,
+              subText: h.totalReviews > 0 ? `${h.accuracyPct}%` : undefined
+          }))
+        : [];
+
+    const forecastBarItems: BarChartItem[] = stats
+        ? stats.forecastDays.map((f) => ({
+              label: f.label,
+              value: f.count,
+              isHighlight: f.isOverdue
+          }))
+        : [];
+
+    return (
+        <ScrollView
+            className="flex-1 px-5 pt-4"
+            contentContainerStyle={{ paddingBottom }}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1e40af"]} />
+            }
+        >
+            {stats && (
+                <>
+                    {/* <View className="bg-blue-900 rounded-3xl p-6 mb-6 shadow-md border border-blue-800">
+                        <Text className="text-blue-200 text-xs font-black uppercase tracking-widest mb-1">
+                            Retained Knowledge
+                        </Text>
+                        <Text className="text-white text-3xl font-black mb-1">
+                            {stats.totalRememberedFacts.toLocaleString()} Facts
+                        </Text>
+                        <Text className="text-blue-200/80 text-xs font-semibold mb-5">
+                            Active remembered facts ($\sum R$) across collection
+                        </Text>
+
+                        <View className="flex-row gap-3">
+                            <View className="bg-white/10 p-3.5 rounded-2xl flex-1 border border-white/10">
+                                <View className="flex-row items-center gap-1.5 mb-1">
+                                    <Ionicons name="flame" size={18} color="#f97316" />
+                                    <Text className="text-white font-black text-base">
+                                        {stats.currentStreak} Days
+                                    </Text>
+                                </View>
+                                <Text className="text-blue-200 text-[10px] font-bold uppercase">Current Streak</Text>
+                            </View>
+
+                            <View className="bg-white/10 p-3.5 rounded-2xl flex-1 border border-white/10">
+                                <View className="flex-row items-center gap-1.5 mb-1">
+                                    <Ionicons name="trophy" size={18} color="#eab308" />
+                                    <Text className="text-white font-black text-base">
+                                        {stats.longestStreak} Days
+                                    </Text>
+                                </View>
+                                <Text className="text-blue-200 text-[10px] font-bold uppercase">Best Streak</Text>
+                            </View>
+                        </View>
+
+                        <View className="mt-5 pt-4 border-t border-blue-800">
+                            <View className="flex-row justify-between items-center mb-2">
+                                <Text className="text-blue-100 text-xs font-bold">
+                                    Today's Goal: {stats.todayReviewsCount} / {stats.dailyGoalCards} cards
+                                </Text>
+                                <Text className="text-blue-200 text-xs font-black">{goalProgressPct}%</Text>
+                            </View>
+                            <View className="w-full h-2.5 bg-blue-950 rounded-full overflow-hidden">
+                                <View
+                                    style={{ width: `${goalProgressPct}%` }}
+                                    className="h-full bg-emerald-400 rounded-full"
+                                />
+                            </View>
+                        </View>
+                    </View> */}
+
+                    <CalendarHeatmap
+                        days={stats.heatmapDays}
+                        currentStreak={stats.currentStreak}
+                        longestStreak={stats.longestStreak}
+                    />
+
+                    <DonutChart data={stats.cardStateDist} />
+
+                    <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs flex-row justify-between items-center">
+                        <View>
+                            <Text className="text-gray-900 text-xs font-black uppercase tracking-wider mb-1">
+                                True Retention Rate
+                            </Text>
+                            <Text className="text-gray-400 text-xs">
+                                Mature cards first-attempt recall
+                            </Text>
+                        </View>
+                        <View className="bg-emerald-50 px-4 py-2 rounded-2xl border border-emerald-200">
+                            <Text className="text-emerald-700 text-xl font-black">
+                                {stats.trueRetentionRate !== null ? `${stats.trueRetentionRate}%` : "N/A"}
+                            </Text>
+                        </View>
+                    </View>
+
+                    <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs flex-row justify-between items-center">
+                        <View className="flex-row items-center gap-3">
+                            <View className="bg-rose-100 p-2.5 rounded-2xl border border-rose-200">
+                                <Ionicons name="bug" size={20} color="#e11d48" />
+                            </View>
+                            <View>
+                                <Text className="text-gray-900 text-sm font-black">
+                                    Problem Cards (Leeches)
+                                </Text>
+                                <Text className="text-gray-400 text-xs">
+                                    High lapse rate cards
+                                </Text>
+                            </View>
+                        </View>
+                        <Text className="text-rose-600 text-2xl font-black">
+                            {stats.leechCount}
+                        </Text>
+                    </View>
+
+                    <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs">
+                        <Text className="text-gray-900 text-xs font-black uppercase tracking-wider mb-4">
+                            Answer Rating Distribution ({stats.ratingDist.totalCount} total)
+                        </Text>
+
+                        <View className="flex-row gap-2">
+                            <View className="bg-rose-50 border border-rose-100 p-3 rounded-2xl flex-1 items-center">
+                                <Text className="text-rose-700 font-black text-lg">{stats.ratingDist.againCount}</Text>
+                                <Text className="text-rose-600 text-[10px] font-bold uppercase">Again</Text>
+                            </View>
+                            <View className="bg-amber-50 border border-amber-100 p-3 rounded-2xl flex-1 items-center">
+                                <Text className="text-amber-700 font-black text-lg">{stats.ratingDist.hardCount}</Text>
+                                <Text className="text-amber-600 text-[10px] font-bold uppercase">Hard</Text>
+                            </View>
+                            <View className="bg-emerald-50 border border-emerald-100 p-3 rounded-2xl flex-1 items-center">
+                                <Text className="text-emerald-700 font-black text-lg">{stats.ratingDist.goodCount}</Text>
+                                <Text className="text-emerald-600 text-[10px] font-bold uppercase">Good</Text>
+                            </View>
+                            <View className="bg-blue-50 border border-blue-100 p-3 rounded-2xl flex-1 items-center">
+                                <Text className="text-blue-700 font-black text-lg">{stats.ratingDist.easyCount}</Text>
+                                <Text className="text-blue-600 text-[10px] font-bold uppercase">Easy</Text>
+                            </View>
+                        </View>
+                    </View>
+
+                    <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs">
+                        <Text className="text-gray-900 text-xs font-black uppercase tracking-wider mb-4">
+                            Study Time & Speed
+                        </Text>
+
+                        <View className="flex-row gap-3">
+                            <View className="bg-gray-50 border border-gray-100 p-4 rounded-2xl flex-1">
+                                <Text className="text-gray-400 text-[10px] font-bold uppercase">Total Time</Text>
+                                <Text className="text-gray-900 font-black text-lg mt-1">
+                                    {stats.totalStudyTimeFormatted}
+                                </Text>
+                            </View>
+
+                            <View className="bg-gray-50 border border-gray-100 p-4 rounded-2xl flex-1">
+                                <Text className="text-gray-400 text-[10px] font-bold uppercase">Average Speed</Text>
+                                <Text className="text-gray-900 font-black text-lg mt-1">
+                                    {stats.avgSpeedFormatted}
+                                </Text>
+                            </View>
+                        </View>
+                    </View>
+
+                    <BarChart
+                        title="24-Hour Review Activity & Accuracy"
+                        items={hourlyBarItems}
+                        barColor="#3b82f6"
+                    />
+
+                    <View className="mb-2 flex-row justify-between items-center">
+                        <Text className="text-gray-900 text-xs font-black uppercase tracking-wider pl-1">
+                            Review Workload Forecast
+                        </Text>
+
+                        <View className="flex-row bg-gray-200/60 p-1 rounded-2xl gap-1">
+                            {[7, 14, 30].map((days) => (
+                                <TouchableOpacity
+                                    key={days}
+                                    onPress={() => setForecastRangeDays(days)}
+                                    className={`px-3 py-1 rounded-xl ${
+                                        forecastRangeDays === days ? "bg-white shadow-xs" : ""
+                                    }`}
+                                >
+                                    <Text
+                                        className={`text-xs font-extrabold ${
+                                            forecastRangeDays === days ? "text-blue-900" : "text-gray-500"
+                                        }`}
+                                    >
+                                        {days}d
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    </View>
+
+                    <BarChart
+                        title={`Upcoming ${forecastRangeDays}-Day Forecast (Red = Overdue / Today)`}
+                        items={forecastBarItems}
+                        barColor="#3b82f6"
+                        highlightColor="#f43f5e"
+                    />
+
+                    <HistogramChart
+                        title="FSRS Memory Stability (S) Distribution"
+                        bins={stats.stabilityBins}
+                        barColor="#6366f1"
+                    />
+
+                    <HistogramChart
+                        title="FSRS Card Difficulty (D) Distribution"
+                        bins={stats.difficultyBins}
+                        barColor="#ec4899"
+                    />
+                </>
+            )}
+        </ScrollView>
+    );
+};

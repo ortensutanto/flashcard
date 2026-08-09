@@ -40,6 +40,40 @@ export async function updateDeckTitleLocal(db: SQLiteDatabase, deckId: string, t
     );
 }
 
+export async function deleteDeckLocal(db: SQLiteDatabase, deckId: string): Promise<void> {
+    const canonicalId = await resolveCanonicalDeckId(db, deckId);
+    const now = Date.now();
+
+    const targetDeck = await db.getFirstAsync<any>(
+        "SELECT id, title FROM decks WHERE id = ? OR title = ?",
+        [deckId, deckId]
+    );
+
+    const validDeckIds = new Set<string>([deckId, canonicalId]);
+    if (targetDeck) {
+        if (targetDeck.id) validDeckIds.add(targetDeck.id);
+        if (targetDeck.title) validDeckIds.add(targetDeck.title);
+    }
+
+    const placeholders = Array.from(validDeckIds).map(() => "?").join(",");
+    const params = Array.from(validDeckIds);
+
+    await db.runAsync(
+        `UPDATE decks SET is_deleted = 1, updated_at = ${now} WHERE id IN (${placeholders}) OR title IN (${placeholders})`,
+        [...params, ...params]
+    );
+
+    await db.runAsync(
+        `UPDATE notes SET is_deleted = 1, updated_at = ${now} WHERE deck_id IN (${placeholders})`,
+        params
+    );
+
+    await db.runAsync(
+        `UPDATE cards SET is_deleted = 1, updated_at = ${now} WHERE note_id IN (SELECT id FROM notes WHERE deck_id IN (${placeholders}))`,
+        params
+    );
+}
+
 export interface DeckOptionsData {
     newCardsPerDay: number;
     reviewsPerDay: number;
@@ -90,7 +124,6 @@ export async function getDeckOptionsLocal(db: SQLiteDatabase, deckId: string): P
     const todayRollover = getRolloverTimestampForDecks();
 
     if (!row) {
-        console.log("[CUSTOM_STUDY_LOG] getDeckOptionsLocal (no row found)", { deckId, canonicalId, todayRollover });
         return {
             newCardsPerDay: 20,
             reviewsPerDay: 200,
@@ -104,16 +137,6 @@ export async function getDeckOptionsLocal(db: SQLiteDatabase, deckId: string): P
     const isSameDay = row.last_extra_date >= todayRollover;
     const extraNew = isSameDay ? (row.extra_new_today || 0) : 0;
     const extraReview = isSameDay ? (row.extra_review_today || 0) : 0;
-
-    console.log("[CUSTOM_STUDY_LOG] getDeckOptionsLocal result", {
-        deckId,
-        canonicalId,
-        row,
-        todayRollover,
-        isSameDay,
-        extraNew,
-        extraReview
-    });
 
     return {
         newCardsPerDay: row.new_cards_per_day,
@@ -135,16 +158,6 @@ export async function saveDeckOptionsLocal(db: SQLiteDatabase, deckId: string, o
     const extraNew = options.extraNewToday ?? current.extraNewToday;
     const extraReview = options.extraReviewToday ?? current.extraReviewToday;
     const lastDate = options.lastExtraDate ?? getRolloverTimestampForDecks();
-
-    console.log("[CUSTOM_STUDY_LOG] saveDeckOptionsLocal writing", {
-        deckId,
-        canonicalId,
-        newCards,
-        reviews,
-        extraNew,
-        extraReview,
-        lastDate
-    });
 
     await db.runAsync(
         "INSERT INTO deck_options (deck_id, new_cards_per_day, reviews_per_day, new_cards_ignore_review_limit, extra_new_today, extra_review_today, last_extra_date, updated_at, is_deleted) " +
@@ -170,16 +183,6 @@ export async function increaseTodayLimitsLocal(
 ): Promise<void> {
     const current = await getDeckOptionsLocal(db, deckId);
     const todayRollover = getRolloverTimestampForDecks();
-
-    console.log("[CUSTOM_STUDY_LOG] increaseTodayLimitsLocal start", {
-        deckId,
-        addExtraNew,
-        addExtraReview,
-        currentExtraNew: current.extraNewToday,
-        currentExtraReview: current.extraReviewToday,
-        newTargetExtraNew: current.extraNewToday + addExtraNew,
-        newTargetExtraReview: current.extraReviewToday + addExtraReview
-    });
 
     await saveDeckOptionsLocal(db, deckId, {
         extraNewToday: current.extraNewToday + addExtraNew,

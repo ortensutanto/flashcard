@@ -8,10 +8,12 @@ export async function submitReviewLocal(
   card: Card,
   updatedFsrsCard: FSRSCard,
   rating: Rating,
-  reschedule: boolean = true
+  reschedule: boolean = true,
+  reviewDuration: number = 0
 ): Promise<void> {
   const now = Date.now();
   const logId = Crypto.randomUUID();
+  const safeDuration = Math.min(Math.max(reviewDuration, 0), 60000);
 
   if (reschedule) {
     await db.runAsync(
@@ -46,8 +48,8 @@ export async function submitReviewLocal(
     await db.runAsync(
         "INSERT INTO review_logs (" +
         "  id, card_id, rating, state, due, stability, difficulty, " +
-        "  elapsed_days, last_elapsed_days, scheduled_days, learning_steps, review, updated_at" +
-        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "  elapsed_days, last_elapsed_days, scheduled_days, learning_steps, review, review_duration, updated_at" +
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             logId,
             card.id,
@@ -61,6 +63,7 @@ export async function submitReviewLocal(
             updatedFsrsCard.scheduled_days,
             (updatedFsrsCard as any).learning_steps ?? 0,
             now,
+            safeDuration,
             now
         ]
     );

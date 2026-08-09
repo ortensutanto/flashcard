@@ -69,6 +69,27 @@ app.post('/generate/cloze', memoryUpload.single("file"), async (req, res) => {
     }
 });
 
+app.post("/generate/deck", memoryUpload.single("file"), async (req, res) => {
+    try {
+        const { prompt, count: countInput } = req.body;
+        if (!prompt) {
+            return res.status(400).json({ error: "Prompt is required" });
+        }
+
+        let count = parseInt(countInput, 10);
+        if (isNaN(count)) count = 20;
+        count = Math.max(5, Math.min(30, count));
+
+        const result = await CardGeneration.generateDeck(prompt, count, req.file);
+        res.json({
+            success: true,
+            data: result
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // temp any
 app.post('/ocr/paddle', diskUpload.single("file"), async (req: any, res: any) => {
     try {

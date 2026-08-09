@@ -1,4 +1,4 @@
-import { createPartFromUri, GoogleGenAI, type ContentListUnion } from "@google/genai";
+import { createPartFromUri, GoogleGenAI, type ContentListUnion, Type } from "@google/genai";
 import * as PaddleOCR from "../api/paddle-ocr.js";
 import fs from "fs";
 import crypto from "crypto";
@@ -10,6 +10,26 @@ if (!GEMINI_API_KEY) {
 }
 
 const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+
+const DECK_RESPONSE_SCHEMA = {
+    type: Type.OBJECT,
+    properties: {
+        cards: {
+            type: Type.ARRAY,
+            description: "List of generated flashcards",
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    cardType: { type: Type.STRING },
+                    front: { type: Type.STRING },
+                    back: { type: Type.STRING }
+                },
+                required: ["cardType", "front", "back"]
+            }
+        }
+    },
+    required: ["cards"]
+};
 
 export async function generateQnA(userPrompt: string, file?: any) {
     try {
@@ -238,5 +258,67 @@ export async function imageOcclusionLink(filePath: string) {
             fs.unlinkSync(filePath);
         }
         throw error;
+    }
+}
+
+export async function generateDeck(userPrompt: string, count: number = 20, file?: any) {
+    let uploadedFileName: string | null = null;
+    try {
+        const content: ContentListUnion = [];
+        const systemPrompt = `You are a strict JSON generation API. Generate exactly ${count} flashcards based on the prompt and attachment provided below.\n\nInput Prompt:\n`;
+        const prompt = systemPrompt + userPrompt;
+        content.push(prompt);
+
+        if (file) {
+            const blob = new Blob([file.buffer], { type: file.mimetype });
+            const uploadFile = await ai.files.upload({
+                file: blob,
+                config: { displayName: file.originalname }
+            }).catch(err => {
+                throw new Error("File Upload Failed");
+            });
+
+            uploadedFileName = uploadFile.name as string;
+
+            let getFile = await ai.files.get({ name: uploadedFileName });
+            while (getFile.state === "PROCESSING") {
+                getFile = await ai.files.get({ name: uploadedFileName });
+                await new Promise((resolve) => setTimeout(resolve, 3000));
+            }
+
+            if (getFile.uri && getFile.mimeType) {
+                const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
+                content.push(fileContent);
+            }
+        }
+
+        const response = await ai.models.generateContent({
+            model: "gemini-2.5-flash",
+            contents: content,
+            config: {
+                responseMimeType: "application/json",
+                responseSchema: DECK_RESPONSE_SCHEMA
+            }
+        });
+
+        if (response.text != null) {
+            const parsed = JSON.parse(response.text.trim());
+            return parsed.cards || [];
+        } else {
+            throw new Error("No response text from Gemini");
+        }
+    } catch (error) {
+        throw error;
+    } finally {
+        if (uploadedFileName) {
+            try {
+                await ai.files.delete({ name: uploadedFileName });
+            } catch (e) {}
+        }
+        if (file && file.path && fs.existsSync(file.path)) {
+            try {
+                fs.unlinkSync(file.path);
+            } catch (e) {}
+        }
     }
 }

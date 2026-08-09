@@ -18,6 +18,7 @@ import Fontisto from "@expo/vector-icons/Fontisto";
 import FormInput from "@/components/form-input";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
+import { CardInfoModal } from "@/components/CardInfoModal";
 import { Card, Deck } from "../types";
 import { getCardsLocal, deleteCardLocal } from "../db/helpers/cards";
 import { getDecksLocal, updateDeckTitleLocal } from "../db/helpers/decks";
@@ -41,6 +42,9 @@ export default function EditDeckScreen() {
     const [previewCard, setPreviewCard] = useState<Card | null>(null);
     const [isPreviewModalVisible, setIsPreviewModalVisible] = useState(false);
     const [isPreviewShowAnswer, setIsPreviewShowAnswer] = useState(false);
+
+    const [infoModalCardId, setInfoModalCardId] = useState<string | null>(null);
+    const [isInfoModalVisible, setIsInfoModalVisible] = useState(false);
 
     useFocusEffect(
         React.useCallback(() => {
@@ -111,6 +115,12 @@ export default function EditDeckScreen() {
         setPreviewCard(card);
         setIsPreviewShowAnswer(false);
         setIsPreviewModalVisible(true);
+    };
+
+    const handleOpenCardInfo = (card: Card) => {
+        setActiveMenuCardId(null);
+        setInfoModalCardId(card.id);
+        setIsInfoModalVisible(true);
     };
 
     const handleEditCard = (card: Card) => {
@@ -267,7 +277,15 @@ export default function EditDeckScreen() {
                                     </View>
 
                                     {isMenuOpen && (
-                                        <View className="absolute right-3 top-10 z-50 bg-white border border-gray-200 rounded-xl shadow-lg p-1.5 w-32">
+                                        <View className="absolute right-3 top-10 z-50 bg-white border border-gray-200 rounded-xl shadow-lg p-1.5 w-36">
+                                            <TouchableOpacity 
+                                                onPress={() => handleOpenCardInfo(card)} 
+                                                className="flex-row items-center gap-2 px-3 py-2 rounded-lg"
+                                            >
+                                                <Ionicons name="stats-chart-outline" size={14} color="#1e40af" />
+                                                <Text className="text-blue-900 text-xs font-bold">Info & Stats</Text>
+                                            </TouchableOpacity>
+
                                             <TouchableOpacity 
                                                 onPress={() => handlePreviewCard(card)} 
                                                 className="flex-row items-center gap-2 px-3 py-2 rounded-lg"
@@ -388,6 +406,12 @@ export default function EditDeckScreen() {
                     </View>
                 </SafeAreaView>
             </Modal>
+
+            <CardInfoModal
+                visible={isInfoModalVisible}
+                cardId={infoModalCardId}
+                onClose={() => setIsInfoModalVisible(false)}
+            />
         </SafeAreaView>
     );
 }

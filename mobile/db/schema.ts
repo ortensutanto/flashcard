@@ -87,6 +87,7 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
                 scheduled_days INTEGER NOT NULL,
                 learning_steps INTEGER NOT NULL,
                 review INTEGER NOT NULL,
+                review_duration INTEGER DEFAULT 0,
                 updated_at INTEGER NOT NULL,
                 FOREIGN KEY (card_id) REFERENCES cards (id) ON DELETE CASCADE
             );
@@ -109,7 +110,7 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
             CREATE INDEX IF NOT EXISTS idx_note_tags_note ON note_tags (note_id);
             CREATE INDEX IF NOT EXISTS idx_note_tags_tag ON note_tags (tag_id);
         `);
-        await db.execAsync("PRAGMA user_version = 3;");
+        await db.execAsync("PRAGMA user_version = 4;");
     } else if (currentVersion < 3) {
         await db.execAsync(`
             DROP TABLE IF EXISTS review_logs;
@@ -160,11 +161,19 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
                 scheduled_days INTEGER NOT NULL,
                 learning_steps INTEGER NOT NULL,
                 review INTEGER NOT NULL,
+                review_duration INTEGER DEFAULT 0,
                 updated_at INTEGER NOT NULL,
                 FOREIGN KEY (card_id) REFERENCES cards (id) ON DELETE CASCADE
             );
 
-            PRAGMA user_version = 3;
+            PRAGMA user_version = 4;
         `);
+    }
+
+    if (currentVersion > 0 && currentVersion < 4) {
+        try {
+            await db.execAsync("ALTER TABLE review_logs ADD COLUMN review_duration INTEGER DEFAULT 0;");
+        } catch (e) {}
+        await db.execAsync("PRAGMA user_version = 4;");
     }
 }

@@ -17,7 +17,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import {
     getDeckOptionsLocal,
     saveDeckOptionsLocal,
-    increaseTodayLimitsLocal
+    increaseTodayLimitsLocal,
+    deleteDeckLocal
 } from "../db/helpers/decks";
 import {
     CustomStudyFilterMode,
@@ -134,21 +135,16 @@ export default function DeckOptionsScreen() {
     const handleExecutePromptOption = async () => {
         if (!activePromptOption) return;
         const val = parseInt(promptInputValue, 10) || 1;
-        console.log("[CUSTOM_STUDY_LOG] handleExecutePromptOption start", { activePromptOption, deckId, val });
         try {
             if (activePromptOption === "increase_new") {
-                console.log("[CUSTOM_STUDY_LOG] calling increaseTodayLimitsLocal (new)", { deckId, val });
                 await increaseTodayLimitsLocal(db, deckId, val, 0);
-                console.log("[CUSTOM_STUDY_LOG] increaseTodayLimitsLocal finished, pushing /review");
                 setActivePromptOption(null);
                 router.push({
                     pathname: "/review",
                     params: { deckId, deckTitle: "Study" }
                 });
             } else if (activePromptOption === "increase_review") {
-                console.log("[CUSTOM_STUDY_LOG] calling increaseTodayLimitsLocal (review)", { deckId, val });
                 await increaseTodayLimitsLocal(db, deckId, 0, val);
-                console.log("[CUSTOM_STUDY_LOG] increaseTodayLimitsLocal finished, pushing /review");
                 setActivePromptOption(null);
                 router.push({
                     pathname: "/review",
@@ -250,6 +246,28 @@ export default function DeckOptionsScreen() {
         }
     };
 
+    const handleDeleteDeck = () => {
+        Alert.alert(
+            "Delete Deck?",
+            "Are you sure you want to delete this deck and all cards inside it? This action cannot be undone.",
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: async () => {
+                        try {
+                            await deleteDeckLocal(db, deckId);
+                            router.dismissTo("/");
+                        } catch (error) {
+                            Alert.alert("Error", "Failed to delete deck.");
+                        }
+                    }
+                }
+            ]
+        );
+    };
+
     return (
         <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
             <Stack.Screen
@@ -338,12 +356,23 @@ export default function DeckOptionsScreen() {
 
                 <TouchableOpacity
                     onPress={() => setIsOptionsModalVisible(true)}
-                    className="bg-blue-800 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-8"
+                    className="bg-blue-800 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-4"
                     activeOpacity={0.85}
                 >
                     <Ionicons name="sparkles-outline" size={18} color="white" />
                     <Text className="text-white font-extrabold text-sm uppercase tracking-wider">
                         Custom Study
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    onPress={handleDeleteDeck}
+                    className="bg-rose-50 border border-rose-200 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-8"
+                    activeOpacity={0.85}
+                >
+                    <Ionicons name="trash-outline" size={18} color="#e11d48" />
+                    <Text className="text-rose-600 font-extrabold text-sm uppercase tracking-wider">
+                        Delete Deck
                     </Text>
                 </TouchableOpacity>
             </ScrollView>
