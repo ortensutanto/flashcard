@@ -20,6 +20,7 @@ import { getCardsLocal, saveCardLocal } from "../db/helpers/cards";
 import { DeckAccordion } from "../components/DeckAccordion";
 import { UserStatsContent } from "../components/UserStatsContent";
 import { BrowseContent } from "../components/BrowseContent";
+import { SettingsContent } from "../components/SettingsContent";
 
 const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -37,6 +38,7 @@ export default function HomeScreen() {
     const [cards, setCards] = useState<Card[]>([]);
     const [loading, setLoading] = useState(true);
 
+    const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [createMode, setCreateMode] = useState<"manual" | "ai">("manual");
     const [newDeckTitle, setNewDeckTitle] = useState("");
@@ -200,8 +202,8 @@ export default function HomeScreen() {
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: "#F9FAFB" }} edges={["top", "left", "right"]}>
             <View className="px-6 pt-4 pb-5 bg-white border-b border-gray-100 shadow-xs">
-                <Text className="text-gray-400 text-xs font-bold uppercase tracking-widest">
-                    Flashcard App
+                <Text className="text-blue-900 text-xs font-black uppercase tracking-widest">
+                    Synapz Flashcards
                 </Text>
                 <View className="flex-row justify-between items-center mt-1">
                     <Text className="text-blue-900 text-3xl font-black">
@@ -250,15 +252,7 @@ export default function HomeScreen() {
             ) : activeTab === "search" ? (
                 <BrowseContent paddingBottom={110} />
             ) : activeTab === "settings" ? (
-                <View className="flex-1 justify-center items-center px-6 pb-20">
-                    <View className="bg-white p-8 rounded-3xl border border-gray-100 items-center w-full max-w-sm">
-                        <Ionicons name="settings-outline" size={60} color="#94a3b8" />
-                        <Text className="text-gray-900 text-xl font-black mt-4 text-center">Settings</Text>
-                        <Text className="text-gray-400 text-sm text-center mt-2">
-                            App settings and preferences coming soon.
-                        </Text>
-                    </View>
-                </View>
+                <SettingsContent paddingBottom={110} />
             ) : loading ? (
                 <View className="flex-1 justify-center items-center">
                     <ActivityIndicator size="large" color="#1e40af" />
@@ -300,9 +294,74 @@ export default function HomeScreen() {
                 </ScrollView>
             )}
 
-            <View className="absolute bottom-0 left-0 right-0 h-20 bg-white border-t border-gray-200/80 px-2 flex-row justify-around items-center shadow-lg">
+            {isPlusMenuOpen && (
+                <>
+                    <TouchableOpacity
+                        activeOpacity={1}
+                        onPress={() => setIsPlusMenuOpen(false)}
+                        className="absolute inset-0 bg-transparent z-40"
+                    />
+
+                    <View
+                        style={{
+                            position: "absolute",
+                            bottom: 90,
+                            alignSelf: "center",
+                            zIndex: 50
+                        }}
+                        className="bg-white rounded-3xl p-3 border border-gray-100 shadow-2xl w-60"
+                    >
+                        <TouchableOpacity
+                            activeOpacity={0.8}
+                            onPress={() => {
+                                setIsPlusMenuOpen(false);
+                                router.push("/shared-decks" as any);
+                            }}
+                            className="flex-row items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 active:bg-gray-100"
+                        >
+                            <Ionicons name="cloud-download-outline" size={22} color="#1e40af" />
+                            <Text className="text-gray-900 font-extrabold text-sm">
+                                Get shared decks
+                            </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            activeOpacity={0.8}
+                            onPress={() => {
+                                setIsPlusMenuOpen(false);
+                                setIsModalVisible(true);
+                            }}
+                            className="flex-row items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 active:bg-gray-100"
+                        >
+                            <Ionicons name="folder-open-outline" size={22} color="#1e40af" />
+                            <Text className="text-gray-900 font-extrabold text-sm">
+                                Create deck
+                            </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            activeOpacity={0.8}
+                            onPress={() => {
+                                setIsPlusMenuOpen(false);
+                                router.push("/create-card" as any);
+                            }}
+                            className="flex-row items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 active:bg-gray-100"
+                        >
+                            <Ionicons name="create-outline" size={22} color="#1e40af" />
+                            <Text className="text-gray-900 font-extrabold text-sm">
+                                Create card
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                </>
+            )}
+
+            <View className="absolute bottom-0 left-0 right-0 h-20 bg-white border-t border-gray-200/80 px-2 flex-row justify-around items-center shadow-lg z-50">
                 <TouchableOpacity
-                    onPress={() => setActiveTab("home")}
+                    onPress={() => {
+                        setIsPlusMenuOpen(false);
+                        setActiveTab("home");
+                    }}
                     className="items-center justify-center flex-1 py-1"
                     activeOpacity={0.8}
                 >
@@ -321,7 +380,10 @@ export default function HomeScreen() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    onPress={() => setActiveTab("search")}
+                    onPress={() => {
+                        setIsPlusMenuOpen(false);
+                        setActiveTab("search");
+                    }}
                     className="items-center justify-center flex-1 py-1"
                     activeOpacity={0.8}
                 >
@@ -341,14 +403,17 @@ export default function HomeScreen() {
 
                 <TouchableOpacity
                     activeOpacity={0.85}
-                    onPress={() => setIsModalVisible(true)}
+                    onPress={() => setIsPlusMenuOpen(!isPlusMenuOpen)}
                     className="w-13 h-13 bg-blue-800 rounded-full justify-center items-center shadow-md border-4 border-white transform -translate-y-4"
                 >
-                    <Ionicons name="add" size={30} color="white" />
+                    <Ionicons name={isPlusMenuOpen ? "close" : "add"} size={30} color="white" />
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    onPress={() => setActiveTab("stats")}
+                    onPress={() => {
+                        setIsPlusMenuOpen(false);
+                        setActiveTab("stats");
+                    }}
                     className="items-center justify-center flex-1 py-1"
                     activeOpacity={0.8}
                 >
@@ -367,7 +432,10 @@ export default function HomeScreen() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    onPress={() => setActiveTab("settings")}
+                    onPress={() => {
+                        setIsPlusMenuOpen(false);
+                        setActiveTab("settings");
+                    }}
                     className="items-center justify-center flex-1 py-1"
                     activeOpacity={0.8}
                 >

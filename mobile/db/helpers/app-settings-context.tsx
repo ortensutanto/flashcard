@@ -1,0 +1,169 @@
+import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { useSQLiteContext } from "expo-sqlite";
+import { getDefaultSystemLanguage, translate, SupportedLanguage } from "./i18n";
+
+export interface AppSettings {
+    dailyGoalCards: number;
+    language: SupportedLanguage;
+    theme: "light" | "dark" | "system";
+    showCourseBackground: boolean;
+    showNextRepetitionDays: boolean;
+    aiAssistantEnabled: boolean;
+    cardSortOrder: "course" | "random" | "interval";
+    keepScreenOn: boolean;
+    dayCutoffHours: number;
+    autoSync: boolean;
+    syncMetered: boolean;
+    networkTimeoutSec: number;
+    fontScale: number;
+    answerButtonSize: "normal" | "large" | "xlarge";
+    studyReminderTime: string;
+    username: string;
+    email: string;
+}
+
+interface AppSettingsContextValue {
+    settings: AppSettings;
+    loading: boolean;
+    updateSettings: (newSettings: Partial<AppSettings>) => Promise<void>;
+    t: (keyPath: string) => string;
+}
+
+const defaultSettings: AppSettings = {
+    dailyGoalCards: 50,
+    language: getDefaultSystemLanguage(),
+    theme: "system",
+    showCourseBackground: true,
+    showNextRepetitionDays: true,
+    aiAssistantEnabled: true,
+    cardSortOrder: "course",
+    keepScreenOn: false,
+    dayCutoffHours: 4,
+    autoSync: true,
+    syncMetered: false,
+    networkTimeoutSec: 15,
+    fontScale: 1.0,
+    answerButtonSize: "normal",
+    studyReminderTime: "20:00",
+    username: "Learner",
+    email: "user@example.com"
+};
+
+const AppSettingsContext = createContext<AppSettingsContextValue>({
+    settings: defaultSettings,
+    loading: true,
+    updateSettings: async () => {},
+    t: (keyPath: string) => keyPath
+});
+
+export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const db = useSQLiteContext();
+    const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+    const [loading, setLoading] = useState(true);
+
+    const loadSettingsFromDb = useCallback(async () => {
+        try {
+            const row = await db.getFirstAsync<any>(
+                "SELECT * FROM app_settings WHERE id = 1"
+            );
+
+            if (row) {
+                const sysLang = getDefaultSystemLanguage();
+                const lang: SupportedLanguage = (row.language === "id" || row.language === "en")
+                    ? row.language
+                    : sysLang;
+
+                setSettings({
+                    dailyGoalCards: row.daily_goal_cards ?? 50,
+                    language: lang,
+                    theme: row.theme ?? "system",
+                    showCourseBackground: Boolean(row.show_course_background ?? 1),
+                    showNextRepetitionDays: Boolean(row.show_next_repetition_days ?? 1),
+                    aiAssistantEnabled: Boolean(row.ai_assistant_enabled ?? 1),
+                    cardSortOrder: row.card_sort_order ?? "course",
+                    keepScreenOn: Boolean(row.keep_screen_on ?? 0),
+                    dayCutoffHours: row.day_cutoff_hours ?? 4,
+                    autoSync: Boolean(row.auto_sync ?? 1),
+                    syncMetered: Boolean(row.sync_metered ?? 0),
+                    networkTimeoutSec: row.network_timeout_sec ?? 15,
+                    fontScale: row.font_scale ?? 1.0,
+                    answerButtonSize: row.answer_button_size ?? "normal",
+                    studyReminderTime: row.study_reminder_time ?? "20:00",
+                    username: row.username ?? "Learner",
+                    email: row.email ?? "user@example.com"
+                });
+            }
+        } catch (e) {
+            console.warn("Failed to load app settings from SQLite:", e);
+        } finally {
+            setLoading(false);
+        }
+    }, [db]);
+
+    useEffect(() => {
+        loadSettingsFromDb();
+    }, [loadSettingsFromDb]);
+
+    const updateSettings = async (newPartial: Partial<AppSettings>) => {
+        const updated = { ...settings, ...newPartial };
+        setSettings(updated);
+
+        try {
+            await db.runAsync(
+                "UPDATE app_settings SET " +
+                "daily_goal_cards = ?, " +
+                "language = ?, " +
+                "theme = ?, " +
+                "show_course_background = ?, " +
+                "show_next_repetition_days = ?, " +
+                "ai_assistant_enabled = ?, " +
+                "card_sort_order = ?, " +
+                "keep_screen_on = ?, " +
+                "day_cutoff_hours = ?, " +
+                "auto_sync = ?, " +
+                "sync_metered = ?, " +
+                "network_timeout_sec = ?, " +
+                "font_scale = ?, " +
+                "answer_button_size = ?, " +
+                "study_reminder_time = ?, " +
+                "username = ?, " +
+                "email = ? " +
+                "WHERE id = 1",
+                [
+                    updated.dailyGoalCards,
+                    updated.language,
+                    updated.theme,
+                    updated.showCourseBackground ? 1 : 0,
+                    updated.showNextRepetitionDays ? 1 : 0,
+                    updated.aiAssistantEnabled ? 1 : 0,
+                    updated.cardSortOrder,
+                    updated.keepScreenOn ? 1 : 0,
+                    updated.dayCutoffHours,
+                    updated.autoSync ? 1 : 0,
+                    updated.syncMetered ? 1 : 0,
+                    updated.networkTimeoutSec,
+                    updated.fontScale,
+                    updated.answerButtonSize,
+                    updated.studyReminderTime,
+                    updated.username,
+                    updated.email
+                ]
+            );
+        } catch (e) {
+            console.warn("Failed to update app_settings in SQLite:", e);
+        }
+    };
+
+    const t = useCallback(
+        (keyPath: string) => translate(keyPath, settings.language),
+        [settings.language]
+    );
+
+    return (
+        <AppSettingsContext.Provider value={{ settings, loading, updateSettings, t }}>
+            {children}
+        </AppSettingsContext.Provider>
+    );
+};
+
+export const useAppSettings = () => useContext(AppSettingsContext);

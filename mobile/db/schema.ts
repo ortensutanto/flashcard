@@ -166,14 +166,37 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
                 FOREIGN KEY (card_id) REFERENCES cards (id) ON DELETE CASCADE
             );
 
-            PRAGMA user_version = 4;
+            PRAGMA user_version = 5;
         `);
     }
 
-    if (currentVersion > 0 && currentVersion < 4) {
+    if (currentVersion > 0 && currentVersion < 5) {
         try {
             await db.execAsync("ALTER TABLE review_logs ADD COLUMN review_duration INTEGER DEFAULT 0;");
         } catch (e) {}
-        await db.execAsync("PRAGMA user_version = 4;");
+
+        const cols = [
+            "language TEXT DEFAULT 'en'",
+            "show_course_background INTEGER DEFAULT 1",
+            "show_next_repetition_days INTEGER DEFAULT 1",
+            "card_sort_order TEXT DEFAULT 'course'",
+            "keep_screen_on INTEGER DEFAULT 0",
+            "day_cutoff_hours INTEGER DEFAULT 4",
+            "auto_sync INTEGER DEFAULT 1",
+            "sync_metered INTEGER DEFAULT 0",
+            "network_timeout_sec INTEGER DEFAULT 15",
+            "font_scale REAL DEFAULT 1.0",
+            "answer_button_size TEXT DEFAULT 'normal'",
+            "username TEXT DEFAULT 'Learner'",
+            "email TEXT DEFAULT 'user@example.com'"
+        ];
+
+        for (const col of cols) {
+            try {
+                await db.execAsync(`ALTER TABLE app_settings ADD COLUMN ${col};`);
+            } catch (e) {}
+        }
+
+        await db.execAsync("PRAGMA user_version = 5;");
     }
 }

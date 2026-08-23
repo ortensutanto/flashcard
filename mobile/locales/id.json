@@ -1,0 +1,89 @@
+{
+    "settings": {
+        "title": "Pengaturan",
+        "profile_accounts": "Profil dan Akun",
+        "profile_sub": "Kata sandi, detail pribadi",
+        "interface_language": "Bahasa Antarmuka",
+        "learning_setting": "Pengaturan Pembelajaran",
+        "learning_sub": "Batas hari, layar menyala, urutan kartu",
+        "notifications_goals": "Notifikasi & Target",
+        "notifications_sub": "Target harian, pengingat, lencana",
+        "appearance": "Tampilan",
+        "appearance_sub": "Mode gelap, tema",
+        "synchronization": "Sinkronisasi",
+        "sync_sub": "Sinkron otomatis, data seluler, jaringan",
+        "accessibility": "Aksesibilitas",
+        "accessibility_sub": "Zoom font, ukuran tombol"
+    },
+    "profile": {
+        "title": "Profil & Akun",
+        "username": "Nama Pengguna",
+        "username_placeholder": "Masukkan nama pengguna",
+        "email": "Alamat Email",
+        "email_placeholder": "Masukkan alamat email",
+        "password": "Kata Sandi",
+        "reset_password": "Atur Ulang Kata Sandi",
+        "reset_password_sub": "Kirim tautan atur ulang kata sandi",
+        "save_changes": "Simpan Perubahan Profil",
+        "reset_modal_title": "Atur Ulang Kata Sandi",
+        "reset_modal_msg": "Tautan atur ulang kata sandi akan dikirim ke email Anda.",
+        "send_link": "Kirim Tautan",
+        "cancel": "Batal"
+    },
+    "learning": {
+        "title": "Pengaturan Pembelajaran",
+        "show_background": "Tampilkan latar belakang pada kursus dan dialog",
+        "show_next_rep": "Tampilkan jumlah hari hingga pengulangan berikutnya",
+        "ai_assistant": "Asisten AI",
+        "sort_repetitions_by": "Urutkan pengulangan berdasarkan:",
+        "order_in_course": "urutan dalam kursus",
+        "random_order": "urutan acak",
+        "interval_ascending": "panjang interval secara menaik",
+        "keep_screen_on": "Biarkan layar tetap menyala saat mengulas",
+        "day_cutoff": "Awal hari berikutnya",
+        "cutoff_sub": "jam setelah tengah malam"
+    },
+    "sync": {
+        "title": "Sinkronisasi",
+        "auto_sync": "Sinkronisasi otomatis",
+        "auto_sync_sub": "Sinkronkan ulasan secara otomatis di latar belakang",
+        "metered": "Izinkan sinkronisasi pada koneksi berbayar",
+        "metered_sub": "Izinkan sinkronisasi menggunakan data seluler",
+        "sync_status": "Status Sinkronisasi",
+        "status_connected": "Terhubung & Tersinkronisasi",
+        "network_timeout": "Batas Waktu Jaringan",
+        "timeout_sub": "Detik sebelum permintaan dibatalkan"
+    },
+    "notifications": {
+        "title": "Notifikasi & Target",
+        "daily_goal": "Target Kartu Harian",
+        "daily_goal_sub": "kartu per hari",
+        "study_reminder": "Pengingat Belajar Harian",
+        "reminder_time": "Waktu Pengingat",
+        "badges": "Lencana Prestasi",
+        "streak_master": "Master Beruntun",
+        "retention_legend": "Legenda Memori",
+        "deck_builder": "Pembuat Dek"
+    },
+    "appearance": {
+        "title": "Tampilan",
+        "theme_mode": "Mode Tema",
+        "light": "Terang",
+        "dark": "Gelap",
+        "system": "Ikuti Sistem"
+    },
+    "accessibility": {
+        "title": "Aksesibilitas",
+        "font_scale": "Skala Zoom Font",
+        "button_size": "Ukuran Tombol Jawaban",
+        "btn_normal": "Normal",
+        "btn_large": "Besar",
+        "btn_xlarge": "Sangat Besar"
+    },
+    "tabs": {
+        "home": "Beranda",
+        "search": "Cari",
+        "stats": "Statistik",
+        "settings": "Pengaturan"
+    }
+}

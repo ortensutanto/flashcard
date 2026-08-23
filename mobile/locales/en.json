@@ -1,0 +1,89 @@
+{
+    "settings": {
+        "title": "Settings",
+        "profile_accounts": "Profile and Accounts",
+        "profile_sub": "Password, personal details",
+        "interface_language": "Interface Language",
+        "learning_setting": "Learning Setting",
+        "learning_sub": "Cutoff, screen awake, card sorting",
+        "notifications_goals": "Notifications & Goals",
+        "notifications_sub": "Daily targets, reminders, badges",
+        "appearance": "Appearance",
+        "appearance_sub": "Dark mode, themes",
+        "synchronization": "Synchronization",
+        "sync_sub": "Auto sync, metered data, network",
+        "accessibility": "Accessibility",
+        "accessibility_sub": "Font zoom, button sizes"
+    },
+    "profile": {
+        "title": "Profile & Accounts",
+        "username": "Username",
+        "username_placeholder": "Enter username",
+        "email": "Email Address",
+        "email_placeholder": "Enter email address",
+        "password": "Password",
+        "reset_password": "Reset Password",
+        "reset_password_sub": "Send password reset link",
+        "save_changes": "Save Profile Changes",
+        "reset_modal_title": "Reset Password",
+        "reset_modal_msg": "A password reset link will be sent to your email address.",
+        "send_link": "Send Reset Link",
+        "cancel": "Cancel"
+    },
+    "learning": {
+        "title": "Learning Setting",
+        "show_background": "Show the background in courses and dialogues",
+        "show_next_rep": "Show the number of days until the next repetition",
+        "ai_assistant": "AI Assistant",
+        "sort_repetitions_by": "Sort repetitions by:",
+        "order_in_course": "order in the course",
+        "random_order": "random order",
+        "interval_ascending": "interval length in ascending order",
+        "keep_screen_on": "Keep screen on while reviewing",
+        "day_cutoff": "Start of next day",
+        "cutoff_sub": "hours past midnight"
+    },
+    "sync": {
+        "title": "Synchronization",
+        "auto_sync": "Automatic synchronization",
+        "auto_sync_sub": "Sync reviews automatically in background",
+        "metered": "Allow sync on metered connections",
+        "metered_sub": "Allow syncing over cellular mobile data",
+        "sync_status": "Synchronization Status",
+        "status_connected": "Connected & Synced",
+        "network_timeout": "Network Timeout",
+        "timeout_sub": "Seconds before request aborts"
+    },
+    "notifications": {
+        "title": "Notifications & Goals",
+        "daily_goal": "Daily Review Target Goal",
+        "daily_goal_sub": "cards per day",
+        "study_reminder": "Daily Study Reminder",
+        "reminder_time": "Reminder Time",
+        "badges": "Achievement Badges",
+        "streak_master": "Streak Master",
+        "retention_legend": "Retention Legend",
+        "deck_builder": "Deck Builder"
+    },
+    "appearance": {
+        "title": "Appearance",
+        "theme_mode": "Theme Mode",
+        "light": "Light",
+        "dark": "Dark",
+        "system": "Follow System"
+    },
+    "accessibility": {
+        "title": "Accessibility",
+        "font_scale": "General Font Zoom Scale",
+        "button_size": "Review Answer Button Size",
+        "btn_normal": "Normal",
+        "btn_large": "Large",
+        "btn_xlarge": "Extra Large"
+    },
+    "tabs": {
+        "home": "Home",
+        "search": "Search",
+        "stats": "Stats",
+        "settings": "Settings"
+    }
+}
