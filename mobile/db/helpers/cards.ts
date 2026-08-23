@@ -122,3 +122,30 @@ export async function deleteCardLocal(db: SQLiteDatabase, cardId: string): Promi
         [now, cardId]
     );
 }
+
+export async function updateNotePayloadLocal(
+    db: SQLiteDatabase,
+    noteId: string,
+    payload: CardPayload,
+    tags?: string
+): Promise<void> {
+    const now = Date.now();
+    const payloadString = JSON.stringify(payload);
+
+    await db.withTransactionAsync(async () => {
+        await db.runAsync(
+            "UPDATE notes SET payload = ?, tags = ?, updated_at = ? WHERE id = ?",
+            [payloadString, tags ?? null, now, noteId]
+        );
+
+        await db.runAsync(
+            "UPDATE cards SET shared_card_id = NULL, updated_at = ? WHERE note_id = ?",
+            [now, noteId]
+        );
+
+        if (tags) {
+            const tagArray = tags.split(",").map((t) => t.trim()).filter(Boolean);
+            await setNoteTagsLocal(db, noteId, tagArray);
+        }
+    });
+}

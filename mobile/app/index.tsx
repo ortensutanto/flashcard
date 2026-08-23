@@ -315,7 +315,7 @@ export default function HomeScreen() {
                             activeOpacity={0.8}
                             onPress={() => {
                                 setIsPlusMenuOpen(false);
-                                router.push("/shared-decks" as any);
+                                router.push("/shared-decks/" as any);
                             }}
                             className="flex-row items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 active:bg-gray-100"
                         >

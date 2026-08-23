@@ -4,29 +4,29 @@ import * as CardGeneration from "./services/card-generation.js";
 import * as CardService from "./services/card.js";
 import multer from "multer";
 
+import sharedDecksRouter from "./api/shared-decks.js";
+
 const app = express();
 const PORT = 4000;
 
-// RAM
 const memoryUpload = multer({ storage: multer.memoryStorage() });
 
-// Temp Files
 const diskUpload = multer({ dest: '/tmp/uploads/' });
 
 app.use(express.json());
 
-// Add CORS middleware
 app.use((req, res, next) => {
     res.header("Access-Control-Allow-Origin", "*");
     res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
     res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization");
 
-    // Handle preflight requests
     if (req.method === 'OPTIONS') {
         return res.sendStatus(200);
     }
     next();
 });
+
+app.use("/api/shared-decks", sharedDecksRouter);
 
 app.post("/generate/qna", memoryUpload.single("file"), async (req, res) => {
     try {

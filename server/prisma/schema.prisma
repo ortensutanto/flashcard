@@ -26,17 +26,34 @@ model User {
 }
 
 model PublicDeck {
-    id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-    title          String       @db.VarChar(255)
-    description    String?      @db.Text
-    authorId       String?      @map("author_id") @db.Uuid
-    downloadsCount Int          @default(0) @map("downloads_count")
-    createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
-    updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-    author         User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+    id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+    title          String               @db.VarChar(255)
+    description    String?              @db.Text
+    authorId       String?              @map("author_id") @db.Uuid
+    downloadsCount Int                  @default(0) @map("downloads_count")
+    likesCount     Int                  @default(0) @map("likes_count")
+    dislikesCount  Int                  @default(0) @map("dislikes_count")
+    fileSizeMb     Float                @default(0.0) @map("file_size_mb")
+    tags           String[]             @default([])
+    createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz
+    updatedAt      DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+    author         User?                @relation(fields: [authorId], references: [id], onDelete: SetNull)
     publicCards    PublicCard[]
+    reactions      PublicDeckReaction[]
 
     @@map("public_decks")
+}
+
+model PublicDeckReaction {
+    id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+    publicDeckId String     @map("public_deck_id") @db.Uuid
+    userId       String?    @map("user_id") @db.Uuid
+    ipAddress    String?    @map("ip_address") @db.VarChar(45)
+    reactionType String     @map("reaction_type") @db.VarChar(10)
+    createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+    publicDeck   PublicDeck @relation(fields: [publicDeckId], references: [id], onDelete: Cascade)
+
+    @@map("public_deck_reactions")
 }
 
 model PublicCard {

@@ -144,9 +144,11 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
                 last_review INTEGER,
                 updated_at INTEGER NOT NULL,
                 is_deleted INTEGER DEFAULT 0,
+                shared_card_id TEXT DEFAULT NULL,
                 FOREIGN KEY (note_id) REFERENCES notes (id) ON DELETE CASCADE
             );
             CREATE INDEX IF NOT EXISTS idx_cards_sync ON cards (updated_at);
+            CREATE INDEX IF NOT EXISTS idx_cards_shared_id ON cards (shared_card_id);
 
             CREATE TABLE IF NOT EXISTS review_logs (
                 id TEXT PRIMARY KEY NOT NULL,
@@ -166,11 +168,11 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
                 FOREIGN KEY (card_id) REFERENCES cards (id) ON DELETE CASCADE
             );
 
-            PRAGMA user_version = 5;
+            PRAGMA user_version = 7;
         `);
     }
 
-    if (currentVersion > 0 && currentVersion < 5) {
+    if (currentVersion > 0 && currentVersion < 7) {
         try {
             await db.execAsync("ALTER TABLE review_logs ADD COLUMN review_duration INTEGER DEFAULT 0;");
         } catch (e) {}
@@ -197,6 +199,16 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
             } catch (e) {}
         }
 
-        await db.execAsync("PRAGMA user_version = 5;");
+        try {
+            await db.execAsync("ALTER TABLE cards ADD COLUMN shared_card_id TEXT DEFAULT NULL;");
+        } catch (e) {}
+        try {
+            await db.execAsync("CREATE INDEX IF NOT EXISTS idx_cards_shared_id ON cards (shared_card_id);");
+        } catch (e) {}
+        try {
+            await db.execAsync("ALTER TABLE decks ADD COLUMN description TEXT DEFAULT '';");
+        } catch (e) {}
+
+        await db.execAsync("PRAGMA user_version = 8;");
     }
 }

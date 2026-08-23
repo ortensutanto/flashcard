@@ -2,18 +2,19 @@ import { SQLiteDatabase } from "expo-sqlite";
 import * as Crypto from "expo-crypto";
 import { Deck } from "../../types";
 
-export async function createDeckLocal(db: SQLiteDatabase, title: string): Promise<Deck> {
+export async function createDeckLocal(db: SQLiteDatabase, title: string, description: string = ""): Promise<Deck> {
   const id = Crypto.randomUUID();
   const now = Date.now();
 
   await db.runAsync(
-    `INSERT INTO decks (id, title, updated_at, is_deleted) VALUES (?, ?, ?, ?)`,
-    [id, title, now, 0]
+    `INSERT INTO decks (id, title, description, updated_at, is_deleted) VALUES (?, ?, ?, ?, ?)`,
+    [id, title, description, now, 0]
   );
 
   return {
     id,
     title,
+    description,
     updatedAt: new Date(now),
     isDeleted: false,
   };
@@ -27,6 +28,7 @@ export async function getDecksLocal(db: SQLiteDatabase): Promise<Deck[]> {
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
+    description: row.description || "",
     updatedAt: new Date(row.updated_at),
     isDeleted: row.is_deleted === 1,
   }));

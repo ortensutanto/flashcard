@@ -24,7 +24,9 @@ export default function RootLayout() {
 					<Stack.Screen name="review" options={{ title: 'Study' }} />
 					<Stack.Screen name="stats" options={{ title: 'User Statistics' }} />
 					<Stack.Screen name="browse" options={{ headerShown: false }} />
-					<Stack.Screen name="shared-decks" options={{ title: 'Shared Decks' }} />
+					<Stack.Screen name="shared-decks/index" options={{ title: 'Shared Decks' }} />
+					<Stack.Screen name="shared-decks/[id]" options={{ title: 'Shared Decks' }} />
+					<Stack.Screen name="shared-decks/upload" options={{ title: 'Upload Shared Deck' }} />
 				</Stack>
 			</AppSettingsProvider>
 		</SQLiteProvider>
