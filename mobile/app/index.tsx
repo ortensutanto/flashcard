@@ -208,7 +208,7 @@ export default function HomeScreen() {
                 <View className="flex-row justify-between items-center mt-1">
                     <Text className="text-blue-900 text-3xl font-black">
                         {activeTab === "home"
-                            ? "My Decks"
+                            ? "Your Decks"
                             : activeTab === "search"
                             ? "Search & Browse"
                             : activeTab === "stats"
@@ -217,10 +217,6 @@ export default function HomeScreen() {
                     </Text>
                     {activeTab === "home" ? (
                         <View className="bg-blue-50 px-3 py-1.5 rounded-full flex-row items-center gap-1">
-                            <Ionicons name="card" size={14} color="#1e40af" />
-                            <Text className="text-blue-800 font-extrabold text-xs">
-                                {totalCardsCount} {totalCardsCount === 1 ? "card" : "cards"}
-                            </Text>
                         </View>
                     ) : activeTab === "search" ? (
                         <View className="bg-purple-50 px-3 py-1.5 rounded-full flex-row items-center gap-1">

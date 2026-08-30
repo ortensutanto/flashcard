@@ -220,11 +220,7 @@ export async function getUserGlobalStatsLocal(
     const leechRow = await db.getFirstAsync<{ cnt: number }>(
         "SELECT COUNT(*) as cnt " +
         "FROM cards " +
-        "WHERE is_deleted = 0 AND (" +
-        "  lapses >= 4 OR (" +
-        "    reps >= 5 AND (CAST(lapses AS REAL) / CAST(reps AS REAL)) >= 0.3" +
-        "  )" +
-        ")"
+        "WHERE is_deleted = 0 AND state = 2 AND lapses >= 8"
     );
     const leechCount = leechRow?.cnt ?? 0;
 

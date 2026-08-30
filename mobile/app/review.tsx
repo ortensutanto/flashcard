@@ -17,7 +17,7 @@ import { Stack, useLocalSearchParams, useNavigation, useRouter, useFocusEffect }
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Polygon, Rect } from "react-native-svg";
-import { fsrs, Rating, Card as FSRSCard } from "ts-fsrs";
+import { fsrs, Rating, State, Card as FSRSCard } from "ts-fsrs";
 import { Card, CardMode, QnaPayload, ClozePayload, ImageOcclusionPayload } from "../types";
 import { getCardsLocal } from "../db/helpers/cards";
 import { getDeckQueueLocal } from "../db/helpers/queue";
@@ -46,6 +46,7 @@ export default function ReviewScreen() {
   const f = fsrs();
 
   const [cards, setCards] = useState<Card[]>([]);
+  const [initialTotalCards, setInitialTotalCards] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
@@ -107,6 +108,7 @@ export default function ReviewScreen() {
               return;
             }
             setCards(res.queue);
+            setInitialTotalCards(res.queue.length);
             setCurrentIndex(0);
           }
         } catch (e) {
@@ -118,6 +120,11 @@ export default function ReviewScreen() {
       loadCards();
     }, [db, deckId, deckTitle])
   );
+
+  const uniqueCardsSeen = useMemo(() => {
+    const slice = cards.slice(0, currentIndex + 1);
+    return new Set(slice.map((c) => c.id)).size;
+  }, [cards, currentIndex]);
 
   if (loading) {
     return (
@@ -169,14 +176,39 @@ export default function ReviewScreen() {
   const handleRatingPress = async (rating: Rating) => {
     try {
       const scheduledResult = repeatResult[rating];
+
+      if (currentCard.state === State.New || currentCard.state === State.Learning) {
+        scheduledResult.card.lapses = currentCard.lapses;
+      }
+
       const isReschedule = noReschedule !== "true";
       const rawDuration = Date.now() - cardStartTime;
       const reviewDuration = Math.min(Math.max(rawDuration, 0), 60000);
 
       await submitReviewLocal(db, currentCard, scheduledResult.card, rating, isReschedule, reviewDuration);
 
+      const dueMs = scheduledResult.card.due ? new Date(scheduledResult.card.due).getTime() - Date.now() : 0;
+      const isShortStep = rating === Rating.Again || dueMs <= 5 * 60 * 1000;
+
+      if (isShortStep) {
+        const updatedCard: Card = {
+          ...currentCard,
+          due: new Date(scheduledResult.card.due),
+          stability: scheduledResult.card.stability,
+          difficulty: scheduledResult.card.difficulty,
+          elapsedDays: scheduledResult.card.elapsed_days,
+          scheduledDays: scheduledResult.card.scheduled_days,
+          reps: scheduledResult.card.reps,
+          lapses: scheduledResult.card.lapses,
+          state: scheduledResult.card.state,
+          lastReview: scheduledResult.card.last_review ? new Date(scheduledResult.card.last_review) : undefined
+        };
+
+        setCards((prev) => [...prev, updatedCard]);
+      }
+
       setShowAnswer(false);
-      setCurrentIndex(currentIndex + 1);
+      setCurrentIndex((prev) => prev + 1);
     } catch (e: any) {
       Alert.alert("Error Saving Review", e.message);
     }
@@ -221,13 +253,17 @@ export default function ReviewScreen() {
     { label: "Easy", value: Rating.Easy, color: "bg-emerald-600", interval: formatInterval(repeatResult[Rating.Easy].card.due, new Date()) }
   ];
 
+  const isLeech = Boolean(
+    currentCard && currentCard.state === State.Review && currentCard.lapses >= 8
+  );
+
   return (
     <SafeAreaView className="flex-1 bg-gray-50" edges={["bottom", "left", "right"]}>
 
       {/* Progress Header */}
       <View className="px-6 py-4 flex-row justify-between items-center bg-white border-b border-gray-100">
         <Text className="text-gray-400 text-xs font-bold">
-          CARD {currentIndex + 1} OF {cards.length}
+          CARD {Math.min(uniqueCardsSeen, initialTotalCards || 1)} OF {initialTotalCards || 1}
         </Text>
         <View className="px-2 py-0.5 bg-blue-50 rounded-lg">
           <Text className="text-blue-800 text-[10px] font-black uppercase tracking-wider">
@@ -237,7 +273,16 @@ export default function ReviewScreen() {
       </View>
 
       {/* Interactive Card Board */}
-      <View className="flex-1 px-6 pt-6 pb-24 justify-center">
+      <View className="flex-1 px-6 pt-4 pb-24 justify-center">
+        {isLeech && (
+          <View className="mb-4 px-4 py-3 bg-amber-50 rounded-2xl border border-amber-200 flex-row items-center gap-3">
+            <Ionicons name="warning" size={24} color="#f59e0b" />
+            <Text className="text-amber-900 font-extrabold text-xs flex-1">
+              Recommend change as flashcard constantly failed
+            </Text>
+          </View>
+        )}
+
         <View className="bg-white rounded-3xl p-6 border border-gray-100 flex-1 justify-center items-center">
           {renderCardContent()}
 
