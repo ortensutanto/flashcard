@@ -9,7 +9,7 @@ interface CalendarHeatmapProps {
     longestStreak?: number;
 }
 
-const ANKI_COLOR_TIERS = [
+const HEATMAP_COLOR_TIERS = [
     "#ebedf0",
     "#9be9a8",
     "#40c463",
@@ -83,7 +83,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             <View className="flex-row justify-between items-center mb-4 pb-3 border-b border-gray-100">
                 <View className="flex-row items-center gap-2">
                     <Text className="text-gray-900 text-sm font-black uppercase tracking-wider">
-                        Anki Review Heatmap
+                        Review Heatmap
                     </Text>
                     <View className="bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200">
                         <Text className="text-emerald-800 font-extrabold text-[10px]">
@@ -94,7 +94,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
 
                 <View className="flex-row items-center gap-1.5">
                     <Text className="text-[10px] text-gray-400 font-bold">Less</Text>
-                    {ANKI_COLOR_TIERS.map((color, idx) => (
+                    {HEATMAP_COLOR_TIERS.map((color, idx) => (
                         <View
                             key={idx}
                             style={{ backgroundColor: color }}
@@ -158,7 +158,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                             const x = labelOffsetX + wIdx * (cellSize + cellGap);
                             return week.map((day, dIdx) => {
                                 const y = labelOffsetY + dIdx * (cellSize + cellGap);
-                                const fillColor = ANKI_COLOR_TIERS[day.intensityTier] || ANKI_COLOR_TIERS[0];
+                                const fillColor = HEATMAP_COLOR_TIERS[day.intensityTier] || HEATMAP_COLOR_TIERS[0];
                                 const isSelected = selectedDay?.dateStr === day.dateStr;
 
                                 return (

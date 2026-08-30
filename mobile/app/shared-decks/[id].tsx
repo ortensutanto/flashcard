@@ -13,19 +13,53 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import { fetchSharedDeckById, SharedDeckDetail } from "../../services/sharedDecks";
-import { downloadAndImportSharedDeck } from "../../db/helpers/shared-decks-import";
+import { fetchSharedDeckById, incrementSharedDeckDownloadCount, reactToSharedDeck, SharedDeckDetail } from "../../services/sharedDecks";
+import { downloadAndImportSharedDeck, syncSharedDeckLocal } from "../../db/helpers/shared-decks-import";
+import { useAppSettings } from "../../db/helpers/app-settings-context";
 
 export default function SharedDeckDetailScreen() {
     const db = useSQLiteContext();
     const router = useRouter();
     const { id } = useLocalSearchParams<{ id: string }>();
+    const { settings } = useAppSettings();
+
+    const isSignedIn = Boolean(settings.email && settings.email !== "user@example.com");
 
     const [deckDetail, setDeckDetail] = useState<SharedDeckDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [downloading, setDownloading] = useState(false);
+    const [isAlreadyDownloaded, setIsAlreadyDownloaded] = useState(false);
+    const [localDeckId, setLocalDeckId] = useState<string | null>(null);
+    const [userReaction, setUserReaction] = useState<"like" | "dislike" | null>(null);
+    const [isReacting, setIsReacting] = useState(false);
     const [sampleQuery, setSampleQuery] = useState("");
     const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
+
+    const checkDownloadedStatus = useCallback(async (detail: SharedDeckDetail) => {
+        const sampleIds = (detail.sampleCards || []).map((c) => c.id).filter(Boolean);
+        if (sampleIds.length === 0) return;
+
+        const placeholders = sampleIds.map(() => "?").join(",");
+        const row = await db.getFirstAsync<any>(
+            `SELECT d.id AS deck_id FROM cards c ` +
+            `JOIN notes n ON c.note_id = n.id ` +
+            `JOIN decks d ON n.deck_id = d.id ` +
+            `WHERE c.shared_card_id IN (${placeholders}) ` +
+            `AND c.is_deleted = 0 ` +
+            `AND n.is_deleted = 0 ` +
+            `AND d.is_deleted = 0 ` +
+            `LIMIT 1`,
+            sampleIds
+        );
+
+        if (row && row.deck_id) {
+            setLocalDeckId(row.deck_id);
+            setIsAlreadyDownloaded(true);
+        } else {
+            setLocalDeckId(null);
+            setIsAlreadyDownloaded(false);
+        }
+    }, [db]);
 
     const loadDeckDetail = useCallback(async () => {
         if (!id) return;
@@ -35,8 +69,11 @@ export default function SharedDeckDetailScreen() {
         try {
             const result = await fetchSharedDeckById(id, controller.signal);
             setDeckDetail(result);
-            if (result && result.sampleCards.length > 0) {
-                setExpandedCardIds({ [result.sampleCards[0].id]: true });
+            if (result) {
+                if (result.sampleCards.length > 0) {
+                    setExpandedCardIds({ [result.sampleCards[0].id]: true });
+                }
+                await checkDownloadedStatus(result);
             }
         } catch (e) {
             console.warn("Failed to load deck details:", e);
@@ -45,7 +82,7 @@ export default function SharedDeckDetailScreen() {
         }
 
         return () => controller.abort();
-    }, [id]);
+    }, [id, checkDownloadedStatus]);
 
     useEffect(() => {
         loadDeckDetail();
@@ -58,25 +95,76 @@ export default function SharedDeckDetailScreen() {
         }));
     };
 
-    const handleDownload = async () => {
+    const handleReaction = async (type: "like" | "dislike") => {
+        if (!deckDetail || isReacting || !isSignedIn) return;
+        setIsReacting(true);
+
+        try {
+            const result = await reactToSharedDeck(deckDetail.id, type, settings.email);
+            if (result.success) {
+                setUserReaction(result.userReaction ?? null);
+                setDeckDetail((prev) => {
+                    if (!prev) return null;
+                    return {
+                        ...prev,
+                        likes: result.likes ?? prev.likes,
+                        dislikes: result.dislikes ?? prev.dislikes
+                    };
+                });
+            }
+        } catch (e) {
+            console.warn("Failed to record reaction:", e);
+        } finally {
+            setIsReacting(false);
+        }
+    };
+
+    const handleDownloadOrSync = async () => {
         if (!deckDetail) return;
         setDownloading(true);
 
         try {
-            await downloadAndImportSharedDeck(db, deckDetail);
-            Alert.alert(
-                "Deck Downloaded!",
-                `"${deckDetail.title}" has been successfully imported into your decks database.`,
-                [
-                    {
-                        text: "View My Decks",
-                        onPress: () => router.push("/" as any)
-                    }
-                ]
-            );
+            if (isAlreadyDownloaded && localDeckId) {
+                const { updated, added } = await syncSharedDeckLocal(db, localDeckId, deckDetail);
+
+                if (updated > 0 || added > 0) {
+                    Alert.alert(
+                        "Deck Updated!",
+                        `Updated content for ${updated} cards and added ${added} new cards from the author.`,
+                        [
+                            {
+                                text: "View My Decks",
+                                onPress: () => router.push("/" as any)
+                            }
+                        ]
+                    );
+                } else {
+                    Alert.alert("Up to Date", "Your local deck is already up to date with the latest author cards.");
+                }
+            } else {
+                const newDeckId = await downloadAndImportSharedDeck(db, deckDetail);
+                setLocalDeckId(newDeckId);
+                setIsAlreadyDownloaded(true);
+
+                const newCount = await incrementSharedDeckDownloadCount(deckDetail.id);
+                if (newCount !== null) {
+                    setDeckDetail((prev) => prev ? { ...prev, downloadCount: newCount } : null);
+                }
+
+                Alert.alert(
+                    "Deck Downloaded!",
+                    `"${deckDetail.title}" has been successfully imported into your decks database.`,
+                    [
+                        {
+                            text: "View My Decks",
+                            onPress: () => router.push("/" as any)
+                        }
+                    ]
+                );
+            }
         } catch (e) {
-            console.warn("Failed to download deck:", e);
-            Alert.alert("Download Error", "Could not import shared deck into SQLite database.");
+            console.warn("Failed to download or sync deck:", e);
+            Alert.alert("Download Error", "Could not process shared deck in SQLite database.");
         } finally {
             setDownloading(false);
         }
@@ -130,18 +218,26 @@ export default function SharedDeckDetailScreen() {
                     </View>
 
                     <View className="flex-row items-center gap-4 pt-1">
-                        <View className="items-center">
-                            <FontAwesome name="thumbs-up" size={24} color="#22c55e" />
-                            <Text className="text-emerald-600 font-black text-xs mt-0.5">
-                                {deckDetail.likes ?? 90}
+                        <TouchableOpacity hitSlop={8} onPress={() => handleReaction("like")} disabled={!isSignedIn || isReacting} className={`items-center ${!isSignedIn ? "opacity-40" : ""}`}>
+                            <FontAwesome
+                                name="thumbs-up"
+                                size={24}
+                                color={userReaction === "like" ? "#16a34a" : "#9ca3af"}
+                            />
+                            <Text className={`font-black text-xs mt-0.5 ${userReaction === "like" ? "text-emerald-600" : "text-gray-400"}`}>
+                                {deckDetail.likes ?? 0}
                             </Text>
-                        </View>
-                        <View className="items-center">
-                            <FontAwesome name="thumbs-down" size={24} color="#ef4444" />
-                            <Text className="text-red-500 font-black text-xs mt-0.5">
-                                {deckDetail.dislikes ?? 10}
+                        </TouchableOpacity>
+                        <TouchableOpacity hitSlop={8} onPress={() => handleReaction("dislike")} disabled={!isSignedIn || isReacting} className={`items-center ${!isSignedIn ? "opacity-40" : ""}`}>
+                            <FontAwesome
+                                name="thumbs-down"
+                                size={24}
+                                color={userReaction === "dislike" ? "#dc2626" : "#9ca3af"}
+                            />
+                            <Text className={`font-black text-xs mt-0.5 ${userReaction === "dislike" ? "text-red-500" : "text-gray-400"}`}>
+                                {deckDetail.dislikes ?? 0}
                             </Text>
-                        </View>
+                        </TouchableOpacity>
                     </View>
                 </View>
 
@@ -199,14 +295,20 @@ export default function SharedDeckDetailScreen() {
             <View className="absolute bottom-6 left-6 right-6 z-50">
                 <TouchableOpacity
                     activeOpacity={0.85}
-                    onPress={handleDownload}
+                    onPress={handleDownloadOrSync}
                     disabled={downloading}
-                    className="bg-cyan-400 py-4 rounded-2xl items-center justify-center shadow-lg border border-cyan-300"
+                    className={`py-4 rounded-2xl items-center justify-center shadow-lg ${
+                        isAlreadyDownloaded
+                            ? "bg-blue-800 border border-blue-900"
+                            : "bg-cyan-400 border border-cyan-300"
+                    }`}
                 >
                     {downloading ? (
                         <ActivityIndicator color="white" />
                     ) : (
-                        <Text className="text-white font-black text-base">Download</Text>
+                        <Text className="text-white font-black text-base">
+                            {isAlreadyDownloaded ? "Update Deck" : "Download"}
+                        </Text>
                     )}
                 </TouchableOpacity>
             </View>

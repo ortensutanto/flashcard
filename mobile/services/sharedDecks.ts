@@ -74,3 +74,50 @@ export async function fetchSharedDeckById(
         return null;
     }
 }
+
+export async function incrementSharedDeckDownloadCount(id: string): Promise<number | null> {
+    try {
+        const url = `${api_url}/api/shared-decks/${id}/download`;
+        const res = await fetch(url, { method: "POST" });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data.downloadsCount ?? null;
+    } catch (e) {
+        console.warn("incrementSharedDeckDownloadCount network fallback:", e);
+        return null;
+    }
+}
+
+export interface ReactToDeckResult {
+    success: boolean;
+    userReaction?: "like" | "dislike" | null;
+    likes?: number;
+    dislikes?: number;
+}
+
+export async function reactToSharedDeck(id: string, reaction: "like" | "dislike", userId?: string): Promise<ReactToDeckResult> {
+    try {
+        const url = `${api_url}/api/shared-decks/${id}/react`;
+        const res = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                ...(userId ? { "X-User-Id": userId } : {})
+            },
+            body: JSON.stringify({ reaction, userId })
+        });
+        if (!res.ok) {
+            return { success: false };
+        }
+        const data = await res.json();
+        return {
+            success: true,
+            userReaction: data.userReaction ?? null,
+            likes: data.likes,
+            dislikes: data.dislikes
+        };
+    } catch (e) {
+        console.warn("reactToSharedDeck network fallback:", e);
+        return { success: false };
+    }
+}

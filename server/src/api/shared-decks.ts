@@ -88,16 +88,20 @@ router.post("/:id/react", async (req: Request, res: Response) => {
             return res.status(400).json({ error: "Deck ID is required" });
         }
 
-        const { reaction } = req.body;
+        const { reaction, userId: bodyUserId } = req.body;
+        const userId = (bodyUserId as string) || (req.headers["x-user-id"] as string);
+
+        if (!userId) {
+            return res.status(401).json({ error: "Authentication required to rate shared decks" });
+        }
 
         if (reaction !== "like" && reaction !== "dislike") {
             return res.status(400).json({ error: "Reaction must be 'like' or 'dislike'" });
         }
 
-        const ipAddress = req.ip || req.socket.remoteAddress;
-        await recordDeckReaction(id, reaction, ipAddress);
+        const result = await recordDeckReaction(id, reaction, userId);
 
-        res.json({ success: true });
+        res.json({ success: true, ...result });
     } catch (error: any) {
         console.error("POST /api/shared-decks/:id/react error:", error);
         res.status(500).json({ error: error.message || "Failed to record reaction" });

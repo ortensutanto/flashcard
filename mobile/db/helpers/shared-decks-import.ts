@@ -11,8 +11,8 @@ export async function downloadAndImportSharedDeck(
 
     await db.withTransactionAsync(async () => {
         await db.runAsync(
-            "INSERT INTO decks (id, title, updated_at, is_deleted) VALUES (?, ?, ?, 0)",
-            [newDeckId, deckDetail.title, now]
+            "INSERT INTO decks (id, title, description, updated_at, is_deleted) VALUES (?, ?, ?, ?, 0)",
+            [newDeckId, deckDetail.title, deckDetail.description || "", now]
         );
 
         await db.runAsync(

@@ -139,26 +139,69 @@ export async function incrementDownloadCount(id: string) {
     return updated.downloadsCount;
 }
 
-export async function recordDeckReaction(id: string, reactionType: "like" | "dislike", ipAddress?: string) {
-    if (reactionType === "like") {
-        await prisma.publicDeck.update({
-            where: { id },
-            data: { likesCount: { increment: 1 } }
-        });
-    } else {
-        await prisma.publicDeck.update({
-            where: { id },
-            data: { dislikesCount: { increment: 1 } }
-        });
+export async function recordDeckReaction(id: string, reactionType: "like" | "dislike", userId: string) {
+    if (!userId) {
+        throw new Error("Authentication required to rate shared decks");
     }
 
-    if (ipAddress) {
+    const existingReaction = await prisma.publicDeckReaction.findFirst({
+        where: {
+            publicDeckId: id,
+            userId
+        }
+    });
+
+    if (existingReaction) {
+        if (existingReaction.reactionType === reactionType) {
+            await prisma.publicDeckReaction.delete({
+                where: { id: existingReaction.id }
+            });
+
+            const updateData = reactionType === "like"
+                ? { likesCount: { decrement: 1 } }
+                : { dislikesCount: { decrement: 1 } };
+
+            const deck = await prisma.publicDeck.update({
+                where: { id },
+                data: updateData
+            });
+
+            return { userReaction: null, likes: deck.likesCount, dislikes: deck.dislikesCount };
+        } else {
+            await prisma.publicDeckReaction.update({
+                where: { id: existingReaction.id },
+                data: { reactionType }
+            });
+
+            const updateData = reactionType === "like"
+                ? { likesCount: { increment: 1 }, dislikesCount: { decrement: 1 } }
+                : { likesCount: { decrement: 1 }, dislikesCount: { increment: 1 } };
+
+            const deck = await prisma.publicDeck.update({
+                where: { id },
+                data: updateData
+            });
+
+            return { userReaction: reactionType, likes: deck.likesCount, dislikes: deck.dislikesCount };
+        }
+    } else {
         await prisma.publicDeckReaction.create({
             data: {
                 publicDeckId: id,
                 reactionType,
-                ipAddress
+                userId
             }
         });
+
+        const updateData = reactionType === "like"
+            ? { likesCount: { increment: 1 } }
+            : { dislikesCount: { increment: 1 } };
+
+        const deck = await prisma.publicDeck.update({
+            where: { id },
+            data: updateData
+        });
+
+        return { userReaction: reactionType, likes: deck.likesCount, dislikes: deck.dislikesCount };
     }
 }
