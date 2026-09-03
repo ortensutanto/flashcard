@@ -7,7 +7,7 @@ export async function createDeckLocal(db: SQLiteDatabase, title: string, descrip
   const now = Date.now();
 
   await db.runAsync(
-    `INSERT INTO decks (id, title, description, updated_at, is_deleted) VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO decks (id, title, description, updated_at, is_deleted, is_dirty) VALUES (?, ?, ?, ?, ?, 1)`,
     [id, title, description, now, 0]
   );
 
@@ -37,7 +37,7 @@ export async function getDecksLocal(db: SQLiteDatabase): Promise<Deck[]> {
 export async function updateDeckTitleLocal(db: SQLiteDatabase, deckId: string, title: string): Promise<void> {
     const now = Date.now();
     await db.runAsync(
-        "UPDATE decks SET title = ?, updated_at = ? WHERE id = ?",
+        "UPDATE decks SET title = ?, updated_at = ?, is_dirty = 1 WHERE id = ?",
         [title, now, deckId]
     );
 }
@@ -61,17 +61,17 @@ export async function deleteDeckLocal(db: SQLiteDatabase, deckId: string): Promi
     const params = Array.from(validDeckIds);
 
     await db.runAsync(
-        `UPDATE decks SET is_deleted = 1, updated_at = ${now} WHERE id IN (${placeholders}) OR title IN (${placeholders})`,
+        `UPDATE decks SET is_deleted = 1, updated_at = ${now}, is_dirty = 1 WHERE id IN (${placeholders}) OR title IN (${placeholders})`,
         [...params, ...params]
     );
 
     await db.runAsync(
-        `UPDATE notes SET is_deleted = 1, updated_at = ${now} WHERE deck_id IN (${placeholders})`,
+        `UPDATE notes SET is_deleted = 1, updated_at = ${now}, is_dirty = 1 WHERE deck_id IN (${placeholders})`,
         params
     );
 
     await db.runAsync(
-        `UPDATE cards SET is_deleted = 1, updated_at = ${now} WHERE note_id IN (SELECT id FROM notes WHERE deck_id IN (${placeholders}))`,
+        `UPDATE cards SET is_deleted = 1, updated_at = ${now}, is_dirty = 1 WHERE note_id IN (SELECT id FROM notes WHERE deck_id IN (${placeholders}))`,
         params
     );
 }
@@ -162,8 +162,8 @@ export async function saveDeckOptionsLocal(db: SQLiteDatabase, deckId: string, o
     const lastDate = options.lastExtraDate ?? getRolloverTimestampForDecks();
 
     await db.runAsync(
-        "INSERT INTO deck_options (deck_id, new_cards_per_day, reviews_per_day, new_cards_ignore_review_limit, extra_new_today, extra_review_today, last_extra_date, updated_at, is_deleted) " +
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0) " +
+        "INSERT INTO deck_options (deck_id, new_cards_per_day, reviews_per_day, new_cards_ignore_review_limit, extra_new_today, extra_review_today, last_extra_date, updated_at, is_deleted, is_dirty) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1) " +
         "ON CONFLICT(deck_id) DO UPDATE SET " +
         "new_cards_per_day = excluded.new_cards_per_day, " +
         "reviews_per_day = excluded.reviews_per_day, " +
@@ -172,7 +172,8 @@ export async function saveDeckOptionsLocal(db: SQLiteDatabase, deckId: string, o
         "extra_review_today = excluded.extra_review_today, " +
         "last_extra_date = excluded.last_extra_date, " +
         "updated_at = excluded.updated_at, " +
-        "is_deleted = 0",
+        "is_deleted = 0, " +
+        "is_dirty = 1",
         [canonicalId, newCards, reviews, ignoreVal, extraNew, extraReview, lastDate, now]
     );
 }

@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useSQLiteContext } from "expo-sqlite";
+import { useColorScheme } from "nativewind";
 import { getDefaultSystemLanguage, translate, SupportedLanguage } from "./i18n";
+import { loginApi, registerApi, fetchMeApi, UserDTO } from "../../services/auth";
 
 export interface AppSettings {
     dailyGoalCards: number;
@@ -20,6 +22,7 @@ export interface AppSettings {
     studyReminderTime: string;
     username: string;
     email: string;
+    authToken: string;
 }
 
 interface AppSettingsContextValue {
@@ -27,6 +30,9 @@ interface AppSettingsContextValue {
     loading: boolean;
     updateSettings: (newSettings: Partial<AppSettings>) => Promise<void>;
     t: (keyPath: string) => string;
+    login: (email: string, pass: string) => Promise<UserDTO>;
+    register: (name: string, email: string, pass: string) => Promise<UserDTO>;
+    logout: () => Promise<void>;
 }
 
 const defaultSettings: AppSettings = {
@@ -46,20 +52,29 @@ const defaultSettings: AppSettings = {
     answerButtonSize: "normal",
     studyReminderTime: "20:00",
     username: "Learner",
-    email: "user@example.com"
+    email: "user@example.com",
+    authToken: ""
 };
 
 const AppSettingsContext = createContext<AppSettingsContextValue>({
     settings: defaultSettings,
     loading: true,
     updateSettings: async () => {},
-    t: (keyPath: string) => keyPath
+    t: (keyPath: string) => keyPath,
+    login: async () => { throw new Error("Unimplemented"); },
+    register: async () => { throw new Error("Unimplemented"); },
+    logout: async () => {}
 });
 
 export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const db = useSQLiteContext();
+    const { setColorScheme } = useColorScheme();
     const [settings, setSettings] = useState<AppSettings>(defaultSettings);
     const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        setColorScheme(settings.theme);
+    }, [settings.theme, setColorScheme]);
 
     const loadSettingsFromDb = useCallback(async () => {
         try {
@@ -72,6 +87,18 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 const lang: SupportedLanguage = (row.language === "id" || row.language === "en")
                     ? row.language
                     : sysLang;
+
+                const token = row.auth_token ?? "";
+                let currentEmail = row.email ?? "user@example.com";
+                let currentName = row.username ?? "Learner";
+
+                if (token) {
+                    try {
+                        const me = await fetchMeApi(token);
+                        currentEmail = me.email;
+                        currentName = me.displayName;
+                    } catch (e) {}
+                }
 
                 setSettings({
                     dailyGoalCards: row.daily_goal_cards ?? 50,
@@ -89,8 +116,9 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     fontScale: row.font_scale ?? 1.0,
                     answerButtonSize: row.answer_button_size ?? "normal",
                     studyReminderTime: row.study_reminder_time ?? "20:00",
-                    username: row.username ?? "Learner",
-                    email: row.email ?? "user@example.com"
+                    username: currentName,
+                    email: currentEmail,
+                    authToken: token
                 });
             }
         } catch (e) {
@@ -127,7 +155,10 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 "answer_button_size = ?, " +
                 "study_reminder_time = ?, " +
                 "username = ?, " +
-                "email = ? " +
+                "email = ?, " +
+                "auth_token = ?, " +
+                "updated_at = ?, " +
+                "is_dirty = 1 " +
                 "WHERE id = 1",
                 [
                     updated.dailyGoalCards,
@@ -146,12 +177,42 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     updated.answerButtonSize,
                     updated.studyReminderTime,
                     updated.username,
-                    updated.email
+                    updated.email,
+                    updated.authToken,
+                    Date.now()
                 ]
             );
         } catch (e) {
             console.warn("Failed to update app_settings in SQLite:", e);
         }
+    };
+
+    const login = async (email: string, pass: string): Promise<UserDTO> => {
+        const res = await loginApi(email, pass);
+        await updateSettings({
+            authToken: res.token,
+            email: res.user.email,
+            username: res.user.displayName
+        });
+        return res.user;
+    };
+
+    const register = async (name: string, email: string, pass: string): Promise<UserDTO> => {
+        const res = await registerApi(name, email, pass);
+        await updateSettings({
+            authToken: res.token,
+            email: res.user.email,
+            username: res.user.displayName
+        });
+        return res.user;
+    };
+
+    const logout = async () => {
+        await updateSettings({
+            authToken: "",
+            email: "user@example.com",
+            username: "Learner"
+        });
     };
 
     const t = useCallback(
@@ -160,7 +221,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     );
 
     return (
-        <AppSettingsContext.Provider value={{ settings, loading, updateSettings, t }}>
+        <AppSettingsContext.Provider value={{ settings, loading, updateSettings, t, login, register, logout }}>
             {children}
         </AppSettingsContext.Provider>
     );

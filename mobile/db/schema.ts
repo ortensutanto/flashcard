@@ -221,4 +221,51 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
     try {
         await db.execAsync("ALTER TABLE cards ADD COLUMN shared_card_id TEXT DEFAULT NULL;");
     } catch (e) {}
+    try {
+        await db.execAsync("ALTER TABLE app_settings ADD COLUMN auth_token TEXT DEFAULT '';");
+    } catch (e) {}
+
+    await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS sync_state (
+            entity TEXT PRIMARY KEY NOT NULL,
+            last_pushed_at INTEGER NOT NULL DEFAULT 0,
+            last_pulled_at INTEGER NOT NULL DEFAULT 0,
+            last_pulled_cursor TEXT DEFAULT NULL,
+            last_sync_at INTEGER,
+            last_error TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS sync_meta (
+            key TEXT PRIMARY KEY NOT NULL,
+            value TEXT NOT NULL
+        );
+    `);
+
+    const dirtyTables = [
+        "app_settings",
+        "decks",
+        "deck_options",
+        "notes",
+        "cards",
+        "review_logs",
+        "tags"
+    ];
+
+    for (const table of dirtyTables) {
+        try {
+            await db.execAsync(`ALTER TABLE ${table} ADD COLUMN is_dirty INTEGER DEFAULT 0;`);
+        } catch (e) {}
+    }
+
+    try {
+        await db.execAsync(`
+            CREATE INDEX IF NOT EXISTS idx_decks_dirty ON decks (is_dirty) WHERE is_dirty = 1;
+            CREATE INDEX IF NOT EXISTS idx_notes_dirty ON notes (is_dirty) WHERE is_dirty = 1;
+            CREATE INDEX IF NOT EXISTS idx_cards_dirty ON cards (is_dirty) WHERE is_dirty = 1;
+            CREATE INDEX IF NOT EXISTS idx_review_logs_dirty ON review_logs (is_dirty) WHERE is_dirty = 1;
+            CREATE INDEX IF NOT EXISTS idx_tags_dirty ON tags (is_dirty) WHERE is_dirty = 1;
+        `);
+    } catch (e) {}
+
+    await db.execAsync("PRAGMA user_version = 9;");
 }

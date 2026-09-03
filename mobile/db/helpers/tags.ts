@@ -28,7 +28,7 @@ export async function createTagLocal(db: SQLiteDatabase, name: string): Promise<
     const now = Date.now();
 
     await db.runAsync(
-        "INSERT INTO tags (id, name, updated_at, is_deleted) VALUES (?, ?, ?, 0)",
+        "INSERT INTO tags (id, name, updated_at, is_deleted, is_dirty) VALUES (?, ?, ?, 0, 1)",
         [id, cleanName, now]
     );
 

@@ -144,7 +144,7 @@ export default function UploadSharedDeckScreen() {
     };
 
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#F9FAFB" }} edges={["bottom", "left", "right"]}>
+        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: "Upload Shared Deck",
@@ -153,22 +153,22 @@ export default function UploadSharedDeckScreen() {
             />
 
             <ScrollView className="flex-1 px-5 pt-4" contentContainerStyle={{ paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
-                <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-5 shadow-xs">
-                    <Text className="text-gray-900 text-lg font-black mb-1">Select a Deck</Text>
-                    <Text className="text-gray-400 text-xs font-semibold mb-4">
+                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-5 shadow-xs">
+                    <Text className="text-gray-900 dark:text-white text-lg font-black mb-1">Select a Deck</Text>
+                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mb-4">
                         Choose which deck from your collection to share with the community.
                     </Text>
 
                     {loadingDecks ? (
                         <View className="py-8 items-center">
                             <ActivityIndicator size="large" color="#1e40af" />
-                            <Text className="text-gray-400 text-xs mt-2 font-bold">Loading your decks...</Text>
+                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-2 font-bold">Loading your decks...</Text>
                         </View>
                     ) : userDecks.length === 0 ? (
-                        <View className="py-8 items-center bg-gray-50 rounded-2xl border border-gray-100">
+                        <View className="py-8 items-center bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800">
                             <Ionicons name="folder-open-outline" size={40} color="#94a3b8" />
-                            <Text className="text-gray-900 text-base font-bold mt-2">No Local Decks Found</Text>
-                            <Text className="text-gray-400 text-xs mt-1">Create a deck first before uploading.</Text>
+                            <Text className="text-gray-900 dark:text-white text-base font-bold mt-2">No Local Decks Found</Text>
+                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1">Create a deck first before uploading.</Text>
                         </View>
                     ) : (
                         <View>
@@ -181,15 +181,15 @@ export default function UploadSharedDeckScreen() {
                                         onPress={() => handleSelectDeck(deck)}
                                         className={`flex-row justify-between items-center p-4 rounded-2xl border mb-2.5 ${
                                             isSelected
-                                                ? "bg-blue-50 border-blue-200"
-                                                : "bg-gray-50 border-gray-100"
+                                                ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900"
+                                                : "bg-gray-50 dark:bg-gray-950 border-gray-100 dark:border-gray-800"
                                         }`}
                                     >
                                         <View className="flex-1 pr-3">
-                                            <Text className="text-gray-900 text-base font-black" numberOfLines={1}>
+                                            <Text className="text-gray-900 dark:text-white text-base font-black" numberOfLines={1}>
                                                 {deck.title}
                                             </Text>
-                                            <Text className="text-gray-400 text-xs font-semibold mt-0.5">
+                                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mt-0.5">
                                                 {deck.cardCount} {deck.cardCount === 1 ? "card" : "cards"}
                                             </Text>
                                         </View>
@@ -206,9 +206,9 @@ export default function UploadSharedDeckScreen() {
                     )}
                 </View>
 
-                <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs">
-                    <Text className="text-gray-900 text-lg font-black mb-1">Deck Description</Text>
-                    <Text className="text-gray-400 text-xs font-semibold mb-3">
+                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
+                    <Text className="text-gray-900 dark:text-white text-lg font-black mb-1">Deck Description</Text>
+                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mb-3">
                         Describe what learners will gain from studying this deck.
                     </Text>
 
@@ -219,7 +219,7 @@ export default function UploadSharedDeckScreen() {
                         placeholderTextColor="#9CA3AF"
                         multiline
                         numberOfLines={4}
-                        className="bg-gray-50 border border-gray-100 rounded-2xl p-4 text-sm text-gray-900 text-align-vertical-top min-h-[100px]"
+                        className="bg-gray-50 dark:bg-gray-950 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 text-sm text-gray-900 dark:text-white text-align-vertical-top min-h-[100px]"
                     />
                 </View>
 
@@ -228,7 +228,7 @@ export default function UploadSharedDeckScreen() {
                     onPress={handleUpload}
                     disabled={uploading || userDecks.length === 0}
                     className={`py-4 rounded-2xl items-center justify-center shadow-md ${
-                        userDecks.length === 0 ? "bg-gray-300" : "bg-blue-800"
+                        userDecks.length === 0 ? "bg-gray-300 dark:bg-gray-800" : "bg-blue-800"
                     }`}
                 >
                     {uploading ? (

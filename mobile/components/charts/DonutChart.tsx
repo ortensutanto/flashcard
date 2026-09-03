@@ -38,8 +38,8 @@ export const DonutChart: React.FC<DonutChartProps> = ({ data }) => {
     };
 
     return (
-        <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs">
-            <Text className="text-gray-900 text-xs font-black uppercase tracking-wider mb-4">
+        <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
+            <Text className="text-gray-900 dark:text-white text-xs font-black uppercase tracking-wider mb-4">
                 Card State Distribution
             </Text>
 
@@ -78,8 +78,8 @@ export const DonutChart: React.FC<DonutChartProps> = ({ data }) => {
                     </Svg>
 
                     <View className="absolute items-center justify-center">
-                        <Text className="text-gray-900 text-2xl font-black">{total}</Text>
-                        <Text className="text-gray-400 text-[10px] font-bold uppercase">Total Cards</Text>
+                        <Text className="text-gray-900 dark:text-white text-2xl font-black">{total}</Text>
+                        <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Total Cards</Text>
                     </View>
                 </View>
 
@@ -90,10 +90,10 @@ export const DonutChart: React.FC<DonutChartProps> = ({ data }) => {
                             <View key={idx} className="flex-row items-center gap-2 mb-1.5">
                                 <View style={{ backgroundColor: slice.color }} className="w-3 h-3 rounded-full" />
                                 <View>
-                                    <Text className="text-gray-900 font-extrabold text-xs">
+                                    <Text className="text-gray-900 dark:text-gray-200 font-extrabold text-xs">
                                         {slice.label}: {slice.count}
                                     </Text>
-                                    <Text className="text-gray-400 text-[10px]">
+                                    <Text className="text-gray-400 dark:text-gray-500 text-[10px]">
                                         ({pct}%)
                                     </Text>
                                 </View>

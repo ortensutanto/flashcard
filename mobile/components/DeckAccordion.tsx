@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { View, Text, TouchableOpacity, Alert } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useColorScheme } from "nativewind";
 import { Deck, Card } from "../types";
 import { Link, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
@@ -18,6 +19,9 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
     const [isOpen, setIsOpen] = useState(false);
     const db = useSQLiteContext();
     const router = useRouter();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+
     const [counts, setCounts] = useState<DeckCounts>({
         newCount: 0,
         learningCount: 0,
@@ -81,57 +85,57 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
     };
 
     return (
-        <View className="bg-white rounded-3xl mb-4 border border-gray-100 overflow-hidden shadow-sm">
+        <View className="bg-white dark:bg-gray-900 rounded-3xl mb-4 border border-gray-100 dark:border-gray-800 overflow-hidden shadow-xs">
             <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={() => setIsOpen(!isOpen)}
                 onLongPress={handleLongPress}
                 delayLongPress={400}
-                className="p-5 bg-white"
+                className="p-5 bg-white dark:bg-gray-900"
             >
                 <View className="flex-row justify-between items-center mb-3">
-                    <Text className="text-gray-900 text-lg font-black flex-1 pr-2" numberOfLines={1}>
+                    <Text className="text-gray-900 dark:text-white text-lg font-black flex-1 pr-2" numberOfLines={1}>
                         {deck.title}
                     </Text>
                     <Ionicons
                         name={isOpen ? "chevron-up" : "chevron-down"}
                         size={22}
-                        color="#64748b"
+                        color={isDark ? "#94a3b8" : "#64748b"}
                     />
                 </View>
 
                 <View className="flex-row gap-2">
-                    <View className="bg-blue-100/80 border border-blue-200 py-1.5 px-3 rounded-2xl items-center flex-1">
-                        <Text className="text-blue-950 text-sm font-black">{newCount}</Text>
-                        <Text className="text-blue-700 text-[9px] font-bold uppercase tracking-wider">New</Text>
+                    <View className="bg-blue-100/80 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 py-1.5 px-3 rounded-2xl items-center flex-1">
+                        <Text className="text-blue-950 dark:text-blue-200 text-sm font-black">{newCount}</Text>
+                        <Text className="text-blue-700 dark:text-blue-400 text-[9px] font-bold uppercase tracking-wider">New</Text>
                     </View>
 
-                    <View className="bg-amber-100/80 border border-amber-200 py-1.5 px-3 rounded-2xl items-center flex-1">
-                        <Text className="text-amber-950 text-sm font-black">{learningCount}</Text>
-                        <Text className="text-amber-700 text-[9px] font-bold uppercase tracking-wider">Learning</Text>
+                    <View className="bg-amber-100/80 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900 py-1.5 px-3 rounded-2xl items-center flex-1">
+                        <Text className="text-amber-950 dark:text-amber-200 text-sm font-black">{learningCount}</Text>
+                        <Text className="text-amber-700 dark:text-amber-400 text-[9px] font-bold uppercase tracking-wider">Learning</Text>
                     </View>
 
-                    <View className="bg-emerald-100/80 border border-emerald-200 py-1.5 px-3 rounded-2xl items-center flex-1">
-                        <Text className="text-emerald-950 text-sm font-black">{reviewCount}</Text>
-                        <Text className="text-emerald-700 text-[9px] font-bold uppercase tracking-wider">Review</Text>
+                    <View className="bg-emerald-100/80 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 py-1.5 px-3 rounded-2xl items-center flex-1">
+                        <Text className="text-emerald-950 dark:text-emerald-200 text-sm font-black">{reviewCount}</Text>
+                        <Text className="text-emerald-700 dark:text-emerald-400 text-[9px] font-bold uppercase tracking-wider">Review</Text>
                     </View>
                 </View>
             </TouchableOpacity>
 
             {isOpen && (
-                <View className="px-5 pb-5 pt-2 border-t border-gray-100 bg-white">
-                    <View className="bg-gray-50 p-4 rounded-2xl border border-gray-100 mb-4 divide-y divide-gray-200/60">
+                <View className="px-5 pb-5 pt-2 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
+                    <View className="bg-gray-50 dark:bg-gray-950 p-4 rounded-2xl border border-gray-100 dark:border-gray-800 mb-4 divide-y divide-gray-200/60 dark:divide-gray-800">
                         <View className="flex-row justify-between items-center py-2.5">
-                            <Text className="text-gray-500 text-xs font-bold uppercase tracking-wider">Due Today</Text>
-                            <Text className="text-gray-900 text-base font-black">{dueToday}</Text>
+                            <Text className="text-gray-500 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">Due Today</Text>
+                            <Text className="text-gray-900 dark:text-white text-base font-black">{dueToday}</Text>
                         </View>
                         <View className="flex-row justify-between items-center py-2.5">
-                            <Text className="text-gray-500 text-xs font-bold uppercase tracking-wider">Studied Today</Text>
-                            <Text className="text-gray-900 text-base font-black">{studiedToday}</Text>
+                            <Text className="text-gray-500 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">Studied Today</Text>
+                            <Text className="text-gray-900 dark:text-white text-base font-black">{studiedToday}</Text>
                         </View>
                         <View className="flex-row justify-between items-center py-2.5">
-                            <Text className="text-gray-500 text-xs font-bold uppercase tracking-wider">Estimated Time</Text>
-                            <Text className="text-gray-900 text-base font-black">{estimatedTimeText}</Text>
+                            <Text className="text-gray-500 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">Estimated Time</Text>
+                            <Text className="text-gray-900 dark:text-white text-base font-black">{estimatedTimeText}</Text>
                         </View>
                     </View>
 
@@ -159,10 +163,10 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                             asChild
                         >
                             <TouchableOpacity 
-                                className="flex-1 bg-gray-100 py-3.5 rounded-2xl items-center justify-center flex-row gap-1.5 border border-gray-200"
+                                className="flex-1 bg-gray-100 dark:bg-gray-800 py-3.5 rounded-2xl items-center justify-center flex-row gap-1.5 border border-gray-200 dark:border-gray-700"
                             >
-                                <Ionicons name="settings-outline" size={16} color="#374151" />
-                                <Text className="text-gray-700 font-extrabold text-xs">Options</Text>
+                                <Ionicons name="settings-outline" size={16} color={isDark ? "#e2e8f0" : "#374151"} />
+                                <Text className="text-gray-700 dark:text-gray-200 font-extrabold text-xs">Options</Text>
                             </TouchableOpacity>
                         </Link>
                     </View>

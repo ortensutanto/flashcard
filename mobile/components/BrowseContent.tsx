@@ -146,14 +146,14 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
         >
-            <View className="flex-row items-center bg-white border border-gray-200 rounded-2xl px-4 h-12 mb-5 shadow-xs">
+            <View className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl px-4 h-12 mb-5 shadow-xs">
                 <TextInput
                     value={query}
                     onChangeText={setQuery}
                     onSubmitEditing={handleSearchPress}
                     placeholder="Search decks or tags..."
                     placeholderTextColor="#9CA3AF"
-                    className="flex-1 text-base text-gray-900"
+                    className="flex-1 text-base text-gray-900 dark:text-white"
                     returnKeyType="search"
                 />
 
@@ -172,7 +172,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                     {searching ? (
                         <ActivityIndicator size="small" color="#9CA3AF" />
                     ) : (
-                        <Ionicons name="search" size={20} color="#374151" />
+                        <Ionicons name="search" size={20} color="#6B7280" />
                     )}
                 </TouchableOpacity>
             </View>
@@ -182,21 +182,21 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
             ) : (
                 <>
                     {history.length > 0 && (
-                        <View className="bg-white p-4 rounded-3xl border border-gray-100 mb-5 shadow-xs">
-                            <Text className="text-gray-400 text-xs font-black uppercase tracking-wider mb-2">
+                        <View className="bg-white dark:bg-gray-900 p-4 rounded-3xl border border-gray-100 dark:border-gray-800 mb-5 shadow-xs">
+                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-black uppercase tracking-wider mb-2">
                                 Recent Searches
                             </Text>
                             {history.map((item, index) => (
                                 <View
                                     key={`${item}-${index}`}
-                                    className="flex-row items-center justify-between py-2 border-b border-gray-50"
+                                    className="flex-row items-center justify-between py-2 border-b border-gray-50 dark:border-gray-800"
                                 >
                                     <TouchableOpacity
                                         className="flex-row items-center gap-3 flex-1"
                                         onPress={() => setQuery(item)}
                                     >
-                                        <Ionicons name="time-outline" size={18} color="#374151" />
-                                        <Text className="text-gray-900 font-bold text-sm" numberOfLines={1}>
+                                        <Ionicons name="time-outline" size={18} color="#6B7280" />
+                                        <Text className="text-gray-900 dark:text-white font-bold text-sm" numberOfLines={1}>
                                             {item}
                                         </Text>
                                     </TouchableOpacity>
@@ -208,23 +208,23 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                         </View>
                     )}
 
-                    <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-5 shadow-xs">
-                        <View className="flex-row items-center justify-between mb-4 pb-2 border-b border-gray-100">
-                            <Text className="text-gray-900 font-black text-sm uppercase tracking-wider">Top Tags</Text>
+                    <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-5 shadow-xs">
+                        <View className="flex-row items-center justify-between mb-4 pb-2 border-b border-gray-100 dark:border-gray-800">
+                            <Text className="text-gray-900 dark:text-white font-black text-sm uppercase tracking-wider">Top Tags</Text>
                             <TouchableOpacity
                                 hitSlop={8}
                                 onPress={loadTopTags}
                                 className="flex-row items-center gap-1"
                             >
                                 <Ionicons name="refresh" size={14} color="#9CA3AF" />
-                                <Text className="text-gray-400 text-xs font-bold">Refresh</Text>
+                                <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold">Refresh</Text>
                             </TouchableOpacity>
                         </View>
 
                         {tagsLoading ? (
                             <ActivityIndicator className="my-6" color="#1e40af" />
                         ) : topTags.length === 0 ? (
-                            <Text className="text-gray-400 text-sm text-center my-6">
+                            <Text className="text-gray-400 dark:text-gray-500 text-sm text-center my-6">
                                 No tags yet — tag a card to see it here.
                             </Text>
                         ) : (
@@ -234,18 +234,18 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                         key={tag.id}
                                         activeOpacity={0.7}
                                         onPress={() => openTag(tag)}
-                                        className="items-center mb-4 p-2 bg-gray-50 rounded-2xl border border-gray-100"
+                                        className="items-center mb-4 p-2 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800"
                                         style={{ width: "31%" }}
                                     >
-                                        <View className="w-12 h-12 bg-white rounded-xl items-center justify-center mb-1.5 shadow-2xs">
+                                        <View className="w-12 h-12 bg-white dark:bg-gray-900 rounded-xl items-center justify-center mb-1.5 shadow-2xs">
                                             <MaterialCommunityIcons
                                                 name={iconForTag(tag.name)}
                                                 size={22}
-                                                color="#1e40af"
+                                                color="#3b82f6"
                                             />
                                         </View>
                                         <Text
-                                            className="text-gray-800 text-xs text-center font-extrabold"
+                                            className="text-gray-800 dark:text-gray-200 text-xs text-center font-extrabold"
                                             numberOfLines={1}
                                         >
                                             {tag.name}
@@ -276,8 +276,8 @@ function SearchResults({
 
     if (results.decks.length === 0 && results.tags.length === 0) {
         return (
-            <View className="bg-white p-8 rounded-3xl border border-gray-100 items-center justify-center">
-                <Text className="text-gray-400 text-sm text-center font-semibold">
+            <View className="bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 items-center justify-center">
+                <Text className="text-gray-400 dark:text-gray-500 text-sm text-center font-semibold">
                     No decks or tags match that search.
                 </Text>
             </View>
@@ -287,17 +287,17 @@ function SearchResults({
     return (
         <View className="space-y-4">
             {results.decks.length > 0 && (
-                <View className="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs mb-4">
-                    <Text className="text-gray-400 text-xs font-black uppercase tracking-wider mb-3">
+                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-4">
+                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-black uppercase tracking-wider mb-3">
                         Matching Decks ({results.decks.length})
                     </Text>
                     {results.decks.map((deck) => (
                         <TouchableOpacity
                             key={deck.id}
-                            className="flex-row items-center justify-between py-3 border-b border-gray-50"
+                            className="flex-row items-center justify-between py-3 border-b border-gray-50 dark:border-gray-800"
                             onPress={() => onOpenDeck(deck)}
                         >
-                            <Text className="text-gray-900 font-extrabold text-sm flex-1 pr-2" numberOfLines={1}>
+                            <Text className="text-gray-900 dark:text-white font-extrabold text-sm flex-1 pr-2" numberOfLines={1}>
                                 {deck.title}
                             </Text>
                             <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
@@ -307,15 +307,15 @@ function SearchResults({
             )}
 
             {results.tags.length > 0 && (
-                <View className="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs">
-                    <Text className="text-gray-400 text-xs font-black uppercase tracking-wider mb-3">
+                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs">
+                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-black uppercase tracking-wider mb-3">
                         Matching Tags ({results.tags.length})
                     </Text>
                     {results.tags.map((tag) => (
-                        <View key={tag.id} className="flex-row items-center justify-between py-3 border-b border-gray-50">
-                            <Text className="text-gray-900 font-extrabold text-sm">{tag.name}</Text>
-                            <View className="bg-blue-50 px-2.5 py-1 rounded-full">
-                                <Text className="text-blue-800 font-bold text-xs">{tag.noteCount} cards</Text>
+                        <View key={tag.id} className="flex-row items-center justify-between py-3 border-b border-gray-50 dark:border-gray-800">
+                            <Text className="text-gray-900 dark:text-white font-extrabold text-sm">{tag.name}</Text>
+                            <View className="bg-blue-50 dark:bg-blue-950/60 px-2.5 py-1 rounded-full">
+                                <Text className="text-blue-800 dark:text-blue-300 font-bold text-xs">{tag.noteCount} cards</Text>
                             </View>
                         </View>
                     ))}

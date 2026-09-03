@@ -2,32 +2,67 @@ import React, { useMemo } from "react";
 import { View, Text, Image, StyleSheet } from "react-native";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
+import { useColorScheme } from "nativewind";
 import { QnaPayload, ClozePayload, ImageOcclusionPayload } from "../types";
 
-export const QnaCardView = ({ payload, showAnswer }: { payload: QnaPayload; showAnswer: boolean }) => (
-    <>
-        <Text className="text-gray-400 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
-            Question
-        </Text>
-        <View className="px-4 mb-8 items-center">
-            <EnrichedMarkdownText flavor="github" markdown={payload.front} />
-        </View>
+export const QnaCardView = ({ payload, showAnswer }: { payload: QnaPayload; showAnswer: boolean }) => {
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
 
-        {showAnswer && (
-            <View className="w-full">
-                <View className="h-[1px] bg-gray-200 my-6 w-5/6 self-center" />
-                <Text className="text-gray-400 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
-                    Answer
-                </Text>
-                <View className="px-4 items-center">
-                    <EnrichedMarkdownText flavor="github" markdown={payload.back} />
-                </View>
+    const markdownStyle = useMemo(() => ({
+        color: isDark ? "#ffffff" : "#1F2937",
+        paragraph: { color: isDark ? "#ffffff" : "#1F2937" },
+        h1: { color: isDark ? "#ffffff" : "#111827" },
+        h2: { color: isDark ? "#ffffff" : "#111827" },
+        h3: { color: isDark ? "#ffffff" : "#111827" },
+        h4: { color: isDark ? "#ffffff" : "#111827" },
+        h5: { color: isDark ? "#ffffff" : "#111827" },
+        h6: { color: isDark ? "#ffffff" : "#111827" },
+        list: { color: isDark ? "#ffffff" : "#1F2937" },
+        text: { color: isDark ? "#ffffff" : "#1F2937" }
+    }), [isDark]);
+
+    return (
+        <>
+            <Text className="text-gray-400 dark:text-gray-500 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
+                Question
+            </Text>
+            <View className="px-4 mb-8 items-center">
+                <EnrichedMarkdownText flavor="github" markdown={payload.front} markdownStyle={markdownStyle} />
             </View>
-        )}
-    </>
-);
+
+            {showAnswer && (
+                <View className="w-full">
+                    <View className="h-[1px] bg-gray-200 dark:bg-gray-800 my-6 w-5/6 self-center" />
+                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
+                        Answer
+                    </Text>
+                    <View className="px-4 items-center">
+                        <EnrichedMarkdownText flavor="github" markdown={payload.back} markdownStyle={markdownStyle} />
+                    </View>
+                </View>
+            )}
+        </>
+    );
+};
 
 export const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: ClozePayload; activeIdx: number; showAnswer: boolean }) => {
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+
+    const markdownStyle = useMemo(() => ({
+        color: isDark ? "#ffffff" : "#1F2937",
+        paragraph: { color: isDark ? "#ffffff" : "#1F2937" },
+        h1: { color: isDark ? "#ffffff" : "#111827" },
+        h2: { color: isDark ? "#ffffff" : "#111827" },
+        h3: { color: isDark ? "#ffffff" : "#111827" },
+        h4: { color: isDark ? "#ffffff" : "#111827" },
+        h5: { color: isDark ? "#ffffff" : "#111827" },
+        h6: { color: isDark ? "#ffffff" : "#111827" },
+        list: { color: isDark ? "#ffffff" : "#1F2937" },
+        text: { color: isDark ? "#ffffff" : "#1F2937" }
+    }), [isDark]);
+
     const displayMarkdown = useMemo(() => {
         return payload.text.replace(/\{\{c(\d+)::(.*?)\}\}/g, (match, num, val) => {
             if (parseInt(num, 10) === activeIdx) {
@@ -39,11 +74,11 @@ export const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: Clo
 
     return (
         <>
-            <Text className="text-gray-400 text-[10px] uppercase font-bold text-center tracking-wider mb-4">
+            <Text className="text-gray-400 dark:text-gray-500 text-[10px] uppercase font-bold text-center tracking-wider mb-4">
                 Cloze Deletion
             </Text>
             <View className="px-4 items-center">
-                <EnrichedMarkdownText flavor="github" markdown={displayMarkdown} />
+                <EnrichedMarkdownText flavor="github" markdown={displayMarkdown} markdownStyle={markdownStyle} />
             </View>
         </>
     );
@@ -54,10 +89,10 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
 
     return (
         <View className="flex-1 w-full justify-center items-center">
-            <Text className="text-gray-400 text-[10px] uppercase font-bold tracking-wider mb-2">
+            <Text className="text-gray-400 dark:text-gray-500 text-[10px] uppercase font-bold tracking-wider mb-2">
                 Image Occlusion
             </Text>
-            <View style={{ width: "100%", aspectRatio }} className="bg-black rounded-3xl overflow-hidden relative border border-gray-100">
+            <View style={{ width: "100%", aspectRatio }} className="bg-black rounded-3xl overflow-hidden relative border border-gray-100 dark:border-gray-800">
                 <Image
                     source={{ uri: payload.imageUri }}
                     style={StyleSheet.absoluteFill}

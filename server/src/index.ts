@@ -5,6 +5,12 @@ import * as CardService from "./services/card.js";
 import multer from "multer";
 
 import sharedDecksRouter from "./api/shared-decks.js";
+import authRouter from "./api/auth.js";
+import syncRouter from "./api/sync.js";
+
+(BigInt.prototype as any).toJSON = function () {
+    return Number(this);
+};
 
 const app = express();
 const PORT = 4000;
@@ -26,6 +32,8 @@ app.use((req, res, next) => {
     next();
 });
 
+app.use("/api/auth", authRouter);
+app.use("/api/sync", syncRouter);
 app.use("/api/shared-decks", sharedDecksRouter);
 
 app.post("/generate/qna", memoryUpload.single("file"), async (req, res) => {

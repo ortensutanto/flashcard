@@ -79,21 +79,21 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     };
 
     return (
-        <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs">
-            <View className="flex-row justify-between items-center mb-4 pb-3 border-b border-gray-100">
+        <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
+            <View className="flex-row justify-between items-center mb-4 pb-3 border-b border-gray-100 dark:border-gray-800">
                 <View className="flex-row items-center gap-2">
-                    <Text className="text-gray-900 text-sm font-black uppercase tracking-wider">
+                    <Text className="text-gray-900 dark:text-white text-sm font-black uppercase tracking-wider">
                         Review Heatmap
                     </Text>
-                    <View className="bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200">
-                        <Text className="text-emerald-800 font-extrabold text-[10px]">
+                    <View className="bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900">
+                        <Text className="text-emerald-800 dark:text-emerald-300 font-extrabold text-[10px]">
                             {activeDaysCount} Days Active
                         </Text>
                     </View>
                 </View>
 
                 <View className="flex-row items-center gap-1.5">
-                    <Text className="text-[10px] text-gray-400 font-bold">Less</Text>
+                    <Text className="text-[10px] text-gray-400 dark:text-gray-500 font-bold">Less</Text>
                     {HEATMAP_COLOR_TIERS.map((color, idx) => (
                         <View
                             key={idx}
@@ -101,26 +101,26 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                             className="w-2.5 h-2.5 rounded-xs border border-gray-200/40"
                         />
                     ))}
-                    <Text className="text-[10px] text-gray-400 font-bold">More</Text>
+                    <Text className="text-[10px] text-gray-400 dark:text-gray-500 font-bold">More</Text>
                 </View>
             </View>
 
-            <View className="flex-row justify-around bg-gray-50 p-3 rounded-2xl mb-4 border border-gray-100">
+            <View className="flex-row justify-around bg-gray-50 dark:bg-gray-950 p-3 rounded-2xl mb-4 border border-gray-100 dark:border-gray-800">
                 <View className="items-center">
-                    <Text className="text-gray-900 font-black text-sm">{totalReviews.toLocaleString()}</Text>
-                    <Text className="text-gray-400 text-[10px] font-bold uppercase">Total Reviews</Text>
+                    <Text className="text-gray-900 dark:text-white font-black text-sm">{totalReviews.toLocaleString()}</Text>
+                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Total Reviews</Text>
                 </View>
                 <View className="items-center">
-                    <Text className="text-emerald-600 font-black text-sm">{pctActive}%</Text>
-                    <Text className="text-gray-400 text-[10px] font-bold uppercase">Days Studied</Text>
+                    <Text className="text-emerald-600 dark:text-emerald-400 font-black text-sm">{pctActive}%</Text>
+                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Days Studied</Text>
                 </View>
                 <View className="items-center">
-                    <Text className="text-blue-900 font-black text-sm">{dailyAvg}</Text>
-                    <Text className="text-gray-400 text-[10px] font-bold uppercase">Daily Avg</Text>
+                    <Text className="text-blue-900 dark:text-blue-400 font-black text-sm">{dailyAvg}</Text>
+                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Daily Avg</Text>
                 </View>
                 <View className="items-center">
-                    <Text className="text-orange-600 font-black text-sm">🔥 {currentStreak}d</Text>
-                    <Text className="text-gray-400 text-[10px] font-bold uppercase">Streak</Text>
+                    <Text className="text-orange-600 dark:text-orange-400 font-black text-sm">🔥 {currentStreak}d</Text>
+                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Streak</Text>
                 </View>
             </View>
 

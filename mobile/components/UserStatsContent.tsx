@@ -149,82 +149,82 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
 
                     <DonutChart data={stats.cardStateDist} />
 
-                    <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs flex-row justify-between items-center">
+                    <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs flex-row justify-between items-center">
                         <View>
-                            <Text className="text-gray-900 text-xs font-black uppercase tracking-wider mb-1">
+                            <Text className="text-gray-900 dark:text-white text-xs font-black uppercase tracking-wider mb-1">
                                 True Retention Rate
                             </Text>
-                            <Text className="text-gray-400 text-xs">
+                            <Text className="text-gray-400 dark:text-gray-500 text-xs">
                                 Mature cards first-attempt recall
                             </Text>
                         </View>
-                        <View className="bg-emerald-50 px-4 py-2 rounded-2xl border border-emerald-200">
-                            <Text className="text-emerald-700 text-xl font-black">
+                        <View className="bg-emerald-50 dark:bg-emerald-950/60 px-4 py-2 rounded-2xl border border-emerald-200 dark:border-emerald-900">
+                            <Text className="text-emerald-700 dark:text-emerald-300 text-xl font-black">
                                 {stats.trueRetentionRate !== null ? `${stats.trueRetentionRate}%` : "N/A"}
                             </Text>
                         </View>
                     </View>
 
-                    <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs flex-row justify-between items-center">
+                    <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs flex-row justify-between items-center">
                         <View className="flex-row items-center gap-3">
-                            <View className="bg-rose-100 p-2.5 rounded-2xl border border-rose-200">
+                            <View className="bg-rose-100 dark:bg-rose-950/60 p-2.5 rounded-2xl border border-rose-200 dark:border-rose-900">
                                 <Ionicons name="bug" size={20} color="#e11d48" />
                             </View>
                             <View>
-                                <Text className="text-gray-900 text-sm font-black">
+                                <Text className="text-gray-900 dark:text-white text-sm font-black">
                                     Problem Cards (Leeches)
                                 </Text>
-                                <Text className="text-gray-400 text-xs">
+                                <Text className="text-gray-400 dark:text-gray-500 text-xs">
                                     High lapse rate cards
                                 </Text>
                             </View>
                         </View>
-                        <Text className="text-rose-600 text-2xl font-black">
+                        <Text className="text-rose-600 dark:text-rose-400 text-2xl font-black">
                             {stats.leechCount}
                         </Text>
                     </View>
 
-                    <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs">
-                        <Text className="text-gray-900 text-xs font-black uppercase tracking-wider mb-4">
+                    <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
+                        <Text className="text-gray-900 dark:text-white text-xs font-black uppercase tracking-wider mb-4">
                             Answer Rating Distribution ({stats.ratingDist.totalCount} total)
                         </Text>
 
                         <View className="flex-row gap-2">
-                            <View className="bg-rose-50 border border-rose-100 p-3 rounded-2xl flex-1 items-center">
-                                <Text className="text-rose-700 font-black text-lg">{stats.ratingDist.againCount}</Text>
-                                <Text className="text-rose-600 text-[10px] font-bold uppercase">Again</Text>
+                            <View className="bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/60 p-3 rounded-2xl flex-1 items-center">
+                                <Text className="text-rose-700 dark:text-rose-300 font-black text-lg">{stats.ratingDist.againCount}</Text>
+                                <Text className="text-rose-600 dark:text-rose-400 text-[10px] font-bold uppercase">Again</Text>
                             </View>
-                            <View className="bg-amber-50 border border-amber-100 p-3 rounded-2xl flex-1 items-center">
-                                <Text className="text-amber-700 font-black text-lg">{stats.ratingDist.hardCount}</Text>
-                                <Text className="text-amber-600 text-[10px] font-bold uppercase">Hard</Text>
+                            <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-100 dark:border-amber-900/60 p-3 rounded-2xl flex-1 items-center">
+                                <Text className="text-amber-700 dark:text-amber-300 font-black text-lg">{stats.ratingDist.hardCount}</Text>
+                                <Text className="text-amber-600 dark:text-amber-400 text-[10px] font-bold uppercase">Hard</Text>
                             </View>
-                            <View className="bg-emerald-50 border border-emerald-100 p-3 rounded-2xl flex-1 items-center">
-                                <Text className="text-emerald-700 font-black text-lg">{stats.ratingDist.goodCount}</Text>
-                                <Text className="text-emerald-600 text-[10px] font-bold uppercase">Good</Text>
+                            <View className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 p-3 rounded-2xl flex-1 items-center">
+                                <Text className="text-emerald-700 dark:text-emerald-300 font-black text-lg">{stats.ratingDist.goodCount}</Text>
+                                <Text className="text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase">Good</Text>
                             </View>
-                            <View className="bg-blue-50 border border-blue-100 p-3 rounded-2xl flex-1 items-center">
-                                <Text className="text-blue-700 font-black text-lg">{stats.ratingDist.easyCount}</Text>
-                                <Text className="text-blue-600 text-[10px] font-bold uppercase">Easy</Text>
+                            <View className="bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60 p-3 rounded-2xl flex-1 items-center">
+                                <Text className="text-blue-700 dark:text-blue-300 font-black text-lg">{stats.ratingDist.easyCount}</Text>
+                                <Text className="text-blue-600 dark:text-blue-400 text-[10px] font-bold uppercase">Easy</Text>
                             </View>
                         </View>
                     </View>
 
-                    <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-6 shadow-xs">
-                        <Text className="text-gray-900 text-xs font-black uppercase tracking-wider mb-4">
+                    <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
+                        <Text className="text-gray-900 dark:text-white text-xs font-black uppercase tracking-wider mb-4">
                             Study Time & Speed
                         </Text>
 
                         <View className="flex-row gap-3">
-                            <View className="bg-gray-50 border border-gray-100 p-4 rounded-2xl flex-1">
-                                <Text className="text-gray-400 text-[10px] font-bold uppercase">Total Time</Text>
-                                <Text className="text-gray-900 font-black text-lg mt-1">
+                            <View className="bg-gray-50 dark:bg-gray-950 border border-gray-100 dark:border-gray-800 p-4 rounded-2xl flex-1">
+                                <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Total Time</Text>
+                                <Text className="text-gray-900 dark:text-white font-black text-lg mt-1">
                                     {stats.totalStudyTimeFormatted}
                                 </Text>
                             </View>
 
-                            <View className="bg-gray-50 border border-gray-100 p-4 rounded-2xl flex-1">
-                                <Text className="text-gray-400 text-[10px] font-bold uppercase">Average Speed</Text>
-                                <Text className="text-gray-900 font-black text-lg mt-1">
+                            <View className="bg-gray-50 dark:bg-gray-950 border border-gray-100 dark:border-gray-800 p-4 rounded-2xl flex-1">
+                                <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Average Speed</Text>
+                                <Text className="text-gray-900 dark:text-white font-black text-lg mt-1">
                                     {stats.avgSpeedFormatted}
                                 </Text>
                             </View>
@@ -238,22 +238,22 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                     />
 
                     <View className="mb-2 flex-row justify-between items-center">
-                        <Text className="text-gray-900 text-xs font-black uppercase tracking-wider pl-1">
+                        <Text className="text-gray-900 dark:text-white text-xs font-black uppercase tracking-wider pl-1">
                             Review Workload Forecast
                         </Text>
 
-                        <View className="flex-row bg-gray-200/60 p-1 rounded-2xl gap-1">
+                        <View className="flex-row bg-gray-200/60 dark:bg-gray-800 p-1 rounded-2xl gap-1">
                             {[7, 14, 30].map((days) => (
                                 <TouchableOpacity
                                     key={days}
                                     onPress={() => setForecastRangeDays(days)}
                                     className={`px-3 py-1 rounded-xl ${
-                                        forecastRangeDays === days ? "bg-white shadow-xs" : ""
+                                        forecastRangeDays === days ? "bg-white dark:bg-gray-900 shadow-xs" : ""
                                     }`}
                                 >
                                     <Text
                                         className={`text-xs font-extrabold ${
-                                            forecastRangeDays === days ? "text-blue-900" : "text-gray-500"
+                                            forecastRangeDays === days ? "text-blue-900 dark:text-blue-400" : "text-gray-500 dark:text-gray-400"
                                         }`}
                                     >
                                         {days}d

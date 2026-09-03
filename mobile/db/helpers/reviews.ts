@@ -27,7 +27,8 @@ export async function submitReviewLocal(
         lapses = ?, 
         state = ?, 
         last_review = ?, 
-        updated_at = ? 
+        updated_at = ?,
+        is_dirty = 1
       WHERE id = ?`,
       [
         updatedFsrsCard.due.getTime(),
@@ -48,8 +49,8 @@ export async function submitReviewLocal(
     await db.runAsync(
         "INSERT INTO review_logs (" +
         "  id, card_id, rating, state, due, stability, difficulty, " +
-        "  elapsed_days, last_elapsed_days, scheduled_days, learning_steps, review, review_duration, updated_at" +
-        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "  elapsed_days, last_elapsed_days, scheduled_days, learning_steps, review, review_duration, updated_at, is_dirty" +
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
         [
             logId,
             card.id,

@@ -258,15 +258,15 @@ export default function ReviewScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50" edges={["bottom", "left", "right"]}>
+    <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
 
       {/* Progress Header */}
-      <View className="px-6 py-4 flex-row justify-between items-center bg-white border-b border-gray-100">
-        <Text className="text-gray-400 text-xs font-bold">
+      <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+        <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold">
           CARD {Math.min(uniqueCardsSeen, initialTotalCards || 1)} OF {initialTotalCards || 1}
         </Text>
-        <View className="px-2 py-0.5 bg-blue-50 rounded-lg">
-          <Text className="text-blue-800 text-[10px] font-black uppercase tracking-wider">
+        <View className="px-2 py-0.5 bg-blue-50 dark:bg-blue-950/60 rounded-lg">
+          <Text className="text-blue-800 dark:text-blue-300 text-[10px] font-black uppercase tracking-wider">
             {currentCard.cardType}
           </Text>
         </View>
@@ -275,15 +275,15 @@ export default function ReviewScreen() {
       {/* Interactive Card Board */}
       <View className="flex-1 px-6 pt-4 pb-24 justify-center">
         {isLeech && (
-          <View className="mb-4 px-4 py-3 bg-amber-50 rounded-2xl border border-amber-200 flex-row items-center gap-3">
+          <View className="mb-4 px-4 py-3 bg-amber-50 dark:bg-amber-950/40 rounded-2xl border border-amber-200 dark:border-amber-900 flex-row items-center gap-3">
             <Ionicons name="warning" size={24} color="#f59e0b" />
-            <Text className="text-amber-900 font-extrabold text-xs flex-1">
+            <Text className="text-amber-900 dark:text-amber-200 font-extrabold text-xs flex-1">
               Recommend change as flashcard constantly failed
             </Text>
           </View>
         )}
 
-        <View className="bg-white rounded-3xl p-6 border border-gray-100 flex-1 justify-center items-center">
+        <View className="bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-100 dark:border-gray-800 flex-1 justify-center items-center">
           {renderCardContent()}
 
           {/* Oval Show Answer Button */}
@@ -291,7 +291,7 @@ export default function ReviewScreen() {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setShowAnswer(true)}
-              className="bg-[#98FDFF] border border-[#68e0e2] px-10 py-4 rounded-full mt-6 items-center justify-center"
+              className="bg-cyan-300 dark:bg-cyan-400 border border-cyan-400 dark:border-cyan-500 px-10 py-4 rounded-full mt-6 items-center justify-center shadow-xs"
             >
               <Text className="text-blue-950 font-black text-base uppercase tracking-wider">
                 Show Answer
@@ -303,7 +303,7 @@ export default function ReviewScreen() {
 
       {/* FSRS Performance Buttons at the bottom */}
       {showAnswer && (
-        <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-5 flex-row gap-2 justify-between items-center">
+        <View className="absolute bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 px-4 py-5 flex-row gap-2 justify-between items-center shadow-lg">
           {currentRatings.map((r) => (
             <TouchableOpacity
               key={r.label}

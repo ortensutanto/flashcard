@@ -13,6 +13,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
+import { useColorScheme } from "nativewind";
 import { fetchSharedDeckById, incrementSharedDeckDownloadCount, reactToSharedDeck, SharedDeckDetail } from "../../services/sharedDecks";
 import { downloadAndImportSharedDeck, syncSharedDeckLocal } from "../../db/helpers/shared-decks-import";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
@@ -22,6 +23,8 @@ export default function SharedDeckDetailScreen() {
     const router = useRouter();
     const { id } = useLocalSearchParams<{ id: string }>();
     const { settings } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
 
     const isSignedIn = Boolean(settings.email && settings.email !== "user@example.com");
 
@@ -204,14 +207,14 @@ export default function SharedDeckDetailScreen() {
     });
 
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }} edges={["bottom", "left", "right"]}>
+        <SafeAreaView className="flex-1 bg-white dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
 
             <ScrollView className="flex-1 px-5 pt-2" contentContainerStyle={{ paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
                 <View className="flex-row justify-between items-start mb-2">
                     <View className="flex-1 pr-3">
-                        <Text className="text-gray-900 text-2xl font-black">{deckDetail.title}</Text>
-                        <Text className="text-gray-500 text-sm font-semibold mt-0.5">
+                        <Text className="text-gray-900 dark:text-white text-2xl font-black">{deckDetail.title}</Text>
+                        <Text className="text-gray-500 dark:text-gray-400 text-sm font-semibold mt-0.5">
                             {deckDetail.fileSizeMb ? `${deckDetail.fileSizeMb} MB ` : ""}
                             {deckDetail.cardCount} Cards
                         </Text>
@@ -224,7 +227,7 @@ export default function SharedDeckDetailScreen() {
                                 size={24}
                                 color={userReaction === "like" ? "#16a34a" : "#9ca3af"}
                             />
-                            <Text className={`font-black text-xs mt-0.5 ${userReaction === "like" ? "text-emerald-600" : "text-gray-400"}`}>
+                            <Text className={`font-black text-xs mt-0.5 ${userReaction === "like" ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400 dark:text-gray-500"}`}>
                                 {deckDetail.likes ?? 0}
                             </Text>
                         </TouchableOpacity>
@@ -234,7 +237,7 @@ export default function SharedDeckDetailScreen() {
                                 size={24}
                                 color={userReaction === "dislike" ? "#dc2626" : "#9ca3af"}
                             />
-                            <Text className={`font-black text-xs mt-0.5 ${userReaction === "dislike" ? "text-red-500" : "text-gray-400"}`}>
+                            <Text className={`font-black text-xs mt-0.5 ${userReaction === "dislike" ? "text-red-500 dark:text-red-400" : "text-gray-400 dark:text-gray-500"}`}>
                                 {deckDetail.dislikes ?? 0}
                             </Text>
                         </TouchableOpacity>
@@ -242,15 +245,15 @@ export default function SharedDeckDetailScreen() {
                 </View>
 
                 <View className="mb-6">
-                    <Text className="text-gray-900 font-extrabold text-sm mb-1">Description</Text>
-                    <Text className="text-gray-600 text-sm leading-relaxed">
+                    <Text className="text-gray-900 dark:text-white font-extrabold text-sm mb-1">Description</Text>
+                    <Text className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">
                         {deckDetail.description}
                     </Text>
                 </View>
 
                 <View className="flex-row justify-between items-center mb-3">
-                    <Text className="text-gray-900 font-black text-base">Sample</Text>
-                    <Ionicons name="search-outline" size={18} color="#374151" />
+                    <Text className="text-gray-900 dark:text-white font-black text-base">Sample</Text>
+                    <Ionicons name="search-outline" size={18} color={isDark ? "#94a3b8" : "#374151"} />
                 </View>
 
                 {filteredSamples.map((sample) => {
@@ -260,29 +263,29 @@ export default function SharedDeckDetailScreen() {
                     const backText = payload.back || payload.answer || "Sample Back Content";
 
                     return (
-                        <View key={sample.id} className="bg-gray-200/80 rounded-2xl p-4 mb-3">
+                        <View key={sample.id} className="bg-gray-200/80 dark:bg-gray-900 dark:border dark:border-gray-800 rounded-2xl p-4 mb-3">
                             <TouchableOpacity
                                 activeOpacity={0.8}
                                 onPress={() => toggleExpand(sample.id)}
                                 className="flex-row justify-between items-start"
                             >
                                 <View className="flex-1 pr-3 flex-row gap-2">
-                                    <Text className="text-gray-900 font-black text-sm">Front</Text>
-                                    <Text className="text-gray-800 text-sm flex-1 font-medium" numberOfLines={isExpanded ? undefined : 2}>
+                                    <Text className="text-gray-900 dark:text-white font-black text-sm">Front</Text>
+                                    <Text className="text-gray-800 dark:text-gray-200 text-sm flex-1 font-medium" numberOfLines={isExpanded ? undefined : 2}>
                                         {frontText}
                                     </Text>
                                 </View>
                                 <Ionicons
                                     name={isExpanded ? "chevron-up" : "chevron-down"}
                                     size={20}
-                                    color="#374151"
+                                    color={isDark ? "#94a3b8" : "#374151"}
                                 />
                             </TouchableOpacity>
 
                             {isExpanded && (
-                                <View className="mt-3 pt-3 border-t border-gray-300/60 flex-row gap-2">
-                                    <Text className="text-gray-900 font-black text-sm">Back</Text>
-                                    <Text className="text-gray-800 text-sm flex-1 font-medium">
+                                <View className="mt-3 pt-3 border-t border-gray-300/60 dark:border-gray-800 flex-row gap-2">
+                                    <Text className="text-gray-900 dark:text-white font-black text-sm">Back</Text>
+                                    <Text className="text-gray-800 dark:text-gray-200 text-sm flex-1 font-medium">
                                         {backText}
                                     </Text>
                                 </View>

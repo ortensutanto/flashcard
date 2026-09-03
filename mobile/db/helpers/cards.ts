@@ -28,8 +28,8 @@ export async function saveCardLocal(db: SQLiteDatabase, input: CreateCardInput):
 
     await db.withTransactionAsync(async () => {
         await db.runAsync(
-            "INSERT OR IGNORE INTO notes (id, deck_id, card_type, payload, tags, updated_at, is_deleted) " +
-            "VALUES (?, ?, ?, ?, ?, ?, 0)",
+            "INSERT OR IGNORE INTO notes (id, deck_id, card_type, payload, tags, updated_at, is_deleted, is_dirty) " +
+            "VALUES (?, ?, ?, ?, ?, ?, 0, 1)",
             [noteIdVal, input.deckId, input.cardType, payloadString, input.tags ?? null, now]
         );
 
@@ -37,8 +37,8 @@ export async function saveCardLocal(db: SQLiteDatabase, input: CreateCardInput):
             "INSERT INTO cards (" +
             "  id, note_id, active_cloze_index, " +
             "  due, stability, difficulty, elapsed_days, scheduled_days, " +
-            "  reps, lapses, state, last_review, updated_at, is_deleted" +
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+            "  reps, lapses, state, last_review, updated_at, is_deleted, is_dirty" +
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1)",
             [
                 id,
                 noteIdVal,
@@ -118,7 +118,7 @@ export async function getCardsLocal(db: SQLiteDatabase): Promise<Card[]> {
 export async function deleteCardLocal(db: SQLiteDatabase, cardId: string): Promise<void> {
     const now = Date.now();
     await db.runAsync(
-        "UPDATE cards SET is_deleted = 1, updated_at = ? WHERE id = ?",
+        "UPDATE cards SET is_deleted = 1, updated_at = ?, is_dirty = 1 WHERE id = ?",
         [now, cardId]
     );
 }
@@ -134,12 +134,12 @@ export async function updateNotePayloadLocal(
 
     await db.withTransactionAsync(async () => {
         await db.runAsync(
-            "UPDATE notes SET payload = ?, tags = ?, updated_at = ? WHERE id = ?",
+            "UPDATE notes SET payload = ?, tags = ?, updated_at = ?, is_dirty = 1 WHERE id = ?",
             [payloadString, tags ?? null, now, noteId]
         );
 
         await db.runAsync(
-            "UPDATE cards SET shared_card_id = NULL, updated_at = ? WHERE note_id = ?",
+            "UPDATE cards SET shared_card_id = NULL, updated_at = ?, is_dirty = 1 WHERE note_id = ?",
             [now, noteId]
         );
 

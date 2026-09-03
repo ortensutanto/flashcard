@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
+import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as DocumentPicker from "expo-document-picker";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -21,6 +22,8 @@ import { DeckAccordion } from "../components/DeckAccordion";
 import { UserStatsContent } from "../components/UserStatsContent";
 import { BrowseContent } from "../components/BrowseContent";
 import { SettingsContent } from "../components/SettingsContent";
+import { SyncButton } from "../components/SyncButton";
+import { SyncStatusPanel } from "../components/SyncStatusPanel";
 
 const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -33,6 +36,9 @@ interface AttachmentFile {
 export default function HomeScreen() {
     const db = useSQLiteContext();
     const router = useRouter();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+
     const [activeTab, setActiveTab] = useState<"home" | "search" | "stats" | "settings">("home");
     const [decks, setDecks] = useState<Deck[]>([]);
     const [cards, setCards] = useState<Card[]>([]);
@@ -63,25 +69,30 @@ export default function HomeScreen() {
         setCardCountInput(text);
         const parsed = parseInt(text, 10);
         if (!isNaN(parsed)) {
-            setCardCount(sanitizeCardCount(parsed));
+            setCardCount(parsed);
         }
     };
 
     const handleCardCountBlur = () => {
         const parsed = parseInt(cardCountInput, 10);
-        const clamped = isNaN(parsed) ? 20 : sanitizeCardCount(parsed);
-        setCardCount(clamped);
-        setCardCountInput(String(clamped));
+        if (isNaN(parsed)) {
+            updateCardCount(20);
+        } else {
+            updateCardCount(parsed);
+        }
     };
 
     const fetchData = async () => {
         try {
-            const fetchedDecks = await getDecksLocal(db);
-            const fetchedCards = await getCardsLocal(db);
-            setDecks(fetchedDecks);
-            setCards(fetchedCards);
+            setLoading(true);
+            const [decksData, cardsData] = await Promise.all([
+                getDecksLocal(db),
+                getCardsLocal(db)
+            ]);
+            setDecks(decksData);
+            setCards(cardsData);
         } catch (e) {
-            console.error("Error fetching SQLite data:", e);
+            console.warn("Failed to load local data:", e);
         } finally {
             setLoading(false);
         }
@@ -93,22 +104,27 @@ export default function HomeScreen() {
         }, [db])
     );
 
-    const handlePickAttachment = async () => {
+    const handlePickDocument = async () => {
         try {
-            const result = await DocumentPicker.getDocumentAsync({
-                type: "*/*",
+            const res = await DocumentPicker.getDocumentAsync({
+                type: [
+                    "text/plain",
+                    "application/pdf",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                ],
                 copyToCacheDirectory: true
             });
-            if (!result.canceled && result.assets && result.assets.length > 0) {
-                const asset = result.assets[0];
+
+            if (!res.canceled && res.assets && res.assets.length > 0) {
+                const asset = res.assets[0];
                 setAttachment({
                     uri: asset.uri,
                     name: asset.name,
-                    mimeType: asset.mimeType || "application/octet-stream"
+                    mimeType: asset.mimeType
                 });
             }
         } catch (e) {
-            Alert.alert("Error", "Failed to pick attachment.");
+            Alert.alert("Error", "Failed to pick document.");
         }
     };
 
@@ -118,22 +134,18 @@ export default function HomeScreen() {
 
     const handleCreateDeck = async () => {
         if (!newDeckTitle.trim()) {
-            Alert.alert("Empty Title", "Please enter a name for the new deck.");
-            return;
-        }
-
-        if (createMode === "ai" && !aiPrompt.trim()) {
-            Alert.alert("Prompt Required", "Please enter AI generation instructions.");
+            Alert.alert("Required", "Please enter a deck name.");
             return;
         }
 
         setCreating(true);
         try {
-            const newDeck = await createDeckLocal(db, newDeckTitle.trim());
-
-            if (createMode === "ai") {
-                setCreatingStatus(`Generating ${cardCount} Cards with AI...`);
+            if (createMode === "manual") {
+                await createDeckLocal(db, newDeckTitle.trim());
+            } else {
+                setCreatingStatus("Generating flashcards with AI...");
                 const formData = new FormData();
+                formData.append("topic", newDeckTitle.trim());
                 formData.append("prompt", aiPrompt.trim());
                 formData.append("count", String(cardCount));
 
@@ -145,35 +157,27 @@ export default function HomeScreen() {
                     } as any);
                 }
 
-                const response = await fetch(`${api_url}/generate/deck`, {
+                const response = await fetch(`${api_url}/api/ai/generate-deck`, {
                     method: "POST",
-                    headers: {
-                        "Accept": "application/json"
-                    },
                     body: formData
                 });
 
                 if (!response.ok) {
-                    const errText = await response.text();
-                    throw new Error(`Server error ${response.status}: ${errText}`);
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.error || "AI service failed to generate cards.");
                 }
 
-                const resData = await response.json();
-                if (resData.success && Array.isArray(resData.data)) {
-                    for (const cardItem of resData.data) {
-                        if (cardItem.front && cardItem.back) {
-                            await saveCardLocal(db, {
-                                deckId: newDeck.id,
-                                cardType: "Question and Answer",
-                                payload: {
-                                    front: cardItem.front,
-                                    back: cardItem.back
-                                }
-                            });
-                        }
+                const data = await response.json();
+                const newDeck = await createDeckLocal(db, newDeckTitle.trim());
+
+                if (data.cards && Array.isArray(data.cards)) {
+                    for (const cardData of data.cards) {
+                        await saveCardLocal(db, {
+                            deckId: newDeck.id,
+                            cardType: cardData.cardType || "Question and Answer",
+                            payload: cardData.payload || {}
+                        });
                     }
-                } else {
-                    throw new Error("Invalid response format from server.");
                 }
             }
 
@@ -197,16 +201,14 @@ export default function HomeScreen() {
         );
     };
 
-    const totalCardsCount = cards.length;
-
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#F9FAFB" }} edges={["top", "left", "right"]}>
-            <View className="px-6 pt-4 pb-5 bg-white border-b border-gray-100 shadow-xs">
-                <Text className="text-blue-900 text-xs font-black uppercase tracking-widest">
+        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["top", "left", "right"]}>
+            <View className="px-6 pt-4 pb-5 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 shadow-xs">
+                <Text className="text-blue-900 dark:text-blue-400 text-xs font-black uppercase tracking-widest">
                     Synapz Flashcards
                 </Text>
                 <View className="flex-row justify-between items-center mt-1">
-                    <Text className="text-blue-900 text-3xl font-black">
+                    <Text className="text-blue-900 dark:text-white text-3xl font-black">
                         {activeTab === "home"
                             ? "Your Decks"
                             : activeTab === "search"
@@ -215,31 +217,7 @@ export default function HomeScreen() {
                             ? "User Statistics"
                             : "Settings"}
                     </Text>
-                    {activeTab === "home" ? (
-                        <View className="bg-blue-50 px-3 py-1.5 rounded-full flex-row items-center gap-1">
-                        </View>
-                    ) : activeTab === "search" ? (
-                        <View className="bg-purple-50 px-3 py-1.5 rounded-full flex-row items-center gap-1">
-                            <Ionicons name="search" size={14} color="#7c3aed" />
-                            <Text className="text-purple-800 font-extrabold text-xs">
-                                Explore
-                            </Text>
-                        </View>
-                    ) : activeTab === "stats" ? (
-                        <View className="bg-emerald-50 px-3 py-1.5 rounded-full flex-row items-center gap-1">
-                            <Ionicons name="stats-chart" size={14} color="#047857" />
-                            <Text className="text-emerald-800 font-extrabold text-xs">
-                                Analytics
-                            </Text>
-                        </View>
-                    ) : (
-                        <View className="bg-gray-100 px-3 py-1.5 rounded-full flex-row items-center gap-1">
-                            <Ionicons name="settings" size={14} color="#475569" />
-                            <Text className="text-gray-700 font-extrabold text-xs">
-                                Options
-                            </Text>
-                        </View>
-                    )}
+                    {activeTab === "home" && <SyncButton />}
                 </View>
             </View>
 
@@ -305,7 +283,7 @@ export default function HomeScreen() {
                             alignSelf: "center",
                             zIndex: 50
                         }}
-                        className="bg-white rounded-3xl p-3 border border-gray-100 shadow-2xl w-60"
+                        className="bg-white dark:bg-gray-900 rounded-3xl p-3 border border-gray-100 dark:border-gray-800 shadow-2xl w-60"
                     >
                         <TouchableOpacity
                             activeOpacity={0.8}
@@ -313,10 +291,10 @@ export default function HomeScreen() {
                                 setIsPlusMenuOpen(false);
                                 router.push("/shared-decks/" as any);
                             }}
-                            className="flex-row items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 active:bg-gray-100"
+                            className="flex-row items-center gap-3 p-3 rounded-2xl active:bg-gray-100 dark:active:bg-gray-800"
                         >
-                            <Ionicons name="cloud-download-outline" size={22} color="#1e40af" />
-                            <Text className="text-gray-900 font-extrabold text-sm">
+                            <Ionicons name="cloud-download-outline" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
+                            <Text className="text-gray-900 dark:text-white font-extrabold text-sm">
                                 Get shared decks
                             </Text>
                         </TouchableOpacity>
@@ -327,10 +305,10 @@ export default function HomeScreen() {
                                 setIsPlusMenuOpen(false);
                                 setIsModalVisible(true);
                             }}
-                            className="flex-row items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 active:bg-gray-100"
+                            className="flex-row items-center gap-3 p-3 rounded-2xl active:bg-gray-100 dark:active:bg-gray-800"
                         >
-                            <Ionicons name="folder-open-outline" size={22} color="#1e40af" />
-                            <Text className="text-gray-900 font-extrabold text-sm">
+                            <Ionicons name="folder-open-outline" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
+                            <Text className="text-gray-900 dark:text-white font-extrabold text-sm">
                                 Create deck
                             </Text>
                         </TouchableOpacity>
@@ -341,10 +319,10 @@ export default function HomeScreen() {
                                 setIsPlusMenuOpen(false);
                                 router.push("/create-card" as any);
                             }}
-                            className="flex-row items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 active:bg-gray-100"
+                            className="flex-row items-center gap-3 p-3 rounded-2xl active:bg-gray-100 dark:active:bg-gray-800"
                         >
-                            <Ionicons name="create-outline" size={22} color="#1e40af" />
-                            <Text className="text-gray-900 font-extrabold text-sm">
+                            <Ionicons name="create-outline" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
+                            <Text className="text-gray-900 dark:text-white font-extrabold text-sm">
                                 Create card
                             </Text>
                         </TouchableOpacity>
@@ -352,7 +330,7 @@ export default function HomeScreen() {
                 </>
             )}
 
-            <View className="absolute bottom-0 left-0 right-0 h-20 bg-white border-t border-gray-200/80 px-2 flex-row justify-around items-center shadow-lg z-50">
+            <View className="absolute bottom-0 left-0 right-0 h-20 bg-white dark:bg-gray-900 border-t border-gray-200/80 dark:border-gray-800 px-2 flex-row justify-around items-center shadow-lg z-50">
                 <TouchableOpacity
                     onPress={() => {
                         setIsPlusMenuOpen(false);
@@ -364,11 +342,11 @@ export default function HomeScreen() {
                     <Ionicons
                         name={activeTab === "home" ? "home" : "home-outline"}
                         size={22}
-                        color={activeTab === "home" ? "#1e40af" : "#94a3b8"}
+                        color={activeTab === "home" ? (isDark ? "#60a5fa" : "#1e40af") : "#94a3b8"}
                     />
                     <Text
                         className={`text-[10px] mt-0.5 font-bold ${
-                            activeTab === "home" ? "text-blue-900 font-black" : "text-gray-400"
+                            activeTab === "home" ? "text-blue-900 dark:text-blue-400 font-black" : "text-gray-400 dark:text-gray-500"
                         }`}
                     >
                         Home
@@ -386,11 +364,11 @@ export default function HomeScreen() {
                     <Ionicons
                         name={activeTab === "search" ? "search" : "search-outline"}
                         size={22}
-                        color={activeTab === "search" ? "#1e40af" : "#94a3b8"}
+                        color={activeTab === "search" ? (isDark ? "#60a5fa" : "#1e40af") : "#94a3b8"}
                     />
                     <Text
                         className={`text-[10px] mt-0.5 font-bold ${
-                            activeTab === "search" ? "text-blue-900 font-black" : "text-gray-400"
+                            activeTab === "search" ? "text-blue-900 dark:text-blue-400 font-black" : "text-gray-400 dark:text-gray-500"
                         }`}
                     >
                         Search
@@ -400,7 +378,7 @@ export default function HomeScreen() {
                 <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => setIsPlusMenuOpen(!isPlusMenuOpen)}
-                    className="w-13 h-13 bg-blue-800 rounded-full justify-center items-center shadow-md border-4 border-white transform -translate-y-4"
+                    className="w-13 h-13 bg-blue-800 rounded-full justify-center items-center shadow-md border-4 border-white dark:border-gray-900 transform -translate-y-4"
                 >
                     <Ionicons name={isPlusMenuOpen ? "close" : "add"} size={30} color="white" />
                 </TouchableOpacity>
@@ -416,11 +394,11 @@ export default function HomeScreen() {
                     <Ionicons
                         name={activeTab === "stats" ? "stats-chart" : "stats-chart-outline"}
                         size={22}
-                        color={activeTab === "stats" ? "#1e40af" : "#94a3b8"}
+                        color={activeTab === "stats" ? (isDark ? "#60a5fa" : "#1e40af") : "#94a3b8"}
                     />
                     <Text
                         className={`text-[10px] mt-0.5 font-bold ${
-                            activeTab === "stats" ? "text-blue-900 font-black" : "text-gray-400"
+                            activeTab === "stats" ? "text-blue-900 dark:text-blue-400 font-black" : "text-gray-400 dark:text-gray-500"
                         }`}
                     >
                         Stats
@@ -438,11 +416,11 @@ export default function HomeScreen() {
                     <Ionicons
                         name={activeTab === "settings" ? "settings" : "settings-outline"}
                         size={22}
-                        color={activeTab === "settings" ? "#1e40af" : "#94a3b8"}
+                        color={activeTab === "settings" ? (isDark ? "#60a5fa" : "#1e40af") : "#94a3b8"}
                     />
                     <Text
                         className={`text-[10px] mt-0.5 font-bold ${
-                            activeTab === "settings" ? "text-blue-900 font-black" : "text-gray-400"
+                            activeTab === "settings" ? "text-blue-900 dark:text-blue-400 font-black" : "text-gray-400 dark:text-gray-500"
                         }`}
                     >
                         Settings
@@ -566,8 +544,8 @@ export default function HomeScreen() {
                                     </View>
                                 ) : (
                                     <TouchableOpacity
-                                        onPress={handlePickAttachment}
-                                        className="bg-gray-50 border border-dashed border-gray-300 rounded-2xl p-3.5 flex-row items-center justify-center gap-2 mb-4"
+                                        onPress={handlePickDocument}
+                                        className="bg-gray-50 dark:bg-gray-950 border border-dashed border-gray-300 dark:border-gray-800 rounded-2xl p-3.5 flex-row items-center justify-center gap-2 mb-4"
                                     >
                                         <Ionicons name="attach-outline" size={20} color="#64748b" />
                                         <Text className="text-gray-600 font-bold text-sm">Attach File or Document</Text>
@@ -616,6 +594,8 @@ export default function HomeScreen() {
                     </View>
                 </View>
             </Modal>
+
+            <SyncStatusPanel />
         </SafeAreaView>
     );
 }
