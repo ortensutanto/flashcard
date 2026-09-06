@@ -127,15 +127,16 @@ export async function updateNotePayloadLocal(
     db: SQLiteDatabase,
     noteId: string,
     payload: CardPayload,
-    tags?: string
+    tags?: string,
+    deckId?: string
 ): Promise<void> {
     const now = Date.now();
     const payloadString = JSON.stringify(payload);
 
     await db.withTransactionAsync(async () => {
         await db.runAsync(
-            "UPDATE notes SET payload = ?, tags = ?, updated_at = ?, is_dirty = 1 WHERE id = ?",
-            [payloadString, tags ?? null, now, noteId]
+            "UPDATE notes SET payload = ?, tags = ?, deck_id = COALESCE(?, deck_id), updated_at = ?, is_dirty = 1 WHERE id = ?",
+            [payloadString, tags ?? null, deckId ?? null, now, noteId]
         );
 
         await db.runAsync(
@@ -143,7 +144,7 @@ export async function updateNotePayloadLocal(
             [now, noteId]
         );
 
-        if (tags) {
+        if (tags !== undefined) {
             const tagArray = tags.split(",").map((t) => t.trim()).filter(Boolean);
             await setNoteTagsLocal(db, noteId, tagArray);
         }

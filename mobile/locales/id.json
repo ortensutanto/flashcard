@@ -141,5 +141,20 @@
         "search": "Cari",
         "stats": "Statistik",
         "settings": "Pengaturan"
+    },
+    "browse": {
+        "back_to_tags": "Kembali ke label",
+        "tags_count": "label",
+        "tag_count": "label",
+        "filtered_by_tags": "Difilter berdasarkan label",
+        "no_decks_for_tags": "Tidak ada kartu yang cocok dengan label yang dipilih.",
+        "add_tag": "+ Tambah Label",
+        "filter_by_tags": "Filter berdasarkan Label",
+        "match_any": "Cocokkan salah satu (OR)",
+        "match_all": "Cocokkan semua (AND)",
+        "done": "Selesai",
+        "clear_all": "Hapus Semua",
+        "no_results": "Tidak ada kartu atau label ditemukan.",
+        "search_placeholder": "Cari kartu atau label..."
     }
 }

@@ -181,7 +181,6 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
         } catch (e) {}
 
         const cols = [
-            "language TEXT DEFAULT 'en'",
             "show_course_background INTEGER DEFAULT 1",
             "show_next_repetition_days INTEGER DEFAULT 1",
             "card_sort_order TEXT DEFAULT 'course'",

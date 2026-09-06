@@ -1,4 +1,4 @@
-import { saveCardLocal } from "@/db/helpers/cards";
+import { saveCardLocal, getCardsLocal, updateNotePayloadLocal } from "@/db/helpers/cards";
 import { getDecksLocal, createDeckLocal } from "@/db/helpers/decks";
 import { getTagsLocal, createTagLocal } from "@/db/helpers/tags";
 import { Stack, useLocalSearchParams, router } from "expo-router";
@@ -37,7 +37,7 @@ const ATTACHMENT_OPTIONS = [
 
 const CreateCardPage = () => {
     const db = useSQLiteContext();
-    const { deckId } = useLocalSearchParams<{ deckId: string }>();
+    const { deckId, cardId } = useLocalSearchParams<{ deckId: string; cardId: string }>();
     const [deckTitle, setDeckTitle] = useState('');
     const [selectedDeckId, setSelectedDeckId] = useState(deckId || '');
 
@@ -53,6 +53,8 @@ const CreateCardPage = () => {
     }, [deckId, db]);
 
     const [cardType, setCardType] = useState<CardMode>("Question and Answer");
+
+    const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
 
     // Card Data
     const [qnaFront, setQnaFront] = useState('');
@@ -95,6 +97,51 @@ const CreateCardPage = () => {
     const [manualBoxes, setManualBoxes] = useState<OcclusionBox[]>([]);
     const [isDrawingMode, setIsDrawingMode] = useState(false);
     const [inputTrigger, setInputTrigger] = useState(0);
+
+    React.useEffect(() => {
+        if (!cardId) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const cards = await getCardsLocal(db);
+                const card = cards.find((c) => c.id === cardId);
+                if (!card || cancelled) return;
+                setEditingNoteId(card.noteId);
+                setCardType(card.cardType);
+                const p: any = card.payload || {};
+                if (card.cardType === "Question and Answer") {
+                    setQnaFront(p.front || "");
+                    setQnaBack(p.back || "");
+                } else if (card.cardType === "Cloze Deletion") {
+                    setClozeText(p.text || "");
+                } else if (card.cardType === "Image Occlusion") {
+                    setImageUri(p.imageUri || null);
+                    setImageDimensions({
+                        width: p.imageWidth || 0,
+                        height: p.imageHeight || 0
+                    });
+                    setManualBoxes(Array.isArray(p.boxes) ? p.boxes : []);
+                }
+                if (card.tags) {
+                    setSelectedTags(card.tags.split(",").map((t) => t.trim()).filter(Boolean));
+                }
+                if (card.deckId) {
+                    setSelectedDeckId(card.deckId);
+                    const decks = await getDecksLocal(db);
+                    const matched = decks.find((d) => d.id === card.deckId);
+                    if (matched) {
+                        setDeckTitle(matched.title);
+                    }
+                }
+                setInputTrigger((prev) => prev + 1);
+            } catch (e: any) {
+                console.warn("Failed to load card for editing", e);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [cardId, db]);
 
     const handleSelectionChange = (evt: any) => {
         if (!evt) return;
@@ -153,25 +200,43 @@ const CreateCardPage = () => {
             const sharedNoteId = Crypto.randomUUID();
 
             try {
-                for (let i = 0; i < manualBoxes.length; i++) {
-                    const cardPayload = {
-                        imageUri: imageUri,
-                        imageWidth: imageDimensions.width,
-                        imageHeight: imageDimensions.height,
-                        boxes: manualBoxes
-                    };
-                    await saveCardLocal(db, {
-                        deckId: resolvedDeckId,
-                        cardType,
-                        activeClozeIndex: i,
-                        payload: cardPayload,
-                        noteId: sharedNoteId,
-                        tags: selectedTags.join(",")
-                    });
+                if (editingNoteId) {
+                    await updateNotePayloadLocal(
+                        db,
+                        editingNoteId,
+                        {
+                            imageUri: imageUri,
+                            imageWidth: imageDimensions.width,
+                            imageHeight: imageDimensions.height,
+                            boxes: manualBoxes
+                        },
+                        selectedTags.join(","),
+                        resolvedDeckId
+                    );
+                    Alert.alert("Success", "Card updated successfully!", [
+                        { text: "OK", onPress: () => router.back() }
+                    ]);
+                } else {
+                    for (let i = 0; i < manualBoxes.length; i++) {
+                        const cardPayload = {
+                            imageUri: imageUri,
+                            imageWidth: imageDimensions.width,
+                            imageHeight: imageDimensions.height,
+                            boxes: manualBoxes
+                        };
+                        await saveCardLocal(db, {
+                            deckId: resolvedDeckId,
+                            cardType,
+                            activeClozeIndex: i,
+                            payload: cardPayload,
+                            noteId: sharedNoteId,
+                            tags: selectedTags.join(",")
+                        });
+                    }
+                    Alert.alert("Success", "Cards saved successfully!", [
+                        { text: "OK", onPress: () => router.back() }
+                    ]);
                 }
-                Alert.alert("Success", "Cards saved successfully!", [
-                    { text: "OK", onPress: () => router.back() }
-                ]);
             } catch (error: any) {
                 Alert.alert("Error Saving Cards", `Failed to save to database: ${error.message}`);
             }
@@ -199,20 +264,33 @@ const CreateCardPage = () => {
             const sharedNoteId = Crypto.randomUUID();
 
             try {
-                for (const idx of indicesArray) {
-                    const cardPayload = { text: clozeText.trim() };
-                    await saveCardLocal(db, {
-                        deckId: resolvedDeckId,
-                        cardType,
-                        activeClozeIndex: idx,
-                        payload: cardPayload,
-                        noteId: sharedNoteId,
-                        tags: selectedTags.join(",")
-                    });
+                if (editingNoteId) {
+                    await updateNotePayloadLocal(
+                        db,
+                        editingNoteId,
+                        { text: clozeText.trim() },
+                        selectedTags.join(","),
+                        resolvedDeckId
+                    );
+                    Alert.alert("Success", "Card updated successfully!", [
+                        { text: "OK", onPress: () => router.back() }
+                    ]);
+                } else {
+                    for (const idx of indicesArray) {
+                        const cardPayload = { text: clozeText.trim() };
+                        await saveCardLocal(db, {
+                            deckId: resolvedDeckId,
+                            cardType,
+                            activeClozeIndex: idx,
+                            payload: cardPayload,
+                            noteId: sharedNoteId,
+                            tags: selectedTags.join(",")
+                        });
+                    }
+                    Alert.alert("Success", "Cards saved successfully!", [
+                        { text: "OK", onPress: () => router.back() }
+                    ]);
                 }
-                Alert.alert("Success", "Cards saved successfully!", [
-                    { text: "OK", onPress: () => router.back() }
-                ]);
             } catch (error: any) {
                 Alert.alert("Error Saving Cards", `Failed to save to database: ${error.message}`);
             }
@@ -230,16 +308,23 @@ const CreateCardPage = () => {
         }
 
         try {
-            await saveCardLocal(db, {
-                deckId: resolvedDeckId,
-                cardType,
-                payload,
-                tags: selectedTags.join(",")
-            });
+            if (editingNoteId) {
+                await updateNotePayloadLocal(db, editingNoteId, payload, selectedTags.join(","), resolvedDeckId);
+                Alert.alert("Success", "Card updated successfully!", [
+                    { text: "OK", onPress: () => router.back() }
+                ]);
+            } else {
+                await saveCardLocal(db, {
+                    deckId: resolvedDeckId,
+                    cardType,
+                    payload,
+                    tags: selectedTags.join(",")
+                });
 
-            Alert.alert("Success", "Card saved successfully!", [
-                { text: "OK", onPress: () => router.back() }
-            ]);
+                Alert.alert("Success", "Card saved successfully!", [
+                    { text: "OK", onPress: () => router.back() }
+                ]);
+            }
         } catch (error: any) {
             Alert.alert("Error Saving Card", `Failed to save to database: ${error.message}`);
         }
@@ -725,7 +810,7 @@ const CreateCardPage = () => {
         <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
             <Stack.Screen
                 options={{
-                    title: 'Create Card',
+                    title: cardId ? 'Edit Card' : 'Create Card',
                     headerRight: () => (
                         <View className="flex-row items-center gap-2">
                             <TouchableOpacity onPress={handleOpenPreview}>

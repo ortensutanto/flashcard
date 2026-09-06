@@ -398,13 +398,15 @@ export async function processSyncPull(userId: string, entity: string, cursor?: s
 
     const whereBase: any = {
         userId,
-        OR: [
-            { updatedAt: { gt: cursorUpdatedAt } },
-            {
-                updatedAt: cursorUpdatedAt,
-                id: { gt: cursorId }
-            }
-        ]
+        OR: cursorId
+            ? [
+                { updatedAt: { gt: cursorUpdatedAt } },
+                {
+                    updatedAt: cursorUpdatedAt,
+                    id: { gt: cursorId }
+                }
+            ]
+            : [{ updatedAt: { gt: cursorUpdatedAt } }]
     };
 
     const takeLimit = limit + 1;
@@ -447,13 +449,15 @@ export async function processSyncPull(userId: string, entity: string, cursor?: s
         case "deckOptions": {
             const optionsWhere: any = {
                 userId,
-                OR: [
-                    { updatedAt: { gt: cursorUpdatedAt } },
-                    {
-                        updatedAt: cursorUpdatedAt,
-                        deckId: { gt: cursorId }
-                    }
-                ]
+                OR: cursorId
+                    ? [
+                        { updatedAt: { gt: cursorUpdatedAt } },
+                        {
+                            updatedAt: cursorUpdatedAt,
+                            deckId: { gt: cursorId }
+                        }
+                    ]
+                    : [{ updatedAt: { gt: cursorUpdatedAt } }]
             };
             fetchedRows = await prisma.syncUserDeckOptions.findMany({
                 where: optionsWhere,

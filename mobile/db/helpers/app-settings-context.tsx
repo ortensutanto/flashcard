@@ -84,8 +84,8 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
             if (row) {
                 const sysLang = getDefaultSystemLanguage();
-                const lang: SupportedLanguage = (row.language === "id" || row.language === "en")
-                    ? row.language
+                const lang: SupportedLanguage = (row.interface_language === "id" || row.interface_language === "en")
+                    ? row.interface_language
                     : sysLang;
 
                 const token = row.auth_token ?? "";
@@ -142,7 +142,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
             await db.runAsync(
                 "UPDATE app_settings SET " +
                 "daily_goal_cards = ?, " +
-                "language = ?, " +
+                "interface_language = ?, " +
                 "theme = ?, " +
                 "show_course_background = ?, " +
                 "show_next_repetition_days = ?, " +

@@ -141,5 +141,20 @@
         "search": "Search",
         "stats": "Stats",
         "settings": "Settings"
+    },
+    "browse": {
+        "back_to_tags": "Back to tags",
+        "tags_count": "tags",
+        "tag_count": "tag",
+        "filtered_by_tags": "Filtered by tags",
+        "no_decks_for_tags": "No cards match the selected tags.",
+        "add_tag": "+ Add Tag",
+        "filter_by_tags": "Filter by Tags",
+        "match_any": "Match any (OR)",
+        "match_all": "Match all (AND)",
+        "done": "Done",
+        "clear_all": "Clear All",
+        "no_results": "No cards or tags found.",
+        "search_placeholder": "Search cards or tags..."
     }
 }

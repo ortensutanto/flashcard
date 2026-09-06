@@ -72,6 +72,28 @@ export async function getMatchingCardsForCustomStudyLocal(
     };
 }
 
+export async function createCustomStudyFromCardIdsLocal(
+    db: SQLiteDatabase,
+    cardIds: string[]
+): Promise<string> {
+    const customDeckId = "custom_study_deck";
+
+    await db.execAsync(
+        "CREATE TABLE IF NOT EXISTS custom_study_cards (card_id TEXT PRIMARY KEY NOT NULL);"
+    );
+
+    await db.runAsync("DELETE FROM custom_study_cards");
+
+    for (const id of cardIds) {
+        await db.runAsync(
+            "INSERT OR IGNORE INTO custom_study_cards (card_id) VALUES (?)",
+            [id]
+        );
+    }
+
+    return customDeckId;
+}
+
 export async function createCustomStudyDeckLocal(
     db: SQLiteDatabase,
     deckId: string,
