@@ -15,7 +15,7 @@ import { useAppSettings } from "../db/helpers/app-settings-context";
 
 export default function RegisterScreen() {
     const router = useRouter();
-    const { register } = useAppSettings();
+    const { register, t } = useAppSettings();
 
     const [displayName, setDisplayName] = useState("");
     const [email, setEmail] = useState("");
@@ -26,30 +26,30 @@ export default function RegisterScreen() {
 
     const handleRegister = async () => {
         if (!displayName.trim()) {
-            Alert.alert("Input Required", "Please enter your display name.");
+            Alert.alert(t("auth.error_required_title"), t("auth.error_name_required"));
             return;
         }
         if (!email.trim() || !email.includes("@")) {
-            Alert.alert("Invalid Email", "Please enter a valid email address.");
+            Alert.alert(t("auth.error_required_title"), t("auth.error_email_required"));
             return;
         }
         if (!password || password.length < 6) {
-            Alert.alert("Invalid Password", "Password must be at least 6 characters long.");
+            Alert.alert(t("auth.error_required_title"), t("auth.error_password_short"));
             return;
         }
         if (password !== confirmPassword) {
-            Alert.alert("Password Mismatch", "Passwords do not match. Please try again.");
+            Alert.alert(t("auth.error_required_title"), t("auth.error_password_mismatch"));
             return;
         }
 
         setSubmitting(true);
         try {
             await register(displayName.trim(), email.trim(), password);
-            Alert.alert("Account Created!", "Welcome to Synapz Flashcards.", [
+            Alert.alert(t("auth.success_register_title"), t("auth.success_register_msg"), [
                 { text: "OK", onPress: () => router.replace("/") }
             ]);
         } catch (e: any) {
-            Alert.alert("Registration Failed", e.message || "Failed to create account.");
+            Alert.alert(t("auth.register_failed_title"), e.message || "Failed to create account.");
         } finally {
             setSubmitting(false);
         }
@@ -59,7 +59,7 @@ export default function RegisterScreen() {
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
-                    title: "Create Account",
+                    title: t("register.title"),
                     headerShadowVisible: false
                 }}
             />
@@ -70,16 +70,16 @@ export default function RegisterScreen() {
                         <Ionicons name="person-add" size={38} color="#047857" />
                     </View>
                     <Text className="text-gray-900 dark:text-white text-3xl font-black text-center">
-                        Join Synapz
+                        {t("register.heading")}
                     </Text>
                     <Text className="text-gray-400 dark:text-gray-500 text-sm font-semibold text-center mt-1">
-                        Create an account to backup and sync your flashcards
+                        {t("register.subheading")}
                     </Text>
                 </View>
 
                 <View className="bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-6">
                     <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                        Display Name
+                        {t("register.display_name")}
                     </Text>
                     <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
                         <Ionicons name="person-outline" size={20} color="#64748b" />
@@ -87,13 +87,13 @@ export default function RegisterScreen() {
                             className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
                             value={displayName}
                             onChangeText={setDisplayName}
-                            placeholder="e.g. Alex Rivera"
+                            placeholder={t("register.display_name_placeholder")}
                             placeholderTextColor="#9CA3AF"
                         />
                     </View>
 
                     <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                        Email Address
+                        {t("register.email")}
                     </Text>
                     <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
                         <Ionicons name="mail-outline" size={20} color="#64748b" />
@@ -101,7 +101,7 @@ export default function RegisterScreen() {
                             className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
                             value={email}
                             onChangeText={setEmail}
-                            placeholder="your.email@domain.com"
+                            placeholder={t("register.email_placeholder")}
                             placeholderTextColor="#9CA3AF"
                             keyboardType="email-address"
                             autoCapitalize="none"
@@ -109,7 +109,7 @@ export default function RegisterScreen() {
                     </View>
 
                     <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                        Password
+                        {t("register.password")}
                     </Text>
                     <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
                         <Ionicons name="key-outline" size={20} color="#64748b" />
@@ -117,7 +117,7 @@ export default function RegisterScreen() {
                             className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
                             value={password}
                             onChangeText={setPassword}
-                            placeholder="At least 6 characters"
+                            placeholder={t("register.password_placeholder")}
                             placeholderTextColor="#9CA3AF"
                             secureTextEntry={!showPassword}
                         />
@@ -131,7 +131,7 @@ export default function RegisterScreen() {
                     </View>
 
                     <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                        Confirm Password
+                        {t("register.confirm_password")}
                     </Text>
                     <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center">
                         <Ionicons name="shield-checkmark-outline" size={20} color="#64748b" />
@@ -139,7 +139,7 @@ export default function RegisterScreen() {
                             className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
                             value={confirmPassword}
                             onChangeText={setConfirmPassword}
-                            placeholder="Re-enter password"
+                            placeholder={t("register.confirm_password_placeholder")}
                             placeholderTextColor="#9CA3AF"
                             secureTextEntry={!showPassword}
                         />
@@ -155,17 +155,17 @@ export default function RegisterScreen() {
                     {submitting ? (
                         <ActivityIndicator color="white" />
                     ) : (
-                        <Text className="text-white font-black text-base">Create Account</Text>
+                        <Text className="text-white font-black text-base">{t("register.submit_button")}</Text>
                     )}
                 </TouchableOpacity>
 
                 <View className="flex-row justify-center items-center gap-1.5 pb-10">
                     <Text className="text-gray-500 dark:text-gray-400 text-sm font-semibold">
-                        Already have an account?
+                        {t("register.already_have_account")}
                     </Text>
                     <TouchableOpacity onPress={() => router.replace("/login" as any)}>
                         <Text className="text-blue-800 dark:text-blue-400 font-extrabold text-sm">
-                            Sign In
+                            {t("register.sign_in_link")}
                         </Text>
                     </TouchableOpacity>
                 </View>

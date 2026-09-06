@@ -26,7 +26,7 @@ export default function SharedDeckDetailScreen() {
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
-    const isSignedIn = Boolean(settings.email && settings.email !== "user@example.com");
+    const isSignedIn = Boolean(settings.authToken);
 
     const [deckDetail, setDeckDetail] = useState<SharedDeckDetail | null>(null);
     const [loading, setLoading] = useState(true);

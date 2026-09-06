@@ -15,7 +15,7 @@ import { useAppSettings } from "../db/helpers/app-settings-context";
 
 export default function LoginScreen() {
     const router = useRouter();
-    const { login } = useAppSettings();
+    const { login, t } = useAppSettings();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -24,22 +24,22 @@ export default function LoginScreen() {
 
     const handleLogin = async () => {
         if (!email.trim()) {
-            Alert.alert("Input Required", "Please enter your email address.");
+            Alert.alert(t("auth.error_required_title"), t("auth.error_email_required"));
             return;
         }
         if (!password) {
-            Alert.alert("Input Required", "Please enter your password.");
+            Alert.alert(t("auth.error_required_title"), t("auth.error_password_required"));
             return;
         }
 
         setSubmitting(true);
         try {
             await login(email.trim(), password);
-            Alert.alert("Welcome Back!", "Successfully logged into Synapz Flashcards.", [
+            Alert.alert(t("auth.success_login_title"), t("auth.success_login_msg"), [
                 { text: "OK", onPress: () => router.replace("/") }
             ]);
         } catch (e: any) {
-            Alert.alert("Login Failed", e.message || "Invalid credentials.");
+            Alert.alert(t("auth.login_failed_title"), e.message || "Invalid credentials.");
         } finally {
             setSubmitting(false);
         }
@@ -49,7 +49,7 @@ export default function LoginScreen() {
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
-                    title: "Sign In",
+                    title: t("login.title"),
                     headerShadowVisible: false
                 }}
             />
@@ -60,16 +60,16 @@ export default function LoginScreen() {
                         <Ionicons name="lock-closed" size={40} color="#1e40af" />
                     </View>
                     <Text className="text-gray-900 dark:text-white text-3xl font-black text-center">
-                        Welcome Back
+                        {t("login.heading")}
                     </Text>
                     <Text className="text-gray-400 dark:text-gray-500 text-sm font-semibold text-center mt-1">
-                        Sign in to sync your flashcard collection across devices
+                        {t("login.subheading")}
                     </Text>
                 </View>
 
                 <View className="bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-6">
                     <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                        Email Address
+                        {t("login.email")}
                     </Text>
                     <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
                         <Ionicons name="mail-outline" size={20} color="#64748b" />
@@ -77,7 +77,7 @@ export default function LoginScreen() {
                             className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
                             value={email}
                             onChangeText={setEmail}
-                            placeholder="your.email@domain.com"
+                            placeholder={t("login.email_placeholder")}
                             placeholderTextColor="#9CA3AF"
                             keyboardType="email-address"
                             autoCapitalize="none"
@@ -85,7 +85,7 @@ export default function LoginScreen() {
                     </View>
 
                     <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                        Password
+                        {t("login.password")}
                     </Text>
                     <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center">
                         <Ionicons name="key-outline" size={20} color="#64748b" />
@@ -93,7 +93,7 @@ export default function LoginScreen() {
                             className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
                             value={password}
                             onChangeText={setPassword}
-                            placeholder="Enter your password"
+                            placeholder={t("login.password_placeholder")}
                             placeholderTextColor="#9CA3AF"
                             secureTextEntry={!showPassword}
                         />
@@ -116,17 +116,17 @@ export default function LoginScreen() {
                     {submitting ? (
                         <ActivityIndicator color="white" />
                     ) : (
-                        <Text className="text-white font-black text-base">Sign In</Text>
+                        <Text className="text-white font-black text-base">{t("login.submit_button")}</Text>
                     )}
                 </TouchableOpacity>
 
                 <View className="flex-row justify-center items-center gap-1.5 pb-10">
                     <Text className="text-gray-500 dark:text-gray-400 text-sm font-semibold">
-                        Don't have an account?
+                        {t("login.dont_have_account")}
                     </Text>
                     <TouchableOpacity onPress={() => router.replace("/register" as any)}>
                         <Text className="text-blue-800 dark:text-blue-400 font-extrabold text-sm">
-                            Create Account
+                            {t("login.create_account_link")}
                         </Text>
                     </TouchableOpacity>
                 </View>

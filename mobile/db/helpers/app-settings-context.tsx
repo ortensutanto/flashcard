@@ -51,8 +51,8 @@ const defaultSettings: AppSettings = {
     fontScale: 1.0,
     answerButtonSize: "normal",
     studyReminderTime: "20:00",
-    username: "Learner",
-    email: "user@example.com",
+    username: "",
+    email: "",
     authToken: ""
 };
 
@@ -89,8 +89,10 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     : sysLang;
 
                 const token = row.auth_token ?? "";
-                let currentEmail = row.email ?? "user@example.com";
-                let currentName = row.username ?? "Learner";
+                let currentEmail = row.email ?? "";
+                let currentName = row.username ?? "";
+                if (currentEmail === "user@example.com") currentEmail = "";
+                if (currentName === "Learner") currentName = "";
 
                 if (token) {
                     try {
@@ -210,8 +212,8 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const logout = async () => {
         await updateSettings({
             authToken: "",
-            email: "user@example.com",
-            username: "Learner"
+            email: "",
+            username: ""
         });
     };
 

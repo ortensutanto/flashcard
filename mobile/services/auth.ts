@@ -51,3 +51,45 @@ export async function fetchMeApi(token: string): Promise<UserDTO> {
     }
     return data.user;
 }
+
+export async function changePasswordApi(
+    token: string,
+    currentPassword: string,
+    newPassword: string
+): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${api_url}/api/auth/change-password`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ currentPassword, newPassword })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+        throw new Error(data.error || "Failed to update password.");
+    }
+    return data;
+}
+
+export async function updateProfileApi(
+    token: string,
+    displayName: string,
+    email: string
+): Promise<UserDTO> {
+    const res = await fetch(`${api_url}/api/auth/profile`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ displayName, email })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+        throw new Error(data.error || "Failed to update profile.");
+    }
+    return data.user;
+}

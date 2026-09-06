@@ -123,4 +123,86 @@ router.get("/me", requireAuth, async (req: AuthenticatedRequest, res: Response) 
     }
 });
 
+router.post("/change-password", requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+        if (!req.userId) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const { currentPassword, newPassword } = req.body;
+
+        if (!currentPassword) {
+            return res.status(400).json({ error: "Current password is required" });
+        }
+        if (!newPassword || newPassword.length < 6) {
+            return res.status(400).json({ error: "New password must be at least 6 characters long" });
+        }
+
+        const user = await prisma.user.findUnique({
+            where: { id: req.userId }
+        });
+
+        if (!user) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        const isValid = await argon2.verify(user.passwordHash, currentPassword);
+        if (!isValid) {
+            return res.status(400).json({ error: "Current password is incorrect" });
+        }
+
+        const newHash = await argon2.hash(newPassword);
+        await prisma.user.update({
+            where: { id: req.userId },
+            data: { passwordHash: newHash }
+        });
+
+        res.json({ success: true, message: "Password updated successfully" });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to update password" });
+    }
+});
+
+router.put("/profile", requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+        if (!req.userId) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const { displayName, email } = req.body;
+        const dataToUpdate: any = {};
+
+        if (displayName && displayName.trim()) {
+            dataToUpdate.displayName = displayName.trim();
+        }
+
+        if (email && email.trim()) {
+            const normalizedEmail = email.trim().toLowerCase();
+            const existing = await prisma.user.findUnique({
+                where: { email: normalizedEmail }
+            });
+            if (existing && existing.id !== req.userId) {
+                return res.status(400).json({ error: "An account with this email already exists" });
+            }
+            dataToUpdate.email = normalizedEmail;
+        }
+
+        const updatedUser = await prisma.user.update({
+            where: { id: req.userId },
+            data: dataToUpdate
+        });
+
+        res.json({
+            success: true,
+            user: {
+                id: updatedUser.id,
+                email: updatedUser.email,
+                displayName: updatedUser.displayName
+            }
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to update profile" });
+    }
+});
+
 export default router;
