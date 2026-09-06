@@ -40,11 +40,11 @@ app.post("/generate/qna", memoryUpload.single("file"), async (req, res) => {
     try {
         const { prompt } = req.body;
 
-        if (!prompt) {
+        if (!prompt && !req.file) {
             return res.status(400).json({ error: "Prompt is required" });
         }
 
-        const result = await CardGeneration.generateQnA(prompt, req.file);
+        const result = await CardGeneration.generateQnA(prompt || "", req.file);
         res.json({
             success: true,
             data: {
@@ -61,11 +61,11 @@ app.post('/generate/cloze', memoryUpload.single("file"), async (req, res) => {
     try {
         const { prompt } = req.body;
 
-        if (!prompt) {
+        if (!prompt && !req.file) {
             return res.status(400).json({ error: "Prompt is required" });
         }
 
-        const result = await CardGeneration.generateCloze(prompt, req.file);
+        const result = await CardGeneration.generateCloze(prompt || "", req.file);
         res.json({
             success: true,
             data: {
@@ -80,7 +80,7 @@ app.post('/generate/cloze', memoryUpload.single("file"), async (req, res) => {
 app.post("/generate/deck", memoryUpload.single("file"), async (req, res) => {
     try {
         const { prompt, count: countInput } = req.body;
-        if (!prompt) {
+        if (!prompt && !req.file) {
             return res.status(400).json({ error: "Prompt is required" });
         }
 

@@ -11,9 +11,7 @@
         "appearance": "Tampilan",
         "appearance_sub": "Mode gelap, tema",
         "synchronization": "Sinkronisasi",
-        "sync_sub": "Sinkron otomatis, data seluler, jaringan",
-        "accessibility": "Aksesibilitas",
-        "accessibility_sub": "Zoom font, ukuran tombol"
+        "sync_sub": "Sinkron otomatis, data seluler, jaringan"
     },
     "profile": {
         "title": "Profil & Akun",
@@ -88,9 +86,6 @@
     },
     "learning": {
         "title": "Pengaturan Pembelajaran",
-        "show_background": "Tampilkan latar belakang pada kursus dan dialog",
-        "show_next_rep": "Tampilkan jumlah hari hingga pengulangan berikutnya",
-        "ai_assistant": "Asisten AI",
         "sort_repetitions_by": "Urutkan pengulangan berdasarkan:",
         "order_in_course": "urutan dalam kursus",
         "random_order": "urutan acak",
@@ -107,19 +102,40 @@
         "metered_sub": "Izinkan sinkronisasi menggunakan data seluler",
         "sync_status": "Status Sinkronisasi",
         "status_connected": "Terhubung & Tersinkronisasi",
+        "status_syncing": "Menyinkronkan...",
+        "status_guest": "Masuk untuk mengaktifkan sinkronisasi",
+        "status_pending": "perubahan menunggu unggah",
+        "status_error": "Kesalahan Sinkronisasi",
+        "sync_now": "Sinkronkan Sekarang",
+        "offline_warning": "Tidak dapat menyinkronkan saat offline.",
+        "metered_warning": "Sinkronisasi pada data seluler dinonaktifkan di pengaturan.",
         "network_timeout": "Batas Waktu Jaringan",
-        "timeout_sub": "Detik sebelum permintaan dibatalkan"
+        "timeout_sub": "Detik sebelum permintaan dibatalkan",
+        "sync_disabled_hint": "Silakan masuk untuk mengaktifkan sinkronisasi."
     },
     "notifications": {
         "title": "Notifikasi & Target",
         "daily_goal": "Target Kartu Harian",
         "daily_goal_sub": "kartu per hari",
+        "today_progress": "Progres Hari Ini",
+        "cards_reviewed": "{count} dari {goal} kartu diulas",
         "study_reminder": "Pengingat Belajar Harian",
         "reminder_time": "Waktu Pengingat",
+        "enable_reminder": "Aktifkan Pengingat",
+        "permission_denied_title": "Izin Diperlukan",
+        "permission_denied_msg": "Izin notifikasi ditolak. Harap aktifkan notifikasi di pengaturan perangkat.",
         "badges": "Lencana Prestasi",
+        "achievements": "Pencapaian",
         "streak_master": "Master Beruntun",
+        "streak_master_desc": "Capai 7 hari belajar beruntun",
         "retention_legend": "Legenda Memori",
-        "deck_builder": "Pembuat Dek"
+        "retention_legend_desc": "Pertahankan retensi 90%+ (min. 20 ulasan)",
+        "deck_builder": "Pembuat Dek",
+        "deck_builder_desc": "Buat setidaknya 3 dek",
+        "locked": "Terkunci",
+        "unlocked": "Terbuka",
+        "study_reminder_notification_title": "Waktunya Belajar!",
+        "study_reminder_notification_body": "Pertahankan streak belajarmu dengan latihan kartu hari ini."
     },
     "appearance": {
         "title": "Tampilan",
@@ -128,13 +144,27 @@
         "dark": "Gelap",
         "system": "Ikuti Sistem"
     },
-    "accessibility": {
-        "title": "Aksesibilitas",
-        "font_scale": "Skala Zoom Font",
-        "button_size": "Ukuran Tombol Jawaban",
-        "btn_normal": "Normal",
-        "btn_large": "Besar",
-        "btn_xlarge": "Sangat Besar"
+    "home": {
+        "days_streak": "{count} Hari Beruntun",
+        "day_streak": "{count} Hari Beruntun",
+        "daily_progress_bar": "Progres Harian"
+    },
+    "duplicate": {
+        "duplicate_card": "Kartu Duplikat Terdeteksi",
+        "duplicate_front": "Depan Duplikat Terdeteksi",
+        "duplicate_back": "Belakang Duplikat Terdeteksi",
+        "duplicate_front_desc": "Kartu dengan pertanyaan/bagian depan ini sudah ada di \"{deck}\".",
+        "duplicate_back_desc": "Kartu dengan jawaban/bagian belakang ini sudah ada di \"{deck}\".",
+        "duplicate_both_desc": "Kartu dengan depan dan belakang yang sama sudah ada di \"{deck}\".",
+        "duplicate_badge_front": "Depan Duplikat",
+        "duplicate_badge_back": "Belakang Duplikat",
+        "save_warning_title": "Kartu Duplikat Terdeteksi",
+        "save_warning_msg": "Kartu dengan {field} yang sama sudah ada di \"{deck}\". Tetap simpan?",
+        "save_anyway": "Tetap Simpan",
+        "cancel": "Batal",
+        "field_front": "bagian depan",
+        "field_back": "bagian belakang",
+        "field_content": "bagian depan dan belakang"
     },
     "tabs": {
         "home": "Beranda",

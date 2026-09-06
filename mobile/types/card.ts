@@ -46,4 +46,5 @@ export interface Card {
   lastReview?: Date;
   updatedAt: Date;
   isDeleted: boolean;
+  learningSteps?: number;
 }

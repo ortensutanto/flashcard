@@ -37,28 +37,35 @@ export const SyncButton: React.FC = () => {
     }));
 
     let iconColor = "#94a3b8";
-    if (syncState === "syncing") {
-        iconColor = "#2563eb";
-    } else if (syncState === "error") {
-        iconColor = "#f43f5e";
-    } else if (pendingCounts.total > 0) {
-        iconColor = "#f59e0b";
-    } else if (cloudUpdatesCount > 0) {
-        iconColor = "#3b82f6";
-    } else if (isSignedIn) {
-        iconColor = "#475569";
+    if (isSignedIn) {
+        if (syncState === "syncing") {
+            iconColor = "#2563eb";
+        } else if (syncState === "error") {
+            iconColor = "#f43f5e";
+        } else if (pendingCounts.total > 0) {
+            iconColor = "#f59e0b";
+        } else if (cloudUpdatesCount > 0) {
+            iconColor = "#3b82f6";
+        } else {
+            iconColor = "#475569";
+        }
     }
 
     return (
         <TouchableOpacity
             activeOpacity={0.7}
+            disabled={!isSignedIn}
             onPress={() => setIsPanelOpen(!isPanelOpen)}
-            className="w-10 h-10 rounded-2xl bg-gray-100 dark:bg-gray-800 items-center justify-center relative shadow-xs"
+            className={`w-10 h-10 rounded-2xl bg-gray-100 dark:bg-gray-800 items-center justify-center relative shadow-xs ${
+                !isSignedIn ? "opacity-40" : ""
+            }`}
         >
             <Animated.View style={animatedStyle}>
                 <Ionicons
                     name={
-                        syncState === "syncing"
+                        !isSignedIn
+                            ? "sync-circle-outline"
+                            : syncState === "syncing"
                             ? "sync"
                             : syncState === "error"
                             ? "cloud-offline-outline"
@@ -71,17 +78,19 @@ export const SyncButton: React.FC = () => {
                 />
             </Animated.View>
 
-            {pendingCounts.total > 0 ? (
-                <View className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-amber-500 rounded-full items-center justify-center border-2 border-white dark:border-gray-900">
-                    <Text className="text-white text-[10px] font-black">
-                        {pendingCounts.total > 99 ? "99+" : pendingCounts.total}
-                    </Text>
-                </View>
-            ) : cloudUpdatesCount > 0 ? (
-                <View className="absolute top-0 right-0 w-3 h-3 bg-blue-500 rounded-full border-2 border-white dark:border-gray-900" />
-            ) : syncState === "error" ? (
-                <View className="absolute top-0 right-0 w-3 h-3 bg-rose-500 rounded-full border-2 border-white dark:border-gray-900" />
-            ) : null}
+            {isSignedIn && (
+                pendingCounts.total > 0 ? (
+                    <View className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-amber-500 rounded-full items-center justify-center border-2 border-white dark:border-gray-900">
+                        <Text className="text-white text-[10px] font-black">
+                            {pendingCounts.total > 99 ? "99+" : pendingCounts.total}
+                        </Text>
+                    </View>
+                ) : cloudUpdatesCount > 0 ? (
+                    <View className="absolute top-0 right-0 w-3 h-3 bg-blue-500 rounded-full border-2 border-white dark:border-gray-900" />
+                ) : syncState === "error" ? (
+                    <View className="absolute top-0 right-0 w-3 h-3 bg-rose-500 rounded-full border-2 border-white dark:border-gray-900" />
+                ) : null
+            )}
         </TouchableOpacity>
     );
 };

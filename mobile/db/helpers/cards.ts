@@ -150,3 +150,111 @@ export async function updateNotePayloadLocal(
         }
     });
 }
+
+export interface DuplicateCheckParams {
+    cardType: CardMode;
+    front?: string;
+    back?: string;
+    excludeNoteId?: string | null;
+}
+
+export interface DuplicateCheckResult {
+    isDuplicate: boolean;
+    duplicateFront: boolean;
+    duplicateBack: boolean;
+    matchingDeckTitle?: string;
+    matchingNoteId?: string;
+}
+
+export async function checkDuplicateCardLocal(
+    db: SQLiteDatabase,
+    params: DuplicateCheckParams
+): Promise<DuplicateCheckResult> {
+    const cleanFront = params.front?.trim().toLowerCase();
+    const cleanBack = params.back?.trim().toLowerCase();
+
+    if (!cleanFront && !cleanBack) {
+        return { isDuplicate: false, duplicateFront: false, duplicateBack: false };
+    }
+
+    let query =
+        "SELECT n.id, n.payload, d.title as deck_title " +
+        "FROM notes n " +
+        "LEFT JOIN decks d ON n.deck_id = d.id " +
+        "WHERE n.is_deleted = 0 AND n.card_type = ?";
+    const queryParams: any[] = [params.cardType];
+
+    if (params.excludeNoteId) {
+        query += " AND n.id != ?";
+        queryParams.push(params.excludeNoteId);
+    }
+
+    const rows = await db.getAllAsync<{ id: string; payload: string; deck_title: string | null }>(
+        query,
+        queryParams
+    );
+
+    let duplicateFront = false;
+    let duplicateBack = false;
+    let matchingDeckTitle: string | undefined;
+    let matchingNoteId: string | undefined;
+
+    for (const row of rows) {
+        if (!row.payload) continue;
+        try {
+            const parsed = JSON.parse(row.payload);
+            const deckName = row.deck_title || "Unknown Deck";
+
+            if (params.cardType === "Question and Answer") {
+                const existingFront = typeof parsed.front === "string" ? parsed.front.trim().toLowerCase() : "";
+                const existingBack = typeof parsed.back === "string" ? parsed.back.trim().toLowerCase() : "";
+
+                const frontMatches = Boolean(cleanFront && cleanFront === existingFront);
+                const backMatches = Boolean(cleanBack && cleanBack === existingBack);
+
+                if (frontMatches && backMatches) {
+                    duplicateFront = true;
+                    duplicateBack = true;
+                    matchingDeckTitle = deckName;
+                    matchingNoteId = row.id;
+                    break;
+                }
+
+                if (frontMatches && !duplicateFront) {
+                    duplicateFront = true;
+                    if (!matchingDeckTitle) {
+                        matchingDeckTitle = deckName;
+                        matchingNoteId = row.id;
+                    }
+                }
+                if (backMatches && !duplicateBack) {
+                    duplicateBack = true;
+                    if (!matchingDeckTitle) {
+                        matchingDeckTitle = deckName;
+                        matchingNoteId = row.id;
+                    }
+                }
+
+                if (duplicateFront && duplicateBack) {
+                    break;
+                }
+            } else if (params.cardType === "Cloze Deletion") {
+                const existingText = typeof parsed.text === "string" ? parsed.text.trim().toLowerCase() : "";
+                if (cleanFront && cleanFront === existingText) {
+                    duplicateFront = true;
+                    matchingDeckTitle = deckName;
+                    matchingNoteId = row.id;
+                    break;
+                }
+            }
+        } catch {}
+    }
+
+    return {
+        isDuplicate: duplicateFront || duplicateBack,
+        duplicateFront,
+        duplicateBack,
+        matchingDeckTitle,
+        matchingNoteId
+    };
+}

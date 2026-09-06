@@ -180,27 +180,6 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
             await db.execAsync("ALTER TABLE review_logs ADD COLUMN review_duration INTEGER DEFAULT 0;");
         } catch (e) {}
 
-        const cols = [
-            "show_course_background INTEGER DEFAULT 1",
-            "show_next_repetition_days INTEGER DEFAULT 1",
-            "card_sort_order TEXT DEFAULT 'course'",
-            "keep_screen_on INTEGER DEFAULT 0",
-            "day_cutoff_hours INTEGER DEFAULT 4",
-            "auto_sync INTEGER DEFAULT 1",
-            "sync_metered INTEGER DEFAULT 0",
-            "network_timeout_sec INTEGER DEFAULT 15",
-            "font_scale REAL DEFAULT 1.0",
-            "answer_button_size TEXT DEFAULT 'normal'",
-            "username TEXT DEFAULT 'Learner'",
-            "email TEXT DEFAULT 'user@example.com'"
-        ];
-
-        for (const col of cols) {
-            try {
-                await db.execAsync(`ALTER TABLE app_settings ADD COLUMN ${col};`);
-            } catch (e) {}
-        }
-
         try {
             await db.execAsync("ALTER TABLE cards ADD COLUMN shared_card_id TEXT DEFAULT NULL;");
         } catch (e) {}
@@ -214,14 +193,33 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
         await db.execAsync("PRAGMA user_version = 8;");
     }
 
+    const appSettingsCols = [
+        "show_course_background INTEGER DEFAULT 1",
+        "show_next_repetition_days INTEGER DEFAULT 1",
+        "card_sort_order TEXT DEFAULT 'course'",
+        "keep_screen_on INTEGER DEFAULT 0",
+        "day_cutoff_hours INTEGER DEFAULT 4",
+        "auto_sync INTEGER DEFAULT 1",
+        "sync_metered INTEGER DEFAULT 0",
+        "network_timeout_sec INTEGER DEFAULT 15",
+        "font_scale REAL DEFAULT 1.0",
+        "answer_button_size TEXT DEFAULT 'normal'",
+        "username TEXT DEFAULT 'Learner'",
+        "email TEXT DEFAULT 'user@example.com'",
+        "auth_token TEXT DEFAULT ''"
+    ];
+
+    for (const col of appSettingsCols) {
+        try {
+            await db.execAsync(`ALTER TABLE app_settings ADD COLUMN ${col};`);
+        } catch (e) {}
+    }
+
     try {
         await db.execAsync("ALTER TABLE decks ADD COLUMN description TEXT DEFAULT '';");
     } catch (e) {}
     try {
         await db.execAsync("ALTER TABLE cards ADD COLUMN shared_card_id TEXT DEFAULT NULL;");
-    } catch (e) {}
-    try {
-        await db.execAsync("ALTER TABLE app_settings ADD COLUMN auth_token TEXT DEFAULT '';");
     } catch (e) {}
 
     await db.execAsync(`

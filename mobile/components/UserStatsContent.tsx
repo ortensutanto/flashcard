@@ -13,10 +13,13 @@ import {
     getUserGlobalStatsLocal,
     UserGlobalStats
 } from "../db/helpers/user-stats";
+import { useAppSettings } from "../db/helpers/app-settings-context";
+import { getBadgeData, evaluateBadges, BadgeItem } from "../db/helpers/badges";
 import { CalendarHeatmap } from "./charts/CalendarHeatmap";
 import { DonutChart } from "./charts/DonutChart";
 import { BarChart, BarChartItem } from "./charts/BarChart";
 import { HistogramChart } from "./charts/HistogramChart";
+import { DailyStreakProgressCard } from "./DailyStreakProgressCard";
 
 interface UserStatsContentProps {
     paddingBottom?: number;
@@ -24,15 +27,21 @@ interface UserStatsContentProps {
 
 export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBottom = 100 }) => {
     const db = useSQLiteContext();
+    const { t } = useAppSettings();
     const [stats, setStats] = useState<UserGlobalStats | null>(null);
+    const [badges, setBadges] = useState<BadgeItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [forecastRangeDays, setForecastRangeDays] = useState<number>(14);
 
     const loadStats = useCallback(async () => {
         try {
-            const data = await getUserGlobalStatsLocal(db, forecastRangeDays);
+            const [data, badgeData] = await Promise.all([
+                getUserGlobalStatsLocal(db, forecastRangeDays),
+                getBadgeData(db)
+            ]);
             setStats(data);
+            setBadges(evaluateBadges(badgeData));
         } catch (e) {
             console.error("Failed to load user stats:", e);
         } finally {
@@ -61,10 +70,6 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
         );
     }
 
-    const goalProgressPct = stats
-        ? Math.min(100, Math.round((stats.todayReviewsCount / stats.dailyGoalCards) * 100))
-        : 0;
-
     const hourlyBarItems: BarChartItem[] = stats
         ? stats.hourlyStats.map((h) => ({
               label: h.label,
@@ -92,54 +97,141 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
         >
             {stats && (
                 <>
-                    {/* <View className="bg-blue-900 rounded-3xl p-6 mb-6 shadow-md border border-blue-800">
-                        <Text className="text-blue-200 text-xs font-black uppercase tracking-widest mb-1">
-                            Retained Knowledge
-                        </Text>
-                        <Text className="text-white text-3xl font-black mb-1">
-                            {stats.totalRememberedFacts.toLocaleString()} Facts
-                        </Text>
-                        <Text className="text-blue-200/80 text-xs font-semibold mb-5">
-                            Active remembered facts ($\sum R$) across collection
-                        </Text>
+                    <DailyStreakProgressCard
+                        currentStreak={stats.currentStreak}
+                        todayReviewsCount={stats.todayReviewsCount}
+                        dueTodayCards={stats.dueTodayCards}
+                        className="mb-6"
+                    />
 
-                        <View className="flex-row gap-3">
-                            <View className="bg-white/10 p-3.5 rounded-2xl flex-1 border border-white/10">
-                                <View className="flex-row items-center gap-1.5 mb-1">
-                                    <Ionicons name="flame" size={18} color="#f97316" />
-                                    <Text className="text-white font-black text-base">
-                                        {stats.currentStreak} Days
-                                    </Text>
-                                </View>
-                                <Text className="text-blue-200 text-[10px] font-bold uppercase">Current Streak</Text>
-                            </View>
-
-                            <View className="bg-white/10 p-3.5 rounded-2xl flex-1 border border-white/10">
-                                <View className="flex-row items-center gap-1.5 mb-1">
-                                    <Ionicons name="trophy" size={18} color="#eab308" />
-                                    <Text className="text-white font-black text-base">
-                                        {stats.longestStreak} Days
-                                    </Text>
-                                </View>
-                                <Text className="text-blue-200 text-[10px] font-bold uppercase">Best Streak</Text>
-                            </View>
-                        </View>
-
-                        <View className="mt-5 pt-4 border-t border-blue-800">
-                            <View className="flex-row justify-between items-center mb-2">
-                                <Text className="text-blue-100 text-xs font-bold">
-                                    Today's Goal: {stats.todayReviewsCount} / {stats.dailyGoalCards} cards
+                    <View className="flex-row gap-3 mb-6">
+                        <View className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xs flex-1">
+                            <View className="flex-row items-center gap-1.5 mb-1">
+                                <Ionicons name="flame" size={18} color="#f97316" />
+                                <Text className="text-gray-900 dark:text-white font-black text-lg">
+                                    {stats.currentStreak}
                                 </Text>
-                                <Text className="text-blue-200 text-xs font-black">{goalProgressPct}%</Text>
                             </View>
-                            <View className="w-full h-2.5 bg-blue-950 rounded-full overflow-hidden">
-                                <View
-                                    style={{ width: `${goalProgressPct}%` }}
-                                    className="h-full bg-emerald-400 rounded-full"
-                                />
+                            <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">
+                                Current Streak
+                            </Text>
+                        </View>
+
+                        <View className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xs flex-1">
+                            <View className="flex-row items-center gap-1.5 mb-1">
+                                <Ionicons name="trophy" size={18} color="#eab308" />
+                                <Text className="text-gray-900 dark:text-white font-black text-lg">
+                                    {stats.longestStreak}
+                                </Text>
+                            </View>
+                            <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">
+                                Best Streak
+                            </Text>
+                        </View>
+
+                        <View className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xs flex-1">
+                            <View className="flex-row items-center gap-1.5 mb-1">
+                                <Ionicons name="ribbon-outline" size={18} color="#3b82f6" />
+                                <Text className="text-gray-900 dark:text-white font-black text-lg">
+                                    {stats.totalRememberedFacts.toLocaleString()}
+                                </Text>
+                            </View>
+                            <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">
+                                Facts Retained
+                            </Text>
+                        </View>
+                    </View>
+
+                    <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
+                        <View className="flex-row justify-between items-center mb-4">
+                            <View className="flex-row items-center gap-2">
+                                <Ionicons name="trophy" size={20} color="#eab308" />
+                                <Text className="text-gray-900 dark:text-white text-base font-black">
+                                    {t("notifications.badges")}
+                                </Text>
+                            </View>
+                            <View className="bg-amber-100 dark:bg-amber-950/60 px-2.5 py-1 rounded-full border border-amber-200 dark:border-amber-900">
+                                <Text className="text-amber-800 dark:text-amber-300 text-xs font-black">
+                                    {badges.filter((b) => b.unlocked).length}/{badges.length}
+                                </Text>
                             </View>
                         </View>
-                    </View> */}
+
+                        <View className="gap-3">
+                            {badges.map((badge) => {
+                                const isStreak = badge.id === "streak_master";
+                                const isRetention = badge.id === "retention_legend";
+
+                                const iconBg = badge.unlocked
+                                    ? isStreak
+                                        ? "bg-orange-100 dark:bg-orange-950/60"
+                                        : isRetention
+                                            ? "bg-emerald-100 dark:bg-emerald-950/60"
+                                            : "bg-blue-100 dark:bg-blue-950/60"
+                                    : "bg-gray-100 dark:bg-gray-800";
+
+                                const iconColor = badge.unlocked
+                                    ? isStreak
+                                        ? "#ea580c"
+                                        : isRetention
+                                            ? "#059669"
+                                            : "#2563eb"
+                                    : "#9ca3af";
+
+                                return (
+                                    <View
+                                        key={badge.id}
+                                        className={`p-3.5 rounded-2xl border flex-row items-center justify-between ${
+                                            badge.unlocked
+                                                ? "bg-emerald-50/30 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/40"
+                                                : "bg-gray-50/60 dark:bg-gray-800/40 border-gray-100 dark:border-gray-800 opacity-75"
+                                        }`}
+                                    >
+                                        <View className="flex-row items-center flex-1 mr-3">
+                                            <View className={`p-2.5 rounded-xl mr-3 ${iconBg}`}>
+                                                <Ionicons
+                                                    name={badge.iconName}
+                                                    size={20}
+                                                    color={iconColor}
+                                                />
+                                            </View>
+                                            <View className="flex-1">
+                                                <Text className="text-gray-900 dark:text-white font-bold text-sm">
+                                                    {t(badge.titleKey)}
+                                                </Text>
+                                                <Text className="text-gray-500 dark:text-gray-400 text-xs mt-0.5">
+                                                    {t(badge.descKey)}
+                                                </Text>
+                                                <Text className="text-xs font-semibold text-gray-700 dark:text-gray-300 mt-1">
+                                                    {badge.displayProgress}
+                                                </Text>
+                                            </View>
+                                        </View>
+
+                                        <View
+                                            className={`px-2.5 py-1 rounded-full ${
+                                                badge.unlocked
+                                                    ? "bg-emerald-100 dark:bg-emerald-900/50"
+                                                    : "bg-gray-200 dark:bg-gray-700"
+                                            }`}
+                                        >
+                                            <Text
+                                                className={`text-[10px] font-bold ${
+                                                    badge.unlocked
+                                                        ? "text-emerald-800 dark:text-emerald-200"
+                                                        : "text-gray-600 dark:text-gray-400"
+                                                }`}
+                                            >
+                                                {badge.unlocked
+                                                    ? t("notifications.unlocked")
+                                                    : t("notifications.locked")}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                );
+                            })}
+                        </View>
+                    </View>
 
                     <CalendarHeatmap
                         days={stats.heatmapDays}
@@ -149,39 +241,36 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
 
                     <DonutChart data={stats.cardStateDist} />
 
-                    <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs flex-row justify-between items-center">
-                        <View>
-                            <Text className="text-gray-900 dark:text-white text-xs font-black uppercase tracking-wider mb-1">
-                                True Retention Rate
+                    <View className="flex-row gap-3 mb-6">
+                        <View className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xs flex-1">
+                            <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-black uppercase tracking-wider mb-2">
+                                True Retention
                             </Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs">
-                                Mature cards first-attempt recall
+                            <View className="flex-row items-center gap-2">
+                                <Ionicons name="shield-checkmark" size={18} color="#10b981" />
+                                <Text className="text-emerald-700 dark:text-emerald-300 text-2xl font-black">
+                                    {stats.trueRetentionRate !== null ? `${stats.trueRetentionRate}%` : "N/A"}
+                                </Text>
+                            </View>
+                            <Text className="text-gray-400 dark:text-gray-500 text-[10px] mt-1">
+                                First-attempt recall
                             </Text>
                         </View>
-                        <View className="bg-emerald-50 dark:bg-emerald-950/60 px-4 py-2 rounded-2xl border border-emerald-200 dark:border-emerald-900">
-                            <Text className="text-emerald-700 dark:text-emerald-300 text-xl font-black">
-                                {stats.trueRetentionRate !== null ? `${stats.trueRetentionRate}%` : "N/A"}
-                            </Text>
-                        </View>
-                    </View>
 
-                    <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs flex-row justify-between items-center">
-                        <View className="flex-row items-center gap-3">
-                            <View className="bg-rose-100 dark:bg-rose-950/60 p-2.5 rounded-2xl border border-rose-200 dark:border-rose-900">
-                                <Ionicons name="bug" size={20} color="#e11d48" />
-                            </View>
-                            <View>
-                                <Text className="text-gray-900 dark:text-white text-sm font-black">
-                                    Problem Cards (Leeches)
-                                </Text>
-                                <Text className="text-gray-400 dark:text-gray-500 text-xs">
-                                    High lapse rate cards
+                        <View className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xs flex-1">
+                            <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-black uppercase tracking-wider mb-2">
+                                Leech Cards
+                            </Text>
+                            <View className="flex-row items-center gap-2">
+                                <Ionicons name="bug" size={18} color="#e11d48" />
+                                <Text className="text-rose-600 dark:text-rose-400 text-2xl font-black">
+                                    {stats.leechCount}
                                 </Text>
                             </View>
+                            <Text className="text-gray-400 dark:text-gray-500 text-[10px] mt-1">
+                                High lapse rate
+                            </Text>
                         </View>
-                        <Text className="text-rose-600 dark:text-rose-400 text-2xl font-black">
-                            {stats.leechCount}
-                        </Text>
                     </View>
 
                     <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">

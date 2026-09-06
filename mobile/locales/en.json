@@ -11,9 +11,7 @@
         "appearance": "Appearance",
         "appearance_sub": "Dark mode, themes",
         "synchronization": "Synchronization",
-        "sync_sub": "Auto sync, metered data, network",
-        "accessibility": "Accessibility",
-        "accessibility_sub": "Font zoom, button sizes"
+        "sync_sub": "Auto sync, metered data, network"
     },
     "profile": {
         "title": "Profile & Accounts",
@@ -88,9 +86,6 @@
     },
     "learning": {
         "title": "Learning Setting",
-        "show_background": "Show the background in courses and dialogues",
-        "show_next_rep": "Show the number of days until the next repetition",
-        "ai_assistant": "AI Assistant",
         "sort_repetitions_by": "Sort repetitions by:",
         "order_in_course": "order in the course",
         "random_order": "random order",
@@ -107,19 +102,40 @@
         "metered_sub": "Allow syncing over cellular mobile data",
         "sync_status": "Synchronization Status",
         "status_connected": "Connected & Synced",
+        "status_syncing": "Syncing...",
+        "status_guest": "Sign in to enable sync",
+        "status_pending": "changes pending upload",
+        "status_error": "Sync Error",
+        "sync_now": "Sync Now",
+        "offline_warning": "Cannot sync while offline.",
+        "metered_warning": "Sync on cellular data is disabled in settings.",
         "network_timeout": "Network Timeout",
-        "timeout_sub": "Seconds before request aborts"
+        "timeout_sub": "Seconds before request aborts",
+        "sync_disabled_hint": "Please sign in to enable synchronization."
     },
     "notifications": {
         "title": "Notifications & Goals",
         "daily_goal": "Daily Review Target Goal",
         "daily_goal_sub": "cards per day",
+        "today_progress": "Today's Progress",
+        "cards_reviewed": "{count} of {goal} cards reviewed",
         "study_reminder": "Daily Study Reminder",
         "reminder_time": "Reminder Time",
+        "enable_reminder": "Enable Reminder",
+        "permission_denied_title": "Permission Required",
+        "permission_denied_msg": "Notification permission was denied. Please enable notifications in device settings.",
         "badges": "Achievement Badges",
+        "achievements": "Achievements",
         "streak_master": "Streak Master",
+        "streak_master_desc": "Reach a 7-day study streak",
         "retention_legend": "Retention Legend",
-        "deck_builder": "Deck Builder"
+        "retention_legend_desc": "Maintain 90%+ retention (min. 20 reviews)",
+        "deck_builder": "Deck Builder",
+        "deck_builder_desc": "Create at least 3 decks",
+        "locked": "Locked",
+        "unlocked": "Unlocked",
+        "study_reminder_notification_title": "Time to Study!",
+        "study_reminder_notification_body": "Keep your streak alive with a quick flashcard session."
     },
     "appearance": {
         "title": "Appearance",
@@ -128,13 +144,27 @@
         "dark": "Dark",
         "system": "Follow System"
     },
-    "accessibility": {
-        "title": "Accessibility",
-        "font_scale": "General Font Zoom Scale",
-        "button_size": "Review Answer Button Size",
-        "btn_normal": "Normal",
-        "btn_large": "Large",
-        "btn_xlarge": "Extra Large"
+    "home": {
+        "days_streak": "{count} Days Streak",
+        "day_streak": "{count} Day Streak",
+        "daily_progress_bar": "Daily Progress Bar"
+    },
+    "duplicate": {
+        "duplicate_card": "Duplicate Card Detected",
+        "duplicate_front": "Duplicate Front Detected",
+        "duplicate_back": "Duplicate Back Detected",
+        "duplicate_front_desc": "A card with this question/front already exists in \"{deck}\".",
+        "duplicate_back_desc": "A card with this answer/back already exists in \"{deck}\".",
+        "duplicate_both_desc": "A card with the exact same front and back already exists in \"{deck}\".",
+        "duplicate_badge_front": "Duplicate Front",
+        "duplicate_badge_back": "Duplicate Back",
+        "save_warning_title": "Duplicate Card Detected",
+        "save_warning_msg": "A card with the same {field} already exists in \"{deck}\". Save anyway?",
+        "save_anyway": "Save Anyway",
+        "cancel": "Cancel",
+        "field_front": "front",
+        "field_back": "back",
+        "field_content": "front and back"
     },
     "tabs": {
         "home": "Home",

@@ -1,6 +1,7 @@
 import { SQLiteDatabase } from "expo-sqlite";
 import * as Crypto from "expo-crypto";
 import { Deck } from "../../types";
+import { getRolloverTimestamp, getDayCutoffHours } from "./rollover";
 
 export async function createDeckLocal(db: SQLiteDatabase, title: string, description: string = ""): Promise<Deck> {
   const id = Crypto.randomUUID();
@@ -85,14 +86,7 @@ export interface DeckOptionsData {
     lastExtraDate: number;
 }
 
-export function getRolloverTimestampForDecks(now: Date = new Date(), rolloverHour: number = 4): number {
-    const d = new Date(now);
-    if (d.getHours() < rolloverHour) {
-        d.setDate(d.getDate() - 1);
-    }
-    d.setHours(rolloverHour, 0, 0, 0);
-    return d.getTime();
-}
+export const getRolloverTimestampForDecks = getRolloverTimestamp;
 
 export async function resolveCanonicalDeckId(db: SQLiteDatabase, deckId: string): Promise<string> {
     const row = await db.getFirstAsync<any>(
@@ -102,8 +96,13 @@ export async function resolveCanonicalDeckId(db: SQLiteDatabase, deckId: string)
     return row ? row.id : deckId;
 }
 
-export async function getDeckOptionsLocal(db: SQLiteDatabase, deckId: string): Promise<DeckOptionsData> {
+export async function getDeckOptionsLocal(
+    db: SQLiteDatabase,
+    deckId: string,
+    rolloverHour?: number
+): Promise<DeckOptionsData> {
     const canonicalId = await resolveCanonicalDeckId(db, deckId);
+    const resolvedRolloverHour = rolloverHour ?? (await getDayCutoffHours(db));
 
     await db.execAsync(
         "CREATE TABLE IF NOT EXISTS deck_options (" +
@@ -123,7 +122,7 @@ export async function getDeckOptionsLocal(db: SQLiteDatabase, deckId: string): P
         [canonicalId]
     );
 
-    const todayRollover = getRolloverTimestampForDecks();
+    const todayRollover = getRolloverTimestamp(new Date(), resolvedRolloverHour);
 
     if (!row) {
         return {
@@ -150,16 +149,21 @@ export async function getDeckOptionsLocal(db: SQLiteDatabase, deckId: string): P
     };
 }
 
-export async function saveDeckOptionsLocal(db: SQLiteDatabase, deckId: string, options: Partial<DeckOptionsData>): Promise<void> {
+export async function saveDeckOptionsLocal(
+    db: SQLiteDatabase,
+    deckId: string,
+    options: Partial<DeckOptionsData>
+): Promise<void> {
     const canonicalId = await resolveCanonicalDeckId(db, deckId);
     const now = Date.now();
-    const current = await getDeckOptionsLocal(db, canonicalId);
+    const cutoffHour = await getDayCutoffHours(db);
+    const current = await getDeckOptionsLocal(db, canonicalId, cutoffHour);
     const ignoreVal = (options.newCardsIgnoreReviewLimit ?? current.newCardsIgnoreReviewLimit) ? 1 : 0;
     const newCards = options.newCardsPerDay ?? current.newCardsPerDay;
     const reviews = options.reviewsPerDay ?? current.reviewsPerDay;
     const extraNew = options.extraNewToday ?? current.extraNewToday;
     const extraReview = options.extraReviewToday ?? current.extraReviewToday;
-    const lastDate = options.lastExtraDate ?? getRolloverTimestampForDecks();
+    const lastDate = options.lastExtraDate ?? getRolloverTimestamp(new Date(), cutoffHour);
 
     await db.runAsync(
         "INSERT INTO deck_options (deck_id, new_cards_per_day, reviews_per_day, new_cards_ignore_review_limit, extra_new_today, extra_review_today, last_extra_date, updated_at, is_deleted, is_dirty) " +
@@ -184,8 +188,9 @@ export async function increaseTodayLimitsLocal(
     addExtraNew: number,
     addExtraReview: number
 ): Promise<void> {
-    const current = await getDeckOptionsLocal(db, deckId);
-    const todayRollover = getRolloverTimestampForDecks();
+    const cutoffHour = await getDayCutoffHours(db);
+    const current = await getDeckOptionsLocal(db, deckId, cutoffHour);
+    const todayRollover = getRolloverTimestamp(new Date(), cutoffHour);
 
     await saveDeckOptionsLocal(db, deckId, {
         extraNewToday: current.extraNewToday + addExtraNew,

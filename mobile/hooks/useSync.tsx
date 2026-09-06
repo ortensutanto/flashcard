@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { AppState, Alert } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
+import * as Network from "expo-network";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import {
     getPendingUploadCounts,
@@ -20,7 +22,8 @@ interface SyncContextValue {
     lastError: string | null;
     isPanelOpen: boolean;
     setIsPanelOpen: (open: boolean) => void;
-    syncNow: () => Promise<void>;
+    syncNow: (isAuto?: boolean) => Promise<void>;
+    triggerAutoSync: () => Promise<void>;
     importUpdates: () => Promise<void>;
     refreshStatus: () => Promise<void>;
 }
@@ -42,13 +45,14 @@ const SyncContext = createContext<SyncContextValue>({
     isPanelOpen: false,
     setIsPanelOpen: () => {},
     syncNow: async () => {},
+    triggerAutoSync: async () => {},
     importUpdates: async () => {},
     refreshStatus: async () => {}
 });
 
 export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const db = useSQLiteContext();
-    const { settings } = useAppSettings();
+    const { settings, t } = useAppSettings();
 
     const [syncState, setSyncState] = useState<SyncStatusState>("idle");
     const [pendingCounts, setPendingCounts] = useState<PendingUploadCounts>(defaultPending);
@@ -56,6 +60,9 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
     const [lastError, setLastError] = useState<string | null>(null);
     const [isPanelOpen, setIsPanelOpen] = useState<boolean>(false);
+
+    const isSyncingRef = useRef(false);
+    const isInitialMountRef = useRef(true);
 
     const refreshStatus = useCallback(async () => {
         try {
@@ -74,7 +81,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
             if (settings.authToken) {
                 try {
-                    const cloudStatus = await fetchSyncStatus(settings.authToken);
+                    const cloudStatus = await fetchSyncStatus(settings.authToken, settings.networkTimeoutSec);
                     const cloudUpdates = await getCloudUpdatesCount(db, cloudStatus);
                     setCloudUpdatesCount(cloudUpdates);
                 } catch (e) {}
@@ -82,47 +89,112 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setCloudUpdatesCount(0);
             }
         } catch (e) {}
-    }, [db, settings.authToken]);
+    }, [db, settings.authToken, settings.networkTimeoutSec]);
 
     useEffect(() => {
         refreshStatus();
     }, [refreshStatus]);
 
-    const syncNow = async () => {
+    const syncNow = useCallback(async (isAuto: boolean = false) => {
         if (!settings.authToken) {
             return;
         }
 
+        if (isSyncingRef.current) {
+            return;
+        }
+
+        try {
+            const netState = await Network.getNetworkStateAsync();
+            if (!netState.isConnected || netState.isInternetReachable === false) {
+                if (!isAuto) {
+                    Alert.alert(t("sync.title"), t("sync.offline_warning"));
+                }
+                return;
+            }
+
+            if (!settings.syncMetered && netState.type === Network.NetworkStateType.CELLULAR) {
+                if (!isAuto) {
+                    Alert.alert(t("sync.title"), t("sync.metered_warning"));
+                }
+                return;
+            }
+        } catch (e) {
+            if (!isAuto) {
+                Alert.alert(t("sync.title"), t("sync.offline_warning"));
+            }
+            return;
+        }
+
+        isSyncingRef.current = true;
         setSyncState("syncing");
         setLastError(null);
 
         try {
-            await executeFullSync(db, settings.authToken);
+            await executeFullSync(db, settings.authToken, settings.networkTimeoutSec);
             setSyncState("idle");
             await refreshStatus();
         } catch (e: any) {
             setSyncState("error");
             setLastError(e.message || "Sync failed");
             await refreshStatus();
+        } finally {
+            isSyncingRef.current = false;
         }
-    };
+    }, [db, settings.authToken, settings.syncMetered, settings.networkTimeoutSec, refreshStatus, t]);
+
+    const triggerAutoSync = useCallback(async () => {
+        if (settings.autoSync && settings.authToken) {
+            await syncNow(true);
+        }
+    }, [settings.autoSync, settings.authToken, syncNow]);
+
+    useEffect(() => {
+        const subscription = AppState.addEventListener("change", (nextAppState) => {
+            if (nextAppState === "active") {
+                if (isInitialMountRef.current) {
+                    isInitialMountRef.current = false;
+                    return;
+                }
+                if (settings.autoSync && settings.authToken) {
+                    syncNow(true);
+                }
+            }
+        });
+
+        const timer = setTimeout(() => {
+            isInitialMountRef.current = false;
+        }, 1000);
+
+        return () => {
+            subscription.remove();
+            clearTimeout(timer);
+        };
+    }, [settings.autoSync, settings.authToken, syncNow]);
 
     const importUpdates = async () => {
         if (!settings.authToken) {
             return;
         }
 
+        if (isSyncingRef.current) {
+            return;
+        }
+
+        isSyncingRef.current = true;
         setSyncState("syncing");
         setLastError(null);
 
         try {
-            await runSyncPull(db, settings.authToken);
+            await runSyncPull(db, settings.authToken, settings.networkTimeoutSec);
             setSyncState("idle");
             await refreshStatus();
         } catch (e: any) {
             setSyncState("error");
             setLastError(e.message || "Import failed");
             await refreshStatus();
+        } finally {
+            isSyncingRef.current = false;
         }
     };
 
@@ -137,6 +209,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 isPanelOpen,
                 setIsPanelOpen,
                 syncNow,
+                triggerAutoSync,
                 importUpdates,
                 refreshStatus
             }}

@@ -25,6 +25,9 @@ import { submitReviewLocal } from "../db/helpers/reviews";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "../components/CardViewers";
 import { CardInfoModal } from "../components/CardInfoModal";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { useAppSettings } from "../db/helpers/app-settings-context";
+import { useSync } from "../hooks/useSync";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -44,6 +47,8 @@ export default function ReviewScreen() {
   const { deckId, deckTitle, noReschedule } = useLocalSearchParams<{ deckId: string; deckTitle: string; noReschedule?: string }>();
   const db = useSQLiteContext();
   const f = fsrs();
+  const { settings } = useAppSettings();
+  const { triggerAutoSync } = useSync();
 
   const [cards, setCards] = useState<Card[]>([]);
   const [initialTotalCards, setInitialTotalCards] = useState<number>(0);
@@ -57,6 +62,25 @@ export default function ReviewScreen() {
   const router = useRouter();
 
   useEffect(() => {
+    if (!loading && cards.length > 0 && currentIndex >= cards.length) {
+      if (settings.autoSync && settings.authToken) {
+        triggerAutoSync().catch(() => {});
+      }
+    }
+  }, [loading, cards.length, currentIndex, settings.autoSync, settings.authToken, triggerAutoSync]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (settings.keepScreenOn) {
+        activateKeepAwakeAsync("review-screen").catch(() => {});
+      }
+      return () => {
+        deactivateKeepAwake("review-screen").catch(() => {});
+      };
+    }, [settings.keepScreenOn])
+  );
+
+  useEffect(() => {
     setCardStartTime(Date.now());
   }, [currentIndex]);
 
@@ -64,12 +88,19 @@ export default function ReviewScreen() {
     const subscription = AppState.addEventListener("change", (nextAppState) => {
       if (nextAppState === "active") {
         setCardStartTime(Date.now());
+        if (settings.keepScreenOn) {
+          activateKeepAwakeAsync("review-screen").catch(() => {});
+        }
+      } else {
+        if (settings.keepScreenOn) {
+          deactivateKeepAwake("review-screen").catch(() => {});
+        }
       }
     });
     return () => {
       subscription.remove();
     };
-  }, []);
+  }, [settings.keepScreenOn]);
 
   useEffect(() => {
     navigation.setOptions({
@@ -90,7 +121,10 @@ export default function ReviewScreen() {
       async function loadCards() {
         try {
           if (deckId) {
-            const res = await getDeckQueueLocal(db, deckId);
+            const res = await getDeckQueueLocal(db, deckId, {
+              dayCutoffHours: settings.dayCutoffHours,
+              cardSortOrder: settings.cardSortOrder
+            });
             if (res.queue.length === 0) {
               if (deckId === "custom_study_deck") {
                 Alert.alert(
@@ -118,7 +152,7 @@ export default function ReviewScreen() {
         }
       }
       loadCards();
-    }, [db, deckId, deckTitle])
+    }, [db, deckId, deckTitle, settings.dayCutoffHours, settings.cardSortOrder])
   );
 
   const uniqueCardsSeen = useMemo(() => {
@@ -168,7 +202,7 @@ export default function ReviewScreen() {
     lapses: currentCard.lapses,
     state: currentCard.state,
     last_review: currentCard.lastReview,
-    learning_steps: 0,
+    learning_steps: currentCard.learningSteps ?? 0,
   };
 
   const repeatResult = f.repeat(fsrsCard, new Date()) as any;
@@ -188,9 +222,10 @@ export default function ReviewScreen() {
       await submitReviewLocal(db, currentCard, scheduledResult.card, rating, isReschedule, reviewDuration);
 
       const dueMs = scheduledResult.card.due ? new Date(scheduledResult.card.due).getTime() - Date.now() : 0;
-      const isShortStep = rating === Rating.Again || dueMs <= 5 * 60 * 1000;
+      const diffHrs = Math.round(dueMs / 1000 / 60 / 60);
+      const isUnderOneDay = scheduledResult.card.scheduled_days < 1 || diffHrs < 24;
 
-      if (isShortStep) {
+      if (isUnderOneDay) {
         const updatedCard: Card = {
           ...currentCard,
           due: new Date(scheduledResult.card.due),
@@ -201,6 +236,7 @@ export default function ReviewScreen() {
           reps: scheduledResult.card.reps,
           lapses: scheduledResult.card.lapses,
           state: scheduledResult.card.state,
+          learningSteps: scheduledResult.card.learning_steps,
           lastReview: scheduledResult.card.last_review ? new Date(scheduledResult.card.last_review) : undefined
         };
 

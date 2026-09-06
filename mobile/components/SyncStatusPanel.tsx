@@ -162,7 +162,7 @@ export const SyncStatusPanel: React.FC = () => {
 
                         {isSignedIn ? (
                             <TouchableOpacity
-                                onPress={syncNow}
+                                onPress={() => syncNow()}
                                 disabled={syncState === "syncing"}
                                 activeOpacity={0.85}
                                 className="bg-blue-800 py-3.5 rounded-2xl items-center justify-center flex-row gap-2 shadow-xs"

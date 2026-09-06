@@ -1,4 +1,6 @@
 import { SQLiteDatabase } from "expo-sqlite";
+import { getRolloverTimestamp, getDayCutoffHours } from "./rollover";
+import { getGlobalDueCountsLocal } from "./queue";
 
 export interface HeatmapDay {
     dateStr: string;
@@ -47,6 +49,7 @@ export interface UserGlobalStats {
     longestStreak: number;
     todayReviewsCount: number;
     dailyGoalCards: number;
+    dueTodayCards: number;
     heatmapDays: HeatmapDay[];
     cardStateDist: CardStateDistributionData;
     leechCount: number;
@@ -93,14 +96,12 @@ export async function getUserGlobalStatsLocal(
     );
     const totalRememberedFacts = Math.round(factsRow?.total_remembered_facts ?? 0);
 
-    const goalRow = await db.getFirstAsync<{ daily_goal_cards: number }>(
-        "SELECT daily_goal_cards FROM app_settings WHERE id = 1"
-    );
-    const dailyGoalCards = goalRow?.daily_goal_cards ?? 50;
+    const dayCutoffHours = await getDayCutoffHours(db);
+    const cutoffOffsetSec = dayCutoffHours * 3600;
 
     const heatmapRows = await db.getAllAsync<{ study_date: string; review_count: number }>(
         "SELECT " +
-        "  DATE(review / 1000, 'unixepoch', 'localtime') AS study_date, " +
+        `  DATE(review / 1000 - ${cutoffOffsetSec}, 'unixepoch', 'localtime') AS study_date, ` +
         "  COUNT(*) AS review_count " +
         "FROM review_logs " +
         "GROUP BY study_date " +
@@ -114,9 +115,11 @@ export async function getUserGlobalStatsLocal(
         }
     }
 
-    const today = new Date();
-    const todayStr = getLocalYMD(today);
-    const todayReviewsCount = dateMap.get(todayStr) ?? 0;
+    const rolloverTs = getRolloverTimestamp(new Date(), dayCutoffHours);
+    const studyDayDate = new Date(rolloverTs);
+    const todayStr = getLocalYMD(studyDayDate);
+    const globalCounts = await getGlobalDueCountsLocal(db, dayCutoffHours);
+    const todayReviewsCount = globalCounts.studiedToday;
 
     let currentStreak = 0;
     let longestStreak = 0;
@@ -144,11 +147,11 @@ export async function getUserGlobalStatsLocal(
             prevDate = curDate;
         }
 
-        const yesterday = new Date(today);
+        const yesterday = new Date(studyDayDate);
         yesterday.setDate(yesterday.getDate() - 1);
         const yesterdayStr = getLocalYMD(yesterday);
 
-        let checkDate = new Date(today);
+        let checkDate = new Date(studyDayDate);
         if (!dateMap.has(todayStr) && dateMap.has(yesterdayStr)) {
             checkDate = yesterday;
         }
@@ -160,7 +163,7 @@ export async function getUserGlobalStatsLocal(
     }
 
     const heatmapDays: HeatmapDay[] = [];
-    const startDate = new Date(today);
+    const startDate = new Date(studyDayDate);
     startDate.setDate(startDate.getDate() - 364);
 
     for (let i = 0; i < 365; i++) {
@@ -230,7 +233,7 @@ export async function getUserGlobalStatsLocal(
         "    card_id, " +
         "    rating, " +
         "    ROW_NUMBER() OVER (" +
-        "      PARTITION BY card_id, DATE(review / 1000, 'unixepoch', 'localtime') " +
+        `      PARTITION BY card_id, DATE(review / 1000 - ${cutoffOffsetSec}, 'unixepoch', 'localtime') ` +
         "      ORDER BY review ASC" +
         "    ) AS attempt_num " +
         "  FROM review_logs " +
@@ -307,12 +310,11 @@ export async function getUserGlobalStatsLocal(
         });
     }
 
-    const nowMs = Date.now();
-    const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const endTodayRolloverMs = rolloverTs + 86400000 - 1;
 
     const overdueRow = await db.getFirstAsync<{ cnt: number }>(
         "SELECT COUNT(*) as cnt FROM cards WHERE is_deleted = 0 AND state IN (1, 2, 3) AND due <= ?",
-        [nowMs]
+        [endTodayRolloverMs]
     );
 
     const forecastDays: ForecastItem[] = [];
@@ -324,10 +326,9 @@ export async function getUserGlobalStatsLocal(
     });
 
     for (let dayOffset = 1; dayOffset < forecastRangeDays; dayOffset++) {
-        const fDate = new Date(today);
-        fDate.setDate(fDate.getDate() + dayOffset);
-        const dayStartMs = new Date(fDate.getFullYear(), fDate.getMonth(), fDate.getDate()).getTime();
+        const dayStartMs = rolloverTs + dayOffset * 86400000;
         const dayEndMs = dayStartMs + 86400000 - 1;
+        const fDate = new Date(dayStartMs);
 
         const fRow = await db.getFirstAsync<{ cnt: number }>(
             "SELECT COUNT(*) as cnt FROM cards WHERE is_deleted = 0 AND state IN (1, 2, 3) AND due >= ? AND due <= ?",
@@ -395,7 +396,8 @@ export async function getUserGlobalStatsLocal(
         currentStreak,
         longestStreak,
         todayReviewsCount,
-        dailyGoalCards,
+        dailyGoalCards: globalCounts.totalDueToday,
+        dueTodayCards: globalCounts.totalDueToday,
         heatmapDays,
         cardStateDist,
         leechCount,
@@ -411,3 +413,65 @@ export async function getUserGlobalStatsLocal(
         difficultyBins
     };
 }
+
+export interface DailyProgressAndStreak {
+    currentStreak: number;
+    todayReviewsCount: number;
+    dailyGoalCards: number;
+    dueTodayCards: number;
+}
+
+export async function getUserDailyProgressAndStreak(
+    db: SQLiteDatabase
+): Promise<DailyProgressAndStreak> {
+    const dayCutoffHours = await getDayCutoffHours(db);
+    const cutoffOffsetSec = dayCutoffHours * 3600;
+
+    const globalCounts = await getGlobalDueCountsLocal(db, dayCutoffHours);
+
+    const heatmapRows = await db.getAllAsync<{ study_date: string; review_count: number }>(
+        "SELECT " +
+        `  DATE(review / 1000 - ${cutoffOffsetSec}, 'unixepoch', 'localtime') AS study_date, ` +
+        "  COUNT(*) AS review_count " +
+        "FROM review_logs " +
+        "GROUP BY study_date " +
+        "ORDER BY study_date ASC"
+    );
+
+    const dateMap = new Map<string, number>();
+    for (const r of heatmapRows) {
+        if (r.study_date) {
+            dateMap.set(r.study_date, r.review_count);
+        }
+    }
+
+    const rolloverTs = getRolloverTimestamp(new Date(), dayCutoffHours);
+    const studyDayDate = new Date(rolloverTs);
+    const todayStr = getLocalYMD(studyDayDate);
+    const todayReviewsCount = globalCounts.studiedToday;
+
+    let currentStreak = 0;
+    if (dateMap.size > 0) {
+        const yesterday = new Date(studyDayDate);
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = getLocalYMD(yesterday);
+
+        let checkDate = new Date(studyDayDate);
+        if (!dateMap.has(todayStr) && dateMap.has(yesterdayStr)) {
+            checkDate = yesterday;
+        }
+
+        while (dateMap.has(getLocalYMD(checkDate))) {
+            currentStreak += 1;
+            checkDate.setDate(checkDate.getDate() - 1);
+        }
+    }
+
+    return {
+        currentStreak,
+        todayReviewsCount,
+        dailyGoalCards: globalCounts.totalDueToday,
+        dueTodayCards: globalCounts.totalDueToday
+    };
+}
+

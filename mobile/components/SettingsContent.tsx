@@ -154,7 +154,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({ paddingBottom 
                 <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={() => router.push("/settings/sync" as any)}
-                    className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-3 shadow-xs flex-row justify-between items-center"
+                    className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs flex-row justify-between items-center"
                 >
                     <View className="flex-row items-center gap-3.5 flex-1 pr-2">
                         <View className="bg-teal-50 dark:bg-teal-950/60 p-3 rounded-2xl border border-teal-100 dark:border-teal-900">
@@ -166,27 +166,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({ paddingBottom 
                             </Text>
                             <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
                                 {t("settings.sync_sub")}
-                            </Text>
-                        </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={() => router.push("/settings/accessibility" as any)}
-                    className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs flex-row justify-between items-center"
-                >
-                    <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-                        <View className="bg-indigo-50 dark:bg-indigo-950/60 p-3 rounded-2xl border border-indigo-100 dark:border-indigo-900">
-                            <Ionicons name="body-outline" size={24} color="#6366f1" />
-                        </View>
-                        <View className="flex-1">
-                            <Text className="text-gray-900 dark:text-white text-base font-extrabold">
-                                {t("settings.accessibility")}
-                            </Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
-                                {t("settings.accessibility_sub")}
                             </Text>
                         </View>
                     </View>

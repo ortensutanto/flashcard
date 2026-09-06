@@ -1,11 +1,27 @@
 import "../global.css";
 
+import { useEffect } from "react";
 import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import { initializeDatabase } from "@/db/schema";
-import { AppSettingsProvider } from "@/db/helpers/app-settings-context";
+import { AppSettingsProvider, useAppSettings } from "@/db/helpers/app-settings-context";
 import { SyncProvider } from "@/hooks/useSync";
+import { initNotificationHandler, reconcileDailyReminder } from "@/services/notifications";
+
+function NotificationInitializer() {
+    const { settings } = useAppSettings();
+
+    useEffect(() => {
+        initNotificationHandler();
+    }, []);
+
+    useEffect(() => {
+        reconcileDailyReminder(settings.studyReminderEnabled, settings.studyReminderTime);
+    }, [settings.studyReminderEnabled, settings.studyReminderTime]);
+
+    return null;
+}
 
 function RootStack() {
     const { colorScheme } = useColorScheme();
@@ -45,6 +61,7 @@ export default function RootLayout() {
         >
             <AppSettingsProvider>
                 <SyncProvider>
+                    <NotificationInitializer />
                     <RootStack />
                 </SyncProvider>
             </AppSettingsProvider>

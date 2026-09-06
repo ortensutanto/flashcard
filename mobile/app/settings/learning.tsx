@@ -26,42 +26,6 @@ export default function LearningSettingsScreen() {
 
             <ScrollView className="flex-1 px-5 pt-4" showsVerticalScrollIndicator={false}>
                 <View className="bg-white p-5 rounded-3xl border border-gray-100 mb-5 shadow-xs">
-                    <View className="flex-row justify-between items-center py-2.5 border-b border-gray-100">
-                        <Text className="text-gray-900 text-base font-extrabold flex-1 pr-4">
-                            {t("learning.show_background")}
-                        </Text>
-                        <Switch
-                            value={settings.showCourseBackground}
-                            onValueChange={(val) => updateSettings({ showCourseBackground: val })}
-                            trackColor={{ false: "#e2e8f0", true: "#1e40af" }}
-                            thumbColor="#ffffff"
-                        />
-                    </View>
-
-                    <View className="flex-row justify-between items-center py-2.5 border-b border-gray-100">
-                        <Text className="text-gray-900 text-base font-extrabold flex-1 pr-4">
-                            {t("learning.show_next_rep")}
-                        </Text>
-                        <Switch
-                            value={settings.showNextRepetitionDays}
-                            onValueChange={(val) => updateSettings({ showNextRepetitionDays: val })}
-                            trackColor={{ false: "#e2e8f0", true: "#1e40af" }}
-                            thumbColor="#ffffff"
-                        />
-                    </View>
-
-                    <View className="flex-row justify-between items-center py-2.5 border-b border-gray-100">
-                        <Text className="text-gray-900 text-base font-extrabold flex-1 pr-4">
-                            {t("learning.ai_assistant")}
-                        </Text>
-                        <Switch
-                            value={settings.aiAssistantEnabled}
-                            onValueChange={(val) => updateSettings({ aiAssistantEnabled: val })}
-                            trackColor={{ false: "#e2e8f0", true: "#1e40af" }}
-                            thumbColor="#ffffff"
-                        />
-                    </View>
-
                     <View className="flex-row justify-between items-center py-2.5">
                         <Text className="text-gray-900 text-base font-extrabold flex-1 pr-4">
                             {t("learning.keep_screen_on")}

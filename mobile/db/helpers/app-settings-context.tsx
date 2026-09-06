@@ -19,6 +19,7 @@ export interface AppSettings {
     networkTimeoutSec: number;
     fontScale: number;
     answerButtonSize: "normal" | "large" | "xlarge";
+    studyReminderEnabled: boolean;
     studyReminderTime: string;
     username: string;
     email: string;
@@ -50,6 +51,7 @@ const defaultSettings: AppSettings = {
     networkTimeoutSec: 15,
     fontScale: 1.0,
     answerButtonSize: "normal",
+    studyReminderEnabled: false,
     studyReminderTime: "20:00",
     username: "",
     email: "",
@@ -117,6 +119,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     networkTimeoutSec: row.network_timeout_sec ?? 15,
                     fontScale: row.font_scale ?? 1.0,
                     answerButtonSize: row.answer_button_size ?? "normal",
+                    studyReminderEnabled: Boolean(row.study_reminder_enabled ?? 0),
                     studyReminderTime: row.study_reminder_time ?? "20:00",
                     username: currentName,
                     email: currentEmail,
@@ -155,6 +158,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 "network_timeout_sec = ?, " +
                 "font_scale = ?, " +
                 "answer_button_size = ?, " +
+                "study_reminder_enabled = ?, " +
                 "study_reminder_time = ?, " +
                 "username = ?, " +
                 "email = ?, " +
@@ -177,6 +181,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     updated.networkTimeoutSec,
                     updated.fontScale,
                     updated.answerButtonSize,
+                    updated.studyReminderEnabled ? 1 : 0,
                     updated.studyReminderTime,
                     updated.username,
                     updated.email,

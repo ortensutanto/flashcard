@@ -1,4 +1,5 @@
-import { saveCardLocal, getCardsLocal, updateNotePayloadLocal } from "@/db/helpers/cards";
+import { saveCardLocal, getCardsLocal, updateNotePayloadLocal, checkDuplicateCardLocal, DuplicateCheckResult } from "@/db/helpers/cards";
+import { useAppSettings } from "@/db/helpers/app-settings-context";
 import { getDecksLocal, createDeckLocal } from "@/db/helpers/decks";
 import { getTagsLocal, createTagLocal } from "@/db/helpers/tags";
 import { Stack, useLocalSearchParams, router } from "expo-router";
@@ -35,8 +36,20 @@ const ATTACHMENT_OPTIONS = [
     { label: "File / Other", icon: "attach-outline" as const },
 ];
 
+function isPowerPointFile(name?: string, type?: string): boolean {
+    const n = (name || "").toLowerCase();
+    const t = (type || "").toLowerCase();
+    return (
+        t === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ||
+        t === "application/vnd.ms-powerpoint" ||
+        n.endsWith(".pptx") ||
+        n.endsWith(".ppt")
+    );
+}
+
 const CreateCardPage = () => {
     const db = useSQLiteContext();
+    const { t } = useAppSettings();
     const { deckId, cardId } = useLocalSearchParams<{ deckId: string; cardId: string }>();
     const [deckTitle, setDeckTitle] = useState('');
     const [selectedDeckId, setSelectedDeckId] = useState(deckId || '');
@@ -61,6 +74,44 @@ const CreateCardPage = () => {
     const [qnaBack, setQnaBack] = useState('');
     const [clozeText, setClozeText] = useState('');
     const [clozeSelection, setClozeSelection] = useState({ start: 0, end: 0 });
+    const [duplicateInfo, setDuplicateInfo] = useState<DuplicateCheckResult>({
+        isDuplicate: false,
+        duplicateFront: false,
+        duplicateBack: false
+    });
+
+    const handleFrontChange = (val: string) => {
+        setQnaFront(val);
+        if (duplicateInfo.duplicateFront) {
+            setDuplicateInfo((prev) => ({
+                ...prev,
+                duplicateFront: false,
+                isDuplicate: prev.duplicateBack
+            }));
+        }
+    };
+
+    const handleClozeChange = (val: string) => {
+        setClozeText(val);
+        if (duplicateInfo.duplicateFront) {
+            setDuplicateInfo((prev) => ({
+                ...prev,
+                duplicateFront: false,
+                isDuplicate: false
+            }));
+        }
+    };
+
+    const handleBackChange = (val: string) => {
+        setQnaBack(val);
+        if (duplicateInfo.duplicateBack) {
+            setDuplicateInfo((prev) => ({
+                ...prev,
+                duplicateBack: false,
+                isDuplicate: prev.duplicateFront
+            }));
+        }
+    };
 
     const [imageUri, setImageUri] = useState<string | null>(null);
     const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
@@ -168,7 +219,7 @@ const CreateCardPage = () => {
         }
     };
 
-    const handleSave = async () => {
+    const executeSave = async () => {
         if (!deckTitle.trim()) {
             Alert.alert("Deck Required", "Please enter or select a deck.");
             return;
@@ -179,7 +230,7 @@ const CreateCardPage = () => {
             (d) => d.title.trim().toLowerCase() === deckTitle.trim().toLowerCase()
         );
 
-        let resolvedDeckId = '';
+        let resolvedDeckId = "";
         if (matchedDeck) {
             resolvedDeckId = matchedDeck.id;
         } else {
@@ -328,7 +379,83 @@ const CreateCardPage = () => {
         } catch (error: any) {
             Alert.alert("Error Saving Card", `Failed to save to database: ${error.message}`);
         }
-    }
+    };
+
+    const handleSave = async () => {
+        if (!deckTitle.trim()) {
+            Alert.alert("Deck Required", "Please enter or select a deck.");
+            return;
+        }
+
+        if (cardType === "Image Occlusion") {
+            if (!imageUri) {
+                Alert.alert("Image Required", "Please select an image for occlusion.");
+                return;
+            }
+            if (manualBoxes.length === 0) {
+                Alert.alert("No Boxes", "Please draw or add at least one occlusion box before saving.");
+                return;
+            }
+            await executeSave();
+            return;
+        }
+
+        if (cardType === "Cloze Deletion") {
+            if (!clozeText.trim()) {
+                Alert.alert("Input Required", "Please enter cloze deletion text.");
+                return;
+            }
+        }
+
+        if (cardType === "Question and Answer") {
+            if (!qnaFront.trim() || !qnaBack.trim()) {
+                Alert.alert("Input Required", "Please fill both the Front and Back of the card.");
+                return;
+            }
+        }
+
+        const front = cardType === "Question and Answer" ? qnaFront : clozeText;
+        const back = cardType === "Question and Answer" ? qnaBack : undefined;
+
+        const dupResult = await checkDuplicateCardLocal(db, {
+            cardType,
+            front,
+            back,
+            excludeNoteId: editingNoteId
+        });
+
+        if (dupResult.isDuplicate) {
+            setDuplicateInfo(dupResult);
+            let fieldName = t("duplicate.field_content");
+            if (dupResult.duplicateFront && !dupResult.duplicateBack) {
+                fieldName = t("duplicate.field_front");
+            } else if (dupResult.duplicateBack && !dupResult.duplicateFront) {
+                fieldName = t("duplicate.field_back");
+            }
+            const warningMsg = t("duplicate.save_warning_msg")
+                .replace("{field}", fieldName)
+                .replace("{deck}", dupResult.matchingDeckTitle || "");
+
+            Alert.alert(
+                t("duplicate.save_warning_title"),
+                warningMsg,
+                [
+                    { text: t("duplicate.cancel"), style: "cancel" },
+                    {
+                        text: t("duplicate.save_anyway"),
+                        onPress: () => {
+                            setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
+                            executeSave();
+                        }
+                    }
+                ]
+            );
+            return;
+        }
+
+        setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
+        await executeSave();
+    };
 
     const generateQna = async (prompt: string, fileUri: string, fileName: string, fileType: string) => {
         const formData = new FormData();
@@ -358,11 +485,13 @@ const CreateCardPage = () => {
             }
 
             const result = await response.json();
+            setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
             setQnaFront(result.data.front);
             setQnaBack(result.data.back);
             setInputTrigger((prev) => prev + 1);
         } catch (error: any) {
             console.log("Full Fetch Error:", error.message || error);
+            Alert.alert("Generation Failed", error?.message || "Could not generate the card. Please try again.");
         } finally {
             setIsAiGenerating(false);
         }
@@ -396,10 +525,12 @@ const CreateCardPage = () => {
             }
 
             const result = await response.json();
+            setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
             setClozeText(result.data.front);
             setInputTrigger((prev) => prev + 1);
         } catch (error: any) {
             console.log("Full Fetch Error:", error.message || error);
+            Alert.alert("Generation Failed", error?.message || "Could not generate the cloze card. Please try again.");
         } finally {
             setIsAiGenerating(false);
         }
@@ -443,6 +574,7 @@ const CreateCardPage = () => {
             }
         } catch (error: any) {
             console.log("Full Fetch Error:", error.message || error);
+            Alert.alert("Generation Failed", error?.message || "Could not generate the deck. Please try again.");
         } finally {
             setIsAiGenerating(false);
         }
@@ -668,12 +800,19 @@ const CreateCardPage = () => {
         const after = clozeText.substring(rawEnd);
 
         setClozeText(`${before}{{c${nextIndex}::${selected}}}${after}`);
+        if (duplicateInfo.duplicateFront) {
+            setDuplicateInfo((prev) => ({
+                ...prev,
+                duplicateFront: false,
+                isDuplicate: false
+            }));
+        }
         setInputTrigger((prev) => prev + 1);
     };
 
     const renderPreview = (text: string) => {
         return <EnrichedMarkdownText flavor="github" markdown={text} />;
-    }
+    };
 
     const renderFrontContent = () => {
         if (cardType === "Cloze Deletion") {
@@ -686,7 +825,7 @@ const CreateCardPage = () => {
                         placeholder="Enter text for cloze deletion..."
                         placeholderTextColor="#9CA3AF"
                         defaultValue={clozeText}
-                        onChangeMarkdown={setClozeText}
+                        onChangeMarkdown={handleClozeChange}
                         onChangeSelection={handleSelectionChange}
                         selectionColor="#1e40af"
                     />
@@ -716,7 +855,7 @@ const CreateCardPage = () => {
                         placeholder="Front of the card..."
                         placeholderTextColor="#9CA3AF"
                         defaultValue={qnaFront}
-                        onChangeMarkdown={setQnaFront}
+                        onChangeMarkdown={handleFrontChange}
                         selectionColor="#1e40af"
                     />
                     <View className="mt-4 border-t border-gray-100 pt-3">
@@ -873,15 +1012,52 @@ const CreateCardPage = () => {
                     )}
                 </TouchableOpacity>
 
-                <View className="bg-white rounded-2xl mb-4 overflow-hidden" style={styles.card}>
+                {duplicateInfo.isDuplicate && (
+                    <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-2xl p-4 mb-4 flex-row items-start gap-3">
+                        <Ionicons name="warning-outline" size={22} color="#d97706" style={{ marginTop: 2 }} />
+                        <View className="flex-1">
+                            <Text className="text-amber-900 dark:text-amber-200 font-bold text-base">
+                                {duplicateInfo.duplicateFront && duplicateInfo.duplicateBack
+                                    ? t("duplicate.duplicate_card")
+                                    : duplicateInfo.duplicateFront
+                                    ? t("duplicate.duplicate_front")
+                                    : t("duplicate.duplicate_back")}
+                            </Text>
+                            <Text className="text-amber-800 dark:text-amber-300 text-sm mt-0.5">
+                                {duplicateInfo.duplicateFront && duplicateInfo.duplicateBack
+                                    ? t("duplicate.duplicate_both_desc").replace("{deck}", duplicateInfo.matchingDeckTitle || "")
+                                    : duplicateInfo.duplicateFront
+                                    ? t("duplicate.duplicate_front_desc").replace("{deck}", duplicateInfo.matchingDeckTitle || "")
+                                    : t("duplicate.duplicate_back_desc").replace("{deck}", duplicateInfo.matchingDeckTitle || "")}
+                            </Text>
+                        </View>
+                    </View>
+                )}
+
+                <View
+                    className={`bg-white dark:bg-slate-900 rounded-2xl mb-4 overflow-hidden border-2 ${
+                        duplicateInfo.duplicateFront ? "border-amber-500 dark:border-amber-500" : "border-transparent"
+                    }`}
+                    style={styles.card}
+                >
                     <TouchableOpacity
                         onPress={() => setIsFrontExpanded(!isFrontExpanded)}
                         className="flex-row justify-between items-center px-5 py-4"
                         activeOpacity={0.7}
                     >
-                        <Text className="text-blue-900 text-lg font-bold">
-                            {cardType === "Image Occlusion" ? "Front (Image)" : "Front"}
-                        </Text>
+                        <View className="flex-row items-center gap-2">
+                            <Text className="text-blue-900 dark:text-blue-200 text-lg font-bold">
+                                {cardType === "Image Occlusion" ? "Front (Image)" : "Front"}
+                            </Text>
+                            {duplicateInfo.duplicateFront && (
+                                <View className="bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 rounded-full flex-row items-center gap-1 border border-amber-300 dark:border-amber-700">
+                                    <Ionicons name="warning" size={13} color="#d97706" />
+                                    <Text className="text-amber-800 dark:text-amber-200 text-xs font-semibold">
+                                        {t("duplicate.duplicate_badge_front")}
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
                         <View className="flex-row items-center gap-3">
                             {cardType === "Image Occlusion" && imageUri && (
                                 <TouchableOpacity
@@ -905,16 +1081,31 @@ const CreateCardPage = () => {
                     )}
                 </View>
 
-                {cardType === 'Question and Answer' && (
-                    <View className="bg-white rounded-2xl mb-10 overflow-hidden" style={styles.card}>
+                {cardType === "Question and Answer" && (
+                    <View
+                        className={`bg-white dark:bg-slate-900 rounded-2xl mb-10 overflow-hidden border-2 ${
+                            duplicateInfo.duplicateBack ? "border-amber-500 dark:border-amber-500" : "border-transparent"
+                        }`}
+                        style={styles.card}
+                    >
                         <TouchableOpacity
                             onPress={() => setIsBackExpanded(!isBackExpanded)}
                             className="flex-row justify-between items-center px-5 py-4"
                             activeOpacity={0.7}
                         >
-                            <Text className="text-blue-900 text-lg font-bold">Back</Text>
+                            <View className="flex-row items-center gap-2">
+                                <Text className="text-blue-900 dark:text-blue-200 text-lg font-bold">Back</Text>
+                                {duplicateInfo.duplicateBack && (
+                                    <View className="bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 rounded-full flex-row items-center gap-1 border border-amber-300 dark:border-amber-700">
+                                        <Ionicons name="warning" size={13} color="#d97706" />
+                                        <Text className="text-amber-800 dark:text-amber-200 text-xs font-semibold">
+                                            {t("duplicate.duplicate_badge_back")}
+                                        </Text>
+                                    </View>
+                                )}
+                            </View>
                             <Entypo
-                                name={isBackExpanded ? 'chevron-up' : 'chevron-down'}
+                                name={isBackExpanded ? "chevron-up" : "chevron-down"}
                                 size={22}
                                 color="#1e3a8a"
                             />
@@ -928,7 +1119,7 @@ const CreateCardPage = () => {
                                     placeholder="Enter answer..."
                                     placeholderTextColor="#9CA3AF"
                                     defaultValue={qnaBack}
-                                    onChangeMarkdown={setQnaBack}
+                                    onChangeMarkdown={handleBackChange}
                                     selectionColor="#1e40af"
                                 />
                                 <View className="mt-4 border-t border-gray-100 pt-3">
@@ -958,6 +1149,7 @@ const CreateCardPage = () => {
                             key={type}
                             onPress={() => {
                                 setCardType(type);
+                                setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
                                 setIsTypeModalVisible(false);
                             }}
                             className={`flex-row items-center justify-between px-4 py-4 rounded-xl mb-2 ${cardType === type ? 'bg-blue-50 border border-blue-200' : 'bg-gray-50'}`}
@@ -1003,7 +1195,11 @@ const CreateCardPage = () => {
 
                         {aiAttachment && (
                             <View className="mt-2 flex-row items-center bg-blue-50 px-3 py-2 rounded-xl">
-                                <Ionicons name="document-outline" size={16} color="#1e40af" />
+                                <Ionicons
+                                    name={isPowerPointFile(aiAttachment.name, aiAttachment.type) ? "easel" : "document-outline"}
+                                    size={16}
+                                    color="#1e40af"
+                                />
                                 <Text className="text-blue-800 text-xs ml-2 flex-1" numberOfLines={1}>
                                     {aiAttachment.name}
                                 </Text>

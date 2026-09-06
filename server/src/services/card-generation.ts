@@ -2,6 +2,7 @@ import { createPartFromUri, GoogleGenAI, type ContentListUnion, Type } from "@go
 import * as PaddleOCR from "../api/paddle-ocr.js";
 import fs from "fs";
 import crypto from "crypto";
+import { isPowerPoint, extractPresentationText } from "./office-extractor.js";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -31,6 +32,54 @@ const DECK_RESPONSE_SCHEMA = {
     required: ["cards"]
 };
 
+interface ResolvedFileContent {
+    part?: any;
+    textBlock?: string;
+    uploadedFileName?: string | null;
+}
+
+/**
+ * Resolves an uploaded file into content consumable by Gemini.
+ * PowerPoint files are parsed to text and injected into the prompt (Gemini's
+ * File API does not accept PPT). Other files (PDF/image) are uploaded to the
+ * File API and attached as a URI part.
+ */
+async function resolveFileContent(file: any): Promise<ResolvedFileContent> {
+    if (isPowerPoint(file?.mimetype, file?.originalname)) {
+        const slideText = await extractPresentationText(file.buffer, file.originalname);
+        return { textBlock: slideText, uploadedFileName: null };
+    }
+
+    const blob = new Blob([file.buffer], { type: file.mimetype });
+    const uploadFile = await ai.files.upload({
+        file: blob,
+        config: { displayName: file.originalname }
+    }).catch(() => {
+        throw new Error("File Upload Failed");
+    });
+
+    const uploadedFileName = uploadFile.name as string;
+
+    let getFile = await ai.files.get({ name: uploadedFileName });
+    while (getFile.state === "PROCESSING") {
+        getFile = await ai.files.get({ name: uploadedFileName });
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+    if (getFile.state === "FAILED") {
+        throw new Error("File Processing Failed");
+    }
+
+    if (getFile.uri && getFile.mimeType) {
+        return {
+            part: createPartFromUri(getFile.uri, getFile.mimeType),
+            uploadedFileName
+        };
+    }
+
+    throw new Error("File Processing Failed");
+}
+
+
 export async function generateQnA(userPrompt: string, file?: any) {
     try {
         const content: ContentListUnion = [];
@@ -56,36 +105,16 @@ export async function generateQnA(userPrompt: string, file?: any) {
 
         if (file) {
             console.log(`[generateQnA] [File Processing] Received: ${file.originalname} (${file.mimetype})`);
-            const blob = new Blob([file.buffer], { type: file.mimetype });
-
-            console.log(`[generateQnA] [File Processing] Uploading to Gemini...`);
-            const uploadFile = await ai.files.upload({
-                file: blob,
-                config: { displayName: file.originalname }
-            }).catch(err => {
-                console.error(`[generateQnA] [File Upload] Failed:`, err);
-                throw new Error("File Upload Failed");
-            });
-            console.log(`[generateQnA] [File Processing] Uploaded: ${uploadFile.name}`);
-
-            let getFile = await ai.files.get({ name: uploadFile.name as string });
-            while (getFile.state === 'PROCESSING') {
-                getFile = await ai.files.get({ name: uploadFile.name as string });
-                console.log(`[generateQnA] [File Processing] Status: ${getFile.state}`);
-
-                await new Promise((resolve) => {
-                    setTimeout(resolve, 5000);
-                });
+            const resolved = await resolveFileContent(file);
+            if (resolved.textBlock) {
+                content.push(resolved.textBlock);
+            } else if (resolved.part) {
+                content.push(resolved.part);
             }
-            if (getFile.state === 'FAILED') {
-                console.error(`[generateQnA] [File Processing] Failed for ${file.originalname}`);
-                throw new Error("File Processing Failed");
-            }
-
-            if (getFile.uri && getFile.mimeType) {
-                console.log(`[generateQnA] [File Processing] Ready: ${getFile.uri}`);
-                const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
-                content.push(fileContent);
+            if (resolved.uploadedFileName) {
+                try {
+                    await ai.files.delete({ name: resolved.uploadedFileName });
+                } catch (e) {}
             }
         }
 
@@ -144,36 +173,16 @@ export async function generateCloze(userPrompt: string, file?: any) {
 
         if (file) {
             console.log(`[generateCloze] [File Processing] Received: ${file.originalname} (${file.mimetype})`);
-            const blob = new Blob([file.buffer], { type: file.mimetype });
-
-            console.log(`[generateCloze] [File Processing] Uploading to Gemini...`);
-            const uploadFile = await ai.files.upload({
-                file: blob,
-                config: { displayName: file.originalname }
-            }).catch(err => {
-                console.error(`[generateCloze] [File Upload] Failed:`, err);
-                throw new Error("File Upload Failed");
-            });
-            console.log(`[generateCloze] [File Processing] Uploaded: ${uploadFile.name}`);
-
-            let getFile = await ai.files.get({ name: uploadFile.name as string });
-            while (getFile.state === 'PROCESSING') {
-                getFile = await ai.files.get({ name: uploadFile.name as string });
-                console.log(`[generateCloze] [File Processing] Status: ${getFile.state}`);
-
-                await new Promise((resolve) => {
-                    setTimeout(resolve, 5000);
-                });
+            const resolved = await resolveFileContent(file);
+            if (resolved.textBlock) {
+                content.push(resolved.textBlock);
+            } else if (resolved.part) {
+                content.push(resolved.part);
             }
-            if (getFile.state === 'FAILED') {
-                console.error(`[generateCloze] [File Processing] Failed for ${file.originalname}`);
-                throw new Error("File Processing Failed");
-            }
-
-            if (getFile.uri && getFile.mimeType) {
-                console.log(`[generateCloze] [File Processing] Ready: ${getFile.uri}`);
-                const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
-                content.push(fileContent);
+            if (resolved.uploadedFileName) {
+                try {
+                    await ai.files.delete({ name: resolved.uploadedFileName });
+                } catch (e) {}
             }
         }
 
@@ -270,26 +279,13 @@ export async function generateDeck(userPrompt: string, count: number = 20, file?
         content.push(prompt);
 
         if (file) {
-            const blob = new Blob([file.buffer], { type: file.mimetype });
-            const uploadFile = await ai.files.upload({
-                file: blob,
-                config: { displayName: file.originalname }
-            }).catch(err => {
-                throw new Error("File Upload Failed");
-            });
-
-            uploadedFileName = uploadFile.name as string;
-
-            let getFile = await ai.files.get({ name: uploadedFileName });
-            while (getFile.state === "PROCESSING") {
-                getFile = await ai.files.get({ name: uploadedFileName });
-                await new Promise((resolve) => setTimeout(resolve, 3000));
+            const resolved = await resolveFileContent(file);
+            if (resolved.textBlock) {
+                content.push(resolved.textBlock);
+            } else if (resolved.part) {
+                content.push(resolved.part);
             }
-
-            if (getFile.uri && getFile.mimeType) {
-                const fileContent = createPartFromUri(getFile.uri, getFile.mimeType);
-                content.push(fileContent);
-            }
+            uploadedFileName = resolved.uploadedFileName ?? null;
         }
 
         const response = await ai.models.generateContent({

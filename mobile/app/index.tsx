@@ -20,10 +20,12 @@ import { Deck, Card } from "../types";
 import { getTopTags, TagWithCount } from "../db/helpers/search";
 import { getDecksLocal, createDeckLocal } from "../db/helpers/decks";
 import { getCardsLocal, saveCardLocal } from "../db/helpers/cards";
+import { getUserDailyProgressAndStreak, DailyProgressAndStreak } from "../db/helpers/user-stats";
 import { DeckAccordion } from "../components/DeckAccordion";
 import { UserStatsContent } from "../components/UserStatsContent";
 import { BrowseContent } from "../components/BrowseContent";
 import { SettingsContent } from "../components/SettingsContent";
+import { DailyStreakProgressCard } from "../components/DailyStreakProgressCard";
 import { SyncButton } from "../components/SyncButton";
 import { SyncStatusPanel } from "../components/SyncStatusPanel";
 
@@ -57,6 +59,7 @@ export default function HomeScreen() {
     const [isSortModalVisible, setIsSortModalVisible] = useState(false);
     const [sortBy, setSortBy] = useState<SortOption | null>(null);
     const [loading, setLoading] = useState(true);
+    const [dailyProgress, setDailyProgress] = useState<DailyProgressAndStreak | null>(null);
 
     const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
     const [isModalVisible, setIsModalVisible] = useState(false);
@@ -99,14 +102,16 @@ export default function HomeScreen() {
     const fetchData = async () => {
         try {
             setLoading(true);
-            const [decksData, cardsData, tagsData] = await Promise.all([
+            const [decksData, cardsData, tagsData, streakData] = await Promise.all([
                 getDecksLocal(db),
                 getCardsLocal(db),
-                getTopTags(db)
+                getTopTags(db),
+                getUserDailyProgressAndStreak(db)
             ]);
             setDecks(decksData);
             setCards(cardsData);
             setTags(tagsData);
+            setDailyProgress(streakData);
         } catch (e) {
             console.warn("Failed to load local data:", e);
         } finally {
@@ -126,7 +131,9 @@ export default function HomeScreen() {
                 type: [
                     "text/plain",
                     "application/pdf",
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                    "application/vnd.ms-powerpoint"
                 ],
                 copyToCacheDirectory: true
             });
@@ -142,6 +149,17 @@ export default function HomeScreen() {
         } catch (e) {
             Alert.alert("Error", "Failed to pick document.");
         }
+    };
+
+    const isPowerPointAttachment = (attachment: AttachmentFile) => {
+        const mime = (attachment.mimeType || "").toLowerCase();
+        const name = (attachment.name || "").toLowerCase();
+        return (
+            mime === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ||
+            mime === "application/vnd.ms-powerpoint" ||
+            name.endsWith(".pptx") ||
+            name.endsWith(".ppt")
+        );
     };
 
     const handleRemoveAttachment = () => {
@@ -312,28 +330,52 @@ export default function HomeScreen() {
                     </Text>
                 </View>
             ) : decks.length === 0 ? (
-                <View className="flex-1 justify-center items-center px-6">
-                    <View className="bg-white p-8 rounded-3xl border border-gray-100 items-center w-full max-w-sm">
-                        <Ionicons name="folder-open-outline" size={60} color="#94a3b8" />
-                        <Text className="text-gray-900 text-xl font-black mt-4 text-center">No Decks Found</Text>
-                        <Text className="text-gray-400 text-sm text-center mt-2">
-                            Create your first deck or generate 20 cards with AI.
-                        </Text>
-                        <TouchableOpacity
-                            onPress={() => setIsModalVisible(true)}
-                            className="bg-blue-800 px-6 py-3.5 rounded-2xl mt-6 flex-row items-center gap-2"
-                        >
-                            <Ionicons name="add" size={20} color="white" />
-                            <Text className="text-white font-extrabold text-sm">Create New Deck</Text>
-                        </TouchableOpacity>
+                <ScrollView
+                    className="flex-1 px-6 pt-6"
+                    contentContainerStyle={{ paddingBottom: 110 }}
+                    showsVerticalScrollIndicator={false}
+                >
+                    {dailyProgress && (
+                        <DailyStreakProgressCard
+                            currentStreak={dailyProgress.currentStreak}
+                            todayReviewsCount={dailyProgress.todayReviewsCount}
+                            dueTodayCards={dailyProgress.dueTodayCards}
+                            onPress={() => setActiveTab("stats")}
+                            className="mb-5"
+                        />
+                    )}
+                    <View className="justify-center items-center py-6">
+                        <View className="bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 items-center w-full max-w-sm">
+                            <Ionicons name="folder-open-outline" size={60} color="#94a3b8" />
+                            <Text className="text-gray-900 dark:text-white text-xl font-black mt-4 text-center">No Decks Found</Text>
+                            <Text className="text-gray-400 dark:text-gray-500 text-sm text-center mt-2">
+                                Create your first deck or generate 20 cards with AI.
+                            </Text>
+                            <TouchableOpacity
+                                onPress={() => setIsModalVisible(true)}
+                                className="bg-blue-800 px-6 py-3.5 rounded-2xl mt-6 flex-row items-center gap-2"
+                            >
+                                <Ionicons name="add" size={20} color="white" />
+                                <Text className="text-white font-extrabold text-sm">Create New Deck</Text>
+                            </TouchableOpacity>
+                        </View>
                     </View>
-                </View>
+                </ScrollView>
             ) : (
                 <ScrollView
                     className="flex-1 px-6 pt-6"
                     contentContainerStyle={{ paddingBottom: 110 }}
                     showsVerticalScrollIndicator={false}
                 >
+                    {dailyProgress && (
+                        <DailyStreakProgressCard
+                            currentStreak={dailyProgress.currentStreak}
+                            todayReviewsCount={dailyProgress.todayReviewsCount}
+                            dueTodayCards={dailyProgress.dueTodayCards}
+                            onPress={() => setActiveTab("stats")}
+                            className="mb-5"
+                        />
+                    )}
                     {tags.length > 0 && (
                         <View className="mb-4 flex-row items-center relative">
                             <ScrollView
@@ -697,7 +739,11 @@ export default function HomeScreen() {
                                 {attachment ? (
                                     <View className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 flex-row justify-between items-center mb-4">
                                         <View className="flex-row items-center flex-1 pr-2">
-                                            <Ionicons name="document-text-outline" size={20} color="#1e40af" />
+                                            <Ionicons
+                                                name={isPowerPointAttachment(attachment) ? "easel" : "document-text-outline"}
+                                                size={20}
+                                                color="#1e40af"
+                                            />
                                             <Text className="text-blue-900 font-bold text-sm ml-2.5 flex-1" numberOfLines={1}>
                                                 {attachment.name}
                                             </Text>

@@ -62,7 +62,7 @@ export async function getCloudUpdatesCount(db: SQLiteDatabase, status: SyncStatu
     }
 }
 
-export async function runSyncPush(db: SQLiteDatabase, token: string) {
+export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec: number = 15) {
     const [
         settingsRow,
         dirtyDecks,
@@ -204,7 +204,7 @@ export async function runSyncPush(db: SQLiteDatabase, token: string) {
         }));
     }
 
-    const pushRes = await pushSyncBatch(token, payload);
+    const pushRes = await pushSyncBatch(token, payload, timeoutSec);
 
     await db.withTransactionAsync(async () => {
         if (settingsRow) {
@@ -273,7 +273,7 @@ export async function runSyncPush(db: SQLiteDatabase, token: string) {
     });
 }
 
-export async function runSyncPull(db: SQLiteDatabase, token: string) {
+export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec: number = 15) {
     const topologicalEntities = [
         "settings",
         "decks",
@@ -294,7 +294,7 @@ export async function runSyncPull(db: SQLiteDatabase, token: string) {
             );
             const cursor = stateRow?.last_pulled_cursor || undefined;
 
-            const pullRes = await pullSyncEntity(token, entity, cursor, 500);
+            const pullRes = await pullSyncEntity(token, entity, cursor, 500, timeoutSec);
 
             if (pullRes.rows.length > 0) {
                 await db.withTransactionAsync(async () => {
@@ -498,10 +498,10 @@ export async function runSyncPull(db: SQLiteDatabase, token: string) {
     );
 }
 
-export async function executeFullSync(db: SQLiteDatabase, token: string) {
+export async function executeFullSync(db: SQLiteDatabase, token: string, timeoutSec: number = 15) {
     try {
-        await runSyncPush(db, token);
-        await runSyncPull(db, token);
+        await runSyncPush(db, token, timeoutSec);
+        await runSyncPull(db, token, timeoutSec);
     } catch (error: any) {
         await db.runAsync(
             "UPDATE sync_state SET last_error = ?;",

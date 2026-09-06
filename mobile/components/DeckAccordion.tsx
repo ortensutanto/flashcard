@@ -7,6 +7,7 @@ import { Link, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { getDeckQueueLocal, DeckCounts } from "../db/helpers/queue";
 import { deleteDeckLocal } from "../db/helpers/decks";
+import { useAppSettings } from "../db/helpers/app-settings-context";
 
 interface DeckAccordionProps {
     deck: Deck;
@@ -19,6 +20,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
     const [isOpen, setIsOpen] = useState(false);
     const db = useSQLiteContext();
     const router = useRouter();
+    const { settings } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
@@ -33,7 +35,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
 
     useEffect(() => {
         let isMounted = true;
-        getDeckQueueLocal(db, deck.id)
+        getDeckQueueLocal(db, deck.id, { dayCutoffHours: settings.dayCutoffHours })
             .then((res) => {
                 if (isMounted) {
                     setCounts(res.counts);
@@ -43,7 +45,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
         return () => {
             isMounted = false;
         };
-    }, [deck.id, cards, db]);
+    }, [deck.id, cards, db, settings.dayCutoffHours]);
 
     const { newCount, learningCount, reviewCount, dueToday, studiedToday, estimatedTimeSeconds } = counts;
     const estimatedTimeMin = Math.round(estimatedTimeSeconds / 60);
