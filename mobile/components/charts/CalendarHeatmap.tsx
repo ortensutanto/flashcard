@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity } from "react-native";
 import Svg, { Rect, Text as SvgText, G } from "react-native-svg";
+import { useColorScheme } from "nativewind";
 import { HeatmapDay } from "../../db/helpers/user-stats";
 
 interface CalendarHeatmapProps {
@@ -9,12 +10,20 @@ interface CalendarHeatmapProps {
     longestStreak?: number;
 }
 
-const HEATMAP_COLOR_TIERS = [
+const HEATMAP_COLOR_TIERS_LIGHT = [
     "#ebedf0",
     "#9be9a8",
     "#40c463",
     "#30a14e",
     "#216e39"
+];
+
+const HEATMAP_COLOR_TIERS_DARK = [
+    "#1e293b",
+    "#065f46",
+    "#059669",
+    "#10b981",
+    "#34d399"
 ];
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -25,6 +34,9 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     currentStreak = 0,
     longestStreak = 0
 }) => {
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+    const tiers = isDark ? HEATMAP_COLOR_TIERS_DARK : HEATMAP_COLOR_TIERS_LIGHT;
     const [selectedDay, setSelectedDay] = useState<HeatmapDay | null>(null);
 
     const cellSize = 11;
@@ -94,11 +106,11 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
 
                 <View className="flex-row items-center gap-1.5">
                     <Text className="text-[10px] text-gray-400 dark:text-gray-500 font-bold">Less</Text>
-                    {HEATMAP_COLOR_TIERS.map((color, idx) => (
+                    {tiers.map((color, idx) => (
                         <View
                             key={idx}
                             style={{ backgroundColor: color }}
-                            className="w-2.5 h-2.5 rounded-xs border border-gray-200/40"
+                            className="w-2.5 h-2.5 rounded-xs border border-gray-200/40 dark:border-gray-700/40"
                         />
                     ))}
                     <Text className="text-[10px] text-gray-400 dark:text-gray-500 font-bold">More</Text>
@@ -158,7 +170,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                             const x = labelOffsetX + wIdx * (cellSize + cellGap);
                             return week.map((day, dIdx) => {
                                 const y = labelOffsetY + dIdx * (cellSize + cellGap);
-                                const fillColor = HEATMAP_COLOR_TIERS[day.intensityTier] || HEATMAP_COLOR_TIERS[0];
+                                const fillColor = tiers[day.intensityTier] || tiers[0];
                                 const isSelected = selectedDay?.dateStr === day.dateStr;
 
                                 return (
@@ -171,7 +183,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                                         rx={2.5}
                                         ry={2.5}
                                         fill={fillColor}
-                                        stroke={isSelected ? "#2563eb" : "#ffffff"}
+                                        stroke={isSelected ? (isDark ? "#60a5fa" : "#2563eb") : (isDark ? "#0f172a" : "#ffffff")}
                                         strokeWidth={isSelected ? 1.5 : 0.5}
                                         onPress={() => handleSelectDay(day)}
                                     />
@@ -183,19 +195,19 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             </ScrollView>
 
             {selectedDay && (
-                <View className="mt-4 pt-3 border-t border-gray-100 flex-row justify-between items-center bg-blue-50/60 p-3 rounded-2xl border-blue-100 border">
+                <View className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex-row justify-between items-center bg-blue-50/60 dark:bg-blue-950/60 p-3 rounded-2xl border-blue-100 dark:border-blue-900 border">
                     <View>
-                        <Text className="text-blue-950 font-black text-xs">
+                        <Text className="text-blue-950 dark:text-blue-200 font-black text-xs">
                             {selectedDay.dateStr}
                         </Text>
-                        <Text className="text-blue-800 text-xs font-semibold">
+                        <Text className="text-blue-800 dark:text-blue-300 text-xs font-semibold">
                             {selectedDay.count === 0
                                 ? "No reviews recorded on this day"
                                 : `${selectedDay.count} cards reviewed`}
                         </Text>
                     </View>
                     <TouchableOpacity onPress={() => setSelectedDay(null)} className="p-1">
-                        <Text className="text-gray-400 font-black text-xs">✕</Text>
+                        <Text className="text-gray-400 dark:text-gray-500 font-black text-xs">✕</Text>
                     </TouchableOpacity>
                 </View>
             )}

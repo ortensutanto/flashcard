@@ -175,11 +175,11 @@ export default function SharedDeckDetailScreen() {
 
     if (loading) {
         return (
-            <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }} edges={["bottom", "left", "right"]}>
+            <SafeAreaView className="flex-1 bg-white dark:bg-gray-950" edges={["bottom", "left", "right"]}>
                 <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
                 <View className="flex-1 justify-center items-center">
                     <ActivityIndicator size="large" color="#00d8f6" />
-                    <Text className="text-gray-400 text-sm mt-3 font-semibold">Loading deck details...</Text>
+                    <Text className="text-gray-400 dark:text-gray-500 text-sm mt-3 font-semibold">Loading deck details...</Text>
                 </View>
             </SafeAreaView>
         );
@@ -187,12 +187,12 @@ export default function SharedDeckDetailScreen() {
 
     if (!deckDetail) {
         return (
-            <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }} edges={["bottom", "left", "right"]}>
+            <SafeAreaView className="flex-1 bg-white dark:bg-gray-950" edges={["bottom", "left", "right"]}>
                 <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
                 <View className="flex-1 justify-center items-center px-6">
-                    <Text className="text-gray-900 text-lg font-black">Deck Not Found</Text>
-                    <TouchableOpacity onPress={() => router.back()} className="mt-4 bg-gray-100 px-6 py-2.5 rounded-xl">
-                        <Text className="text-gray-700 font-bold">Go Back</Text>
+                    <Text className="text-gray-900 dark:text-white text-lg font-black">Deck Not Found</Text>
+                    <TouchableOpacity onPress={() => router.back()} className="mt-4 bg-gray-100 dark:bg-gray-800 px-6 py-2.5 rounded-xl">
+                        <Text className="text-gray-700 dark:text-gray-300 font-bold">Go Back</Text>
                     </TouchableOpacity>
                 </View>
             </SafeAreaView>

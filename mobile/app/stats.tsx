@@ -5,7 +5,7 @@ import { UserStatsContent } from "../components/UserStatsContent";
 
 export default function UserStatsScreen() {
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#F9FAFB" }} edges={["bottom", "left", "right"]}>
+        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: "User Statistics",

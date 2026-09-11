@@ -5,10 +5,10 @@ import { BrowseContent } from "../components/BrowseContent";
 
 export default function BrowseScreen() {
     return (
-        <View className="flex-1 bg-gray-50">
-            <SafeAreaView className="bg-gray-50">
+        <View className="flex-1 bg-gray-50 dark:bg-gray-950">
+            <SafeAreaView className="bg-gray-50 dark:bg-gray-950">
                 <View className="px-5 pt-2 pb-4">
-                    <Text className="text-blue-900 text-2xl font-black">Search & Browse</Text>
+                    <Text className="text-blue-900 dark:text-white text-2xl font-black">Search & Browse</Text>
                 </View>
             </SafeAreaView>
             <BrowseContent paddingBottom={40} />

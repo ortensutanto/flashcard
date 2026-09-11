@@ -13,7 +13,7 @@ import {
   Modal
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Stack, useLocalSearchParams, useNavigation, useRouter, useFocusEffect } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -61,7 +61,6 @@ export default function ReviewScreen() {
   const [cardStartTime, setCardStartTime] = useState<number>(Date.now());
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [isCardInfoVisible, setIsCardInfoVisible] = useState(false);
-  const navigation = useNavigation();
   const router = useRouter();
 
   useEffect(() => {
@@ -104,20 +103,6 @@ export default function ReviewScreen() {
       subscription.remove();
     };
   }, [settings.keepScreenOn]);
-
-  useEffect(() => {
-    navigation.setOptions({
-      title: deckTitle || "Study",
-      headerRight: () => (
-        <TouchableOpacity
-          onPress={() => setIsMenuVisible(true)}
-          className="p-1"
-        >
-          <Ionicons name="ellipsis-vertical" size={22} color={isDark ? "#94a3b8" : "black"} />
-        </TouchableOpacity>
-      )
-    });
-  }, [navigation, deckTitle, isDark]);
 
   useFocusEffect(
     useCallback(() => {
@@ -174,6 +159,12 @@ export default function ReviewScreen() {
   if (cards.length === 0 || currentIndex >= cards.length) {
     return (
       <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950 justify-center items-center px-6">
+        <Stack.Screen
+          options={{
+            title: deckTitle || "Deck Completed",
+            headerRight: () => null
+          }}
+        />
         <View className="items-center bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xl">
           <Ionicons name="checkmark-done-circle" size={80} color="#10b981" />
           <Text className="text-blue-900 dark:text-white text-2xl font-black mt-4 text-center">
@@ -183,7 +174,7 @@ export default function ReviewScreen() {
             You have reviewed all cards in this deck. Great job!
           </Text>
           <TouchableOpacity
-            onPress={() => router.push("/")}
+            onPress={() => router.replace("/")}
             className="bg-blue-800 px-8 py-3.5 rounded-2xl mt-6 shadow-sm"
           >
             <Text className="text-white font-extrabold">Back to Decks</Text>
@@ -298,6 +289,19 @@ export default function ReviewScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+      <Stack.Screen
+        options={{
+          title: deckTitle || "Study",
+          headerRight: () => (
+            <TouchableOpacity
+              onPress={() => setIsMenuVisible(true)}
+              className="p-1"
+            >
+              <Ionicons name="ellipsis-vertical" size={22} color={isDark ? "#94a3b8" : "black"} />
+            </TouchableOpacity>
+          )
+        }}
+      />
 
       {/* Progress Header */}
       <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">

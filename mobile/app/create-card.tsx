@@ -7,11 +7,12 @@ import { useSQLiteContext } from "expo-sqlite";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
     View, Text, TextInput, TouchableOpacity, ScrollView,
     Modal, StyleSheet, Platform, Alert, ActivityIndicator
 } from "react-native";
+import { useColorScheme } from "nativewind";
 import { EnrichedMarkdownText, EnrichedMarkdownTextInput } from 'react-native-enriched-markdown';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -50,9 +51,17 @@ function isPowerPointFile(name?: string, type?: string): boolean {
 const CreateCardPage = () => {
     const db = useSQLiteContext();
     const { t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
     const { deckId, cardId } = useLocalSearchParams<{ deckId: string; cardId: string }>();
     const [deckTitle, setDeckTitle] = useState('');
     const [selectedDeckId, setSelectedDeckId] = useState(deckId || '');
+
+    const markdownInputStyle = useMemo(() => ({
+        ...styles.textInput,
+        backgroundColor: isDark ? "#1e293b" : "#F3F4F6",
+        color: isDark ? "#f8fafc" : "#1F2937",
+    }), [isDark]);
 
     React.useEffect(() => {
         if (deckId) {
@@ -821,7 +830,7 @@ const CreateCardPage = () => {
                     <EnrichedMarkdownTextInput
                         key={"cloze-" + inputTrigger}
                         multiline
-                        style={styles.textInput}
+                        style={markdownInputStyle}
                         placeholder="Enter text for cloze deletion..."
                         placeholderTextColor="#9CA3AF"
                         defaultValue={clozeText}
@@ -832,14 +841,14 @@ const CreateCardPage = () => {
                     <View className="flex-row justify-end mt-2">
                         <TouchableOpacity
                             onPress={handleClozeAction}
-                            className="bg-blue-100 px-4 py-2 rounded-xl flex-row items-center"
+                            className="bg-blue-100 dark:bg-blue-900/40 px-4 py-2 rounded-xl flex-row items-center"
                             activeOpacity={0.7}
                         >
                             <MaterialCommunityIcons name="format-color-highlight" size={20} color="#1e40af" />
-                            <Text className="text-blue-800 font-bold ml-2">Cloze</Text>
+                            <Text className="text-blue-800 dark:text-blue-300 font-bold ml-2">Cloze</Text>
                         </TouchableOpacity>
                     </View>
-                    <View className="mt-4 border-t border-gray-100 pt-3">
+                    <View className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-3">
                         <Text className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Live Preview (Markdown/LaTeX)</Text>
                         {renderPreview(clozeText)}
                     </View>
@@ -851,14 +860,14 @@ const CreateCardPage = () => {
                     <EnrichedMarkdownTextInput
                         key={"qna-front-" + inputTrigger}
                         multiline
-                        style={styles.textInput}
+                        style={markdownInputStyle}
                         placeholder="Front of the card..."
                         placeholderTextColor="#9CA3AF"
                         defaultValue={qnaFront}
                         onChangeMarkdown={handleFrontChange}
                         selectionColor="#1e40af"
                     />
-                    <View className="mt-4 border-t border-gray-100 pt-3">
+                    <View className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-3">
                         <Text className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Front Preview</Text>
                         {renderPreview(qnaFront)}
                     </View>
@@ -946,17 +955,17 @@ const CreateCardPage = () => {
     }
 
     return (
-        <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
+        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={['bottom', 'left', 'right']}>
             <Stack.Screen
                 options={{
                     title: cardId ? 'Edit Card' : 'Create Card',
                     headerRight: () => (
                         <View className="flex-row items-center gap-2">
                             <TouchableOpacity onPress={handleOpenPreview}>
-                                <Fontisto name="eye" size={22} color="black" />
+                                <Fontisto name="eye" size={22} color={isDark ? "#ffffff" : "black"} />
                             </TouchableOpacity>
                             <TouchableOpacity onPress={handleSave}>
-                                <Ionicons name="checkmark-sharp" size={24} color="black" />
+                                <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
                             </TouchableOpacity>
                         </View>
                     ),
@@ -1115,14 +1124,14 @@ const CreateCardPage = () => {
                                 <EnrichedMarkdownTextInput
                                     key={"qna-back-" + inputTrigger}
                                     multiline
-                                    style={styles.textInput}
+                                    style={markdownInputStyle}
                                     placeholder="Enter answer..."
                                     placeholderTextColor="#9CA3AF"
                                     defaultValue={qnaBack}
                                     onChangeMarkdown={handleBackChange}
                                     selectionColor="#1e40af"
                                 />
-                                <View className="mt-4 border-t border-gray-100 pt-3">
+                                <View className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-3">
                                     <Text className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Back Preview</Text>
                                     {renderPreview(qnaBack)}
                                 </View>
@@ -1141,9 +1150,9 @@ const CreateCardPage = () => {
                     activeOpacity={1}
                     onPress={() => setIsTypeModalVisible(false)}
                 />
-                <View className="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl px-6 pt-4 pb-10">
-                    <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-                    <Text className="text-blue-900 text-lg font-bold mb-4">Select Type</Text>
+                <View className="absolute bottom-0 left-0 right-0 bg-white dark:bg-gray-900 rounded-t-3xl px-6 pt-4 pb-10">
+                    <View className="w-10 h-1 bg-gray-300 dark:bg-gray-700 rounded-full self-center mb-5" />
+                    <Text className="text-blue-900 dark:text-blue-200 text-lg font-bold mb-4">Select Type</Text>
                     {CARD_TYPES.map((type) => (
                         <TouchableOpacity
                             key={type}
@@ -1152,10 +1161,14 @@ const CreateCardPage = () => {
                                 setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
                                 setIsTypeModalVisible(false);
                             }}
-                            className={`flex-row items-center justify-between px-4 py-4 rounded-xl mb-2 ${cardType === type ? 'bg-blue-50 border border-blue-200' : 'bg-gray-50'}`}
+                            className={`flex-row items-center justify-between px-4 py-4 rounded-xl mb-2 ${
+                                cardType === type
+                                    ? "bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800"
+                                    : "bg-gray-50 dark:bg-gray-800"
+                            }`}
                             activeOpacity={0.7}
                         >
-                            <Text className={`text-base font-semibold ${cardType === type ? 'text-blue-800' : 'text-gray-700'}`}>
+                            <Text className={`text-base font-semibold ${cardType === type ? "text-blue-800 dark:text-blue-300" : "text-gray-700 dark:text-gray-200"}`}>
                                 {type}
                             </Text>
                             {cardType === type && (
@@ -1169,12 +1182,12 @@ const CreateCardPage = () => {
             {/* AI Generator Modal */}
             <Modal visible={isAiModalVisible} transparent animationType="fade">
                 <View style={styles.backdrop} className="justify-center items-center px-6">
-                    <View className="bg-white w-full rounded-3xl p-6">
-                        <Text className="text-blue-900 text-xl font-bold mb-5">Generate With AI</Text>
+                    <View className="bg-white dark:bg-gray-900 w-full rounded-3xl p-6 border border-transparent dark:border-gray-800">
+                        <Text className="text-blue-900 dark:text-blue-200 text-xl font-bold mb-5">Generate With AI</Text>
 
-                        <View className="bg-gray-100 rounded-2xl px-4 py-3 flex-row items-end gap-3">
+                        <View className="bg-gray-100 dark:bg-gray-800 rounded-2xl px-4 py-3 flex-row items-end gap-3">
                             <TextInput
-                                className="flex-1 text-base text-gray-800 max-h-32"
+                                className="flex-1 text-base text-gray-800 dark:text-gray-100 max-h-32"
                                 placeholder="Enter a prompt..."
                                 placeholderTextColor="#9CA3AF"
                                 value={aiPrompt}
@@ -1186,25 +1199,25 @@ const CreateCardPage = () => {
                                 onPress={() => setIsAttachmentMenuVisible(true)}
                                 className="pb-0.5 relative"
                             >
-                                <Ionicons name="attach" size={24} color={aiAttachment ? "#1e40af" : "#6B7280"} />
+                                <Ionicons name="attach" size={24} color={aiAttachment ? "#3b82f6" : "#6B7280"} />
                                 {aiAttachment && (
-                                    <View className="absolute -top-1 -right-1 bg-blue-600 w-3 h-3 rounded-full border-2 border-white" />
+                                    <View className="absolute -top-1 -right-1 bg-blue-600 w-3 h-3 rounded-full border-2 border-white dark:border-gray-900" />
                                 )}
                             </TouchableOpacity>
                         </View>
 
                         {aiAttachment && (
-                            <View className="mt-2 flex-row items-center bg-blue-50 px-3 py-2 rounded-xl">
+                            <View className="mt-2 flex-row items-center bg-blue-50 dark:bg-blue-950/50 px-3 py-2 rounded-xl border border-blue-100 dark:border-blue-900">
                                 <Ionicons
                                     name={isPowerPointFile(aiAttachment.name, aiAttachment.type) ? "easel" : "document-outline"}
                                     size={16}
-                                    color="#1e40af"
+                                    color="#3b82f6"
                                 />
-                                <Text className="text-blue-800 text-xs ml-2 flex-1" numberOfLines={1}>
+                                <Text className="text-blue-800 dark:text-blue-300 text-xs ml-2 flex-1" numberOfLines={1}>
                                     {aiAttachment.name}
                                 </Text>
                                 <TouchableOpacity onPress={() => setAiAttachment(null)}>
-                                    <Ionicons name="close-circle" size={18} color="#1e40af" />
+                                    <Ionicons name="close-circle" size={18} color="#3b82f6" />
                                 </TouchableOpacity>
                             </View>
                         )}
@@ -1213,16 +1226,16 @@ const CreateCardPage = () => {
                             <TouchableOpacity
                                 onPress={() => {
                                     setIsAiModalVisible(false);
-                                    setAiPrompt('');
+                                    setAiPrompt("");
                                 }}
-                                className="px-5 py-2.5 rounded-xl bg-gray-100"
+                                className="px-5 py-2.5 rounded-xl bg-gray-100 dark:bg-gray-800"
                                 activeOpacity={0.7}
                             >
-                                <Text className="text-gray-700 font-semibold">Cancel</Text>
+                                <Text className="text-gray-700 dark:text-gray-300 font-semibold">Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 onPress={handleAiOk}
-                                className="px-6 py-2.5 rounded-xl bg-blue-800"
+                                className="px-6 py-2.5 rounded-xl bg-blue-800 dark:bg-blue-600"
                                 activeOpacity={0.85}
                             >
                                 <Text className="text-white font-semibold">OK</Text>
@@ -1239,20 +1252,20 @@ const CreateCardPage = () => {
                     activeOpacity={1}
                     onPress={() => setIsAttachmentMenuVisible(false)}
                 />
-                <View className="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl px-6 pt-4 pb-10">
-                    <View className="w-10 h-1 bg-gray-300 rounded-full self-center mb-5" />
-                    <Text className="text-blue-900 text-lg font-bold mb-4">Add Attachment</Text>
+                <View className="absolute bottom-0 left-0 right-0 bg-white dark:bg-gray-900 rounded-t-3xl px-6 pt-4 pb-10">
+                    <View className="w-10 h-1 bg-gray-300 dark:bg-gray-700 rounded-full self-center mb-5" />
+                    <Text className="text-blue-900 dark:text-blue-200 text-lg font-bold mb-4">Add Attachment</Text>
                     {ATTACHMENT_OPTIONS.map((opt) => (
                         <TouchableOpacity
                             key={opt.label}
                             onPress={() => handleAttachmentSelect(opt.label)}
-                            className="flex-row items-center gap-4 px-4 py-4 rounded-xl mb-2 bg-gray-50"
+                            className="flex-row items-center gap-4 px-4 py-4 rounded-xl mb-2 bg-gray-50 dark:bg-gray-800"
                             activeOpacity={0.7}
                         >
-                            <View className="bg-blue-100 p-2 rounded-lg">
-                                <Ionicons name={opt.icon} size={20} color="#1d4ed8" />
+                            <View className="bg-blue-100 dark:bg-blue-950/60 p-2 rounded-lg">
+                                <Ionicons name={opt.icon} size={20} color={isDark ? "#60a5fa" : "#1d4ed8"} />
                             </View>
-                            <Text className="text-base text-gray-700 font-medium">{opt.label}</Text>
+                            <Text className="text-base text-gray-700 dark:text-gray-200 font-medium">{opt.label}</Text>
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -1264,18 +1277,18 @@ const CreateCardPage = () => {
                 transparent={false}
                 onRequestClose={() => setIsPreviewModalVisible(false)}
             >
-                <SafeAreaView className="flex-1 bg-gray-50">
-                    <View className="px-6 py-4 flex-row justify-between items-center bg-white border-b border-gray-100">
-                        <Text className="text-gray-900 text-lg font-black uppercase tracking-wider">
+                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
+                    <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+                        <Text className="text-gray-900 dark:text-white text-lg font-black uppercase tracking-wider">
                             Card Preview
                         </Text>
                         <TouchableOpacity onPress={() => setIsPreviewModalVisible(false)} className="p-1">
-                            <Ionicons name="close" size={26} color="#1e293b" />
+                            <Ionicons name="close" size={26} color={isDark ? "#f8fafc" : "#1e293b"} />
                         </TouchableOpacity>
                     </View>
 
                     <View className="flex-1 px-6 pt-6 pb-24 justify-center">
-                        <View className="bg-white rounded-3xl p-6 border border-gray-100 flex-1 justify-center items-center">
+                        <View className="bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-100 dark:border-gray-800 flex-1 justify-center items-center">
                             {cardType === "Question and Answer" && (
                                 <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
                                     <QnaCardView
@@ -1312,7 +1325,7 @@ const CreateCardPage = () => {
                                 <TouchableOpacity
                                     activeOpacity={0.8}
                                     onPress={() => setIsPreviewShowAnswer(true)}
-                                    className="bg-[#98FDFF] border border-[#68e0e2] px-10 py-4 rounded-full mt-6 items-center justify-center"
+                                    className="bg-[#98FDFF] dark:bg-cyan-500 border border-[#68e0e2] dark:border-cyan-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
                                 >
                                     <Text className="text-blue-950 font-black text-base uppercase tracking-wider">
                                         Show Answer
@@ -1330,31 +1343,32 @@ const CreateCardPage = () => {
                 transparent={false}
                 onRequestClose={() => setIsDeckModalVisible(false)}
             >
-                <SafeAreaView className="flex-1 bg-gray-50">
-                    <View className="px-6 py-4 flex-row justify-between items-center bg-white border-b border-gray-100">
-                        <Text className="text-gray-900 text-lg font-black uppercase tracking-wider">
+                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
+                    <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+                        <Text className="text-gray-900 dark:text-white text-lg font-black uppercase tracking-wider">
                             Select Deck
                         </Text>
                         <View className="flex-row items-center gap-3">
                             <TouchableOpacity onPress={() => setIsDeckSearchActive(!isDeckSearchActive)}>
-                                <Ionicons name="search-outline" size={22} color="#1e293b" />
+                                <Ionicons name="search-outline" size={22} color={isDark ? "#94a3b8" : "#1e293b"} />
                             </TouchableOpacity>
                             <TouchableOpacity onPress={() => setIsCreatingNewDeck(!isCreatingNewDeck)}>
-                                <Ionicons name="add" size={26} color="#1e293b" />
+                                <Ionicons name="add" size={26} color={isDark ? "#94a3b8" : "#1e293b"} />
                             </TouchableOpacity>
                             <TouchableOpacity onPress={() => setIsDeckModalVisible(false)} className="p-1">
-                                <Ionicons name="close" size={26} color="#1e293b" />
+                                <Ionicons name="close" size={26} color={isDark ? "#f8fafc" : "#1e293b"} />
                             </TouchableOpacity>
                         </View>
                     </View>
 
                     <View className="flex-1 px-6 pt-4">
                         {isDeckSearchActive && (
-                            <View className="bg-white border border-gray-200 rounded-2xl px-4 py-2.5 mb-4 flex-row items-center shadow-xs">
+                            <View className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl px-4 py-2.5 mb-4 flex-row items-center shadow-xs">
                                 <Ionicons name="search" size={18} color="#64748b" />
                                 <TextInput
-                                    className="flex-1 ml-2 text-sm text-gray-900"
+                                    className="flex-1 ml-2 text-sm text-gray-900 dark:text-gray-100"
                                     placeholder="Search decks..."
+                                    placeholderTextColor="#94a3b8"
                                     value={deckSearchQuery}
                                     onChangeText={setDeckSearchQuery}
                                     autoFocus
@@ -1368,17 +1382,18 @@ const CreateCardPage = () => {
                         )}
 
                         {isCreatingNewDeck && (
-                            <View className="bg-white border border-blue-200 p-4 rounded-2xl mb-4 shadow-xs">
-                                <Text className="text-blue-900 text-xs font-bold uppercase mb-2">New Deck Name</Text>
+                            <View className="bg-white dark:bg-gray-900 border border-blue-200 dark:border-blue-900 p-4 rounded-2xl mb-4 shadow-xs">
+                                <Text className="text-blue-900 dark:text-blue-200 text-xs font-bold uppercase mb-2">New Deck Name</Text>
                                 <View className="flex-row gap-2">
                                     <TextInput
-                                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900"
+                                        className="flex-1 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
                                         placeholder="Enter deck name..."
+                                        placeholderTextColor="#94a3b8"
                                         value={newDeckInput}
                                         onChangeText={setNewDeckInput}
                                         autoFocus
                                     />
-                                    <TouchableOpacity onPress={handleCreateNewDeckInModal} className="bg-blue-800 px-4 py-2 rounded-xl justify-center">
+                                    <TouchableOpacity onPress={handleCreateNewDeckInModal} className="bg-blue-800 dark:bg-blue-600 px-4 py-2 rounded-xl justify-center">
                                         <Text className="text-white font-bold text-xs">Create</Text>
                                     </TouchableOpacity>
                                 </View>
@@ -1398,10 +1413,12 @@ const CreateCardPage = () => {
                                                 setIsDeckModalVisible(false);
                                             }}
                                             className={`p-4 rounded-2xl mb-3 flex-row justify-between items-center border ${
-                                                isSelected ? "bg-blue-50 border-blue-200" : "bg-white border-gray-100"
+                                                isSelected
+                                                    ? "bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800"
+                                                    : "bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800"
                                             }`}
                                         >
-                                            <Text className={`text-base font-bold ${isSelected ? "text-blue-900" : "text-gray-900"}`}>
+                                            <Text className={`text-base font-bold ${isSelected ? "text-blue-900 dark:text-blue-200" : "text-gray-900 dark:text-gray-100"}`}>
                                                 {item.title}
                                             </Text>
                                             {isSelected && (
@@ -1421,34 +1438,35 @@ const CreateCardPage = () => {
                 transparent={false}
                 onRequestClose={() => setIsTagsModalVisible(false)}
             >
-                <SafeAreaView className="flex-1 bg-gray-50">
-                    <View className="px-6 py-4 flex-row justify-between items-center bg-white border-b border-gray-100">
-                        <Text className="text-gray-900 text-lg font-black uppercase tracking-wider">
+                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
+                    <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
+                        <Text className="text-gray-900 dark:text-white text-lg font-black uppercase tracking-wider">
                             Select Tags
                         </Text>
                         <View className="flex-row items-center gap-3">
                             <TouchableOpacity onPress={() => setIsAddingTag(!isAddingTag)}>
-                                <Ionicons name="add" size={26} color="#1e293b" />
+                                <Ionicons name="add" size={26} color={isDark ? "#94a3b8" : "#1e293b"} />
                             </TouchableOpacity>
                             <TouchableOpacity onPress={() => setIsTagsModalVisible(false)} className="p-1">
-                                <Ionicons name="close" size={26} color="#1e293b" />
+                                <Ionicons name="close" size={26} color={isDark ? "#f8fafc" : "#1e293b"} />
                             </TouchableOpacity>
                         </View>
                     </View>
 
                     <View className="flex-1 px-6 pt-4">
                         {isAddingTag && (
-                            <View className="bg-white border border-blue-200 p-4 rounded-2xl mb-4 shadow-xs">
-                                <Text className="text-blue-900 text-xs font-bold uppercase mb-2">New Tag Name</Text>
+                            <View className="bg-white dark:bg-gray-900 border border-blue-200 dark:border-blue-900 p-4 rounded-2xl mb-4 shadow-xs">
+                                <Text className="text-blue-900 dark:text-blue-200 text-xs font-bold uppercase mb-2">New Tag Name</Text>
                                 <View className="flex-row gap-2">
                                     <TextInput
-                                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900"
+                                        className="flex-1 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
                                         placeholder="Enter tag name..."
+                                        placeholderTextColor="#94a3b8"
                                         value={newTagInput}
                                         onChangeText={setNewTagInput}
                                         autoFocus
                                     />
-                                    <TouchableOpacity onPress={handleAddCustomTag} className="bg-blue-800 px-4 py-2 rounded-xl justify-center">
+                                    <TouchableOpacity onPress={handleAddCustomTag} className="bg-blue-800 dark:bg-blue-600 px-4 py-2 rounded-xl justify-center">
                                         <Text className="text-white font-bold text-xs">Add</Text>
                                     </TouchableOpacity>
                                 </View>
@@ -1457,7 +1475,7 @@ const CreateCardPage = () => {
 
                         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
                             {availableTags.length === 0 ? (
-                                <View className="py-12 items-center justify-center bg-white rounded-2xl border border-gray-100">
+                                <View className="py-12 items-center justify-center bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800">
                                     <Text className="text-gray-400 text-sm font-medium">No tags created yet. Tap + to add a tag.</Text>
                                 </View>
                             ) : (
@@ -1468,16 +1486,18 @@ const CreateCardPage = () => {
                                             key={tag}
                                             onPress={() => handleToggleTag(tag)}
                                             className={`p-4 rounded-2xl mb-3 flex-row justify-between items-center border ${
-                                                isChecked ? "bg-blue-50 border-blue-200" : "bg-white border-gray-100"
+                                                isChecked
+                                                    ? "bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800"
+                                                    : "bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800"
                                             }`}
                                         >
-                                            <Text className={`text-base font-bold ${isChecked ? "text-blue-900" : "text-gray-900"}`}>
+                                            <Text className={`text-base font-bold ${isChecked ? "text-blue-900 dark:text-blue-200" : "text-gray-900 dark:text-gray-100"}`}>
                                                 {tag}
                                             </Text>
                                             <Ionicons
                                                 name={isChecked ? "checkbox" : "square-outline"}
                                                 size={22}
-                                                color={isChecked ? "#1e40af" : "#94a3b8"}
+                                                color={isChecked ? (isDark ? "#60a5fa" : "#1e40af") : "#94a3b8"}
                                             />
                                         </TouchableOpacity>
                                     );
