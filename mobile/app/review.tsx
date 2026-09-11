@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, useNavigation, useRouter, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
+import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { fsrs, Rating, State, Card as FSRSCard } from "ts-fsrs";
@@ -49,6 +50,8 @@ export default function ReviewScreen() {
   const f = fsrs();
   const { settings } = useAppSettings();
   const { triggerAutoSync } = useSync();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
 
   const [cards, setCards] = useState<Card[]>([]);
   const [initialTotalCards, setInitialTotalCards] = useState<number>(0);
@@ -110,11 +113,11 @@ export default function ReviewScreen() {
           onPress={() => setIsMenuVisible(true)}
           className="p-1"
         >
-          <Ionicons name="ellipsis-vertical" size={22} color="black" />
+          <Ionicons name="ellipsis-vertical" size={22} color={isDark ? "#94a3b8" : "black"} />
         </TouchableOpacity>
       )
     });
-  }, [navigation, deckTitle]);
+  }, [navigation, deckTitle, isDark]);
 
   useFocusEffect(
     useCallback(() => {
@@ -162,7 +165,7 @@ export default function ReviewScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 justify-center items-center bg-gray-50">
+      <View className="flex-1 justify-center items-center bg-gray-50 dark:bg-gray-950">
         <ActivityIndicator size="large" color="#1e40af" />
       </View>
     );
@@ -170,18 +173,18 @@ export default function ReviewScreen() {
 
   if (cards.length === 0 || currentIndex >= cards.length) {
     return (
-      <SafeAreaView className="flex-1 bg-gray-50 justify-center items-center px-6">
-        <View className="items-center bg-white p-8 rounded-3xl border border-gray-100">
+      <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950 justify-center items-center px-6">
+        <View className="items-center bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xl">
           <Ionicons name="checkmark-done-circle" size={80} color="#10b981" />
-          <Text className="text-blue-900 text-2xl font-black mt-4 text-center">
+          <Text className="text-blue-900 dark:text-white text-2xl font-black mt-4 text-center">
             Deck Completed!
           </Text>
-          <Text className="text-gray-400 text-sm text-center mt-2 max-w-[240px]">
+          <Text className="text-gray-400 dark:text-gray-400 text-sm text-center mt-2 max-w-[240px]">
             You have reviewed all cards in this deck. Great job!
           </Text>
           <TouchableOpacity
             onPress={() => router.push("/")}
-            className="bg-blue-800 px-8 py-3.5 rounded-2xl mt-6"
+            className="bg-blue-800 px-8 py-3.5 rounded-2xl mt-6 shadow-sm"
           >
             <Text className="text-white font-extrabold">Back to Decks</Text>
           </TouchableOpacity>
@@ -369,7 +372,7 @@ export default function ReviewScreen() {
           onPress={() => setIsMenuVisible(false)}
           className="flex-1 bg-black/40 justify-start items-end pt-14 pr-4"
         >
-          <View className="bg-white rounded-2xl p-2 w-48 border border-gray-100 shadow-xl">
+          <View className="bg-white dark:bg-gray-900 rounded-2xl p-2 w-48 border border-gray-100 dark:border-gray-800 shadow-xl">
             <TouchableOpacity
               onPress={() => {
                 setIsMenuVisible(false);
@@ -378,23 +381,23 @@ export default function ReviewScreen() {
                   params: { deckId, cardId: currentCard.id }
                 });
               }}
-              className="flex-row items-center gap-3 px-3 py-3 rounded-xl active:bg-gray-100"
+              className="flex-row items-center gap-3 px-3 py-3 rounded-xl active:bg-gray-100 dark:active:bg-gray-800"
             >
-              <Ionicons name="pencil" size={18} color="#1e40af" />
-              <Text className="text-gray-900 font-bold text-sm">Edit Card</Text>
+              <Ionicons name="pencil" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
+              <Text className="text-gray-900 dark:text-white font-bold text-sm">Edit Card</Text>
             </TouchableOpacity>
 
-            <View className="h-[1px] bg-gray-100 my-1" />
+            <View className="h-[1px] bg-gray-100 dark:bg-gray-800 my-1" />
 
             <TouchableOpacity
               onPress={() => {
                 setIsMenuVisible(false);
                 setIsCardInfoVisible(true);
               }}
-              className="flex-row items-center gap-3 px-3 py-3 rounded-xl active:bg-gray-100"
+              className="flex-row items-center gap-3 px-3 py-3 rounded-xl active:bg-gray-100 dark:active:bg-gray-800"
             >
-              <Ionicons name="stats-chart" size={18} color="#1e40af" />
-              <Text className="text-gray-900 font-bold text-sm">Show Stats</Text>
+              <Ionicons name="stats-chart" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
+              <Text className="text-gray-900 dark:text-white font-bold text-sm">Show Stats</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>

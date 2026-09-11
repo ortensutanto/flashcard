@@ -279,12 +279,18 @@ export async function getGlobalDueCountsLocal(
         [rolloverTs]
     );
 
-    let remainingDueToday = 0;
-    let studiedToday = 0;
+    const reviewedRows = await db.getAllAsync<{ card_id: string }>(
+        "SELECT DISTINCT rl.card_id " +
+        "FROM review_logs rl " +
+        "WHERE rl.review >= ?",
+        [rolloverTs]
+    );
+    const reviewedCardIds = new Set<string>(reviewedRows.map((r) => r.card_id));
+
+    const dueCardIds = new Set<string>();
 
     for (const deck of decks) {
         const deckCards = cardsByDeck[deck.id];
-
         const deckOptions = await getDeckOptionsLocal(db, deck.id, cutoffHours);
 
         let newStudied = 0;
@@ -314,13 +320,16 @@ export async function getGlobalDueCountsLocal(
             endRolloverTs
         });
 
-        remainingDueToday += selection.dueToday;
-        studiedToday += studiedTotal;
+        for (const c of selection.learningCards) dueCardIds.add(c.id);
+        for (const c of selection.reviewCards) dueCardIds.add(c.id);
+        for (const c of selection.newCards) dueCardIds.add(c.id);
     }
 
+    const allTodayCardIds = new Set<string>([...dueCardIds, ...reviewedCardIds]);
+
     return {
-        remainingDueToday,
-        studiedToday,
-        totalDueToday: remainingDueToday + studiedToday
+        remainingDueToday: dueCardIds.size,
+        studiedToday: reviewedCardIds.size,
+        totalDueToday: allTodayCardIds.size
     };
 }

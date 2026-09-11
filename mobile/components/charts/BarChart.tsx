@@ -24,8 +24,8 @@ export const BarChart: React.FC<BarChartProps> = ({
 }) => {
     const maxValue = Math.max(1, ...items.map((i) => i.value));
     const chartHeight = 120;
-    const barWidth = 22;
-    const gap = 10;
+    const barWidth = 24;
+    const gap = 20;
     const totalWidth = items.length * (barWidth + gap) + 20;
 
     return (

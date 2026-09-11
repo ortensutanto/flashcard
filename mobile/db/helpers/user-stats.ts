@@ -335,7 +335,7 @@ export async function getUserGlobalStatsLocal(
             [dayStartMs, dayEndMs]
         );
 
-        const dLabel = fDate.toLocaleDateString([], { weekday: "short", month: "numeric", day: "numeric" });
+        const dLabel = fDate.toLocaleDateString([], { weekday: "short" });
         forecastDays.push({
             label: dLabel,
             dateStr: getLocalYMD(fDate),

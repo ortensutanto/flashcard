@@ -8,7 +8,8 @@ import {
     Switch,
     Alert,
     Modal,
-    StyleSheet
+    StyleSheet,
+    useColorScheme
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -268,39 +269,42 @@ export default function DeckOptionsScreen() {
         );
     };
 
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === "dark";
+
     return (
-        <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: "Deck Options",
                     headerRight: () => (
                         <TouchableOpacity onPress={handleSave} className="p-1">
-                            <Ionicons name="checkmark-sharp" size={24} color="black" />
+                            <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#60a5fa" : "#1e40af"} />
                         </TouchableOpacity>
                     )
                 }}
             />
 
             <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false}>
-                <View className="bg-white p-5 rounded-2xl border border-gray-100 mb-6 shadow-xs">
-                    <Text className="text-blue-900 text-xs font-bold uppercase tracking-wider mb-5">
+                <View className="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
+                    <Text className="text-blue-900 dark:text-blue-400 text-xs font-bold uppercase tracking-wider mb-5">
                         Daily Limits
                     </Text>
 
-                    <View className="flex-row justify-between items-center mb-6 pb-4 border-b border-gray-100">
+                    <View className="flex-row justify-between items-center mb-6 pb-4 border-b border-gray-100 dark:border-gray-800">
                         <View className="flex-1 mr-2">
-                            <Text className="text-base font-bold text-gray-900">New Cards</Text>
-                            <Text className="text-xs text-gray-400">Cards per day</Text>
+                            <Text className="text-base font-bold text-gray-900 dark:text-white">New Cards</Text>
+                            <Text className="text-xs text-gray-400 dark:text-gray-500">Cards per day</Text>
                         </View>
                         <View className="flex-row items-center gap-2">
                             <TouchableOpacity
                                 onPress={() => updateNewCards(newCards - 1)}
                                 className="p-1"
                             >
-                                <Ionicons name="remove-circle-outline" size={26} color="#1e40af" />
+                                <Ionicons name="remove-circle-outline" size={26} color={isDark ? "#60a5fa" : "#1e40af"} />
                             </TouchableOpacity>
                             <TextInput
-                                className="w-16 bg-gray-50 border border-gray-200 rounded-xl px-2 py-1.5 text-center text-base font-bold text-gray-900"
+                                className="w-16 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2 py-1.5 text-center text-base font-bold text-gray-900 dark:text-white"
                                 keyboardType="numeric"
                                 value={String(newCards)}
                                 onChangeText={(t) => updateNewCards(parseInt(t, 10) || 0)}
@@ -309,25 +313,25 @@ export default function DeckOptionsScreen() {
                                 onPress={() => updateNewCards(newCards + 1)}
                                 className="p-1"
                             >
-                                <Ionicons name="add-circle-outline" size={26} color="#1e40af" />
+                                <Ionicons name="add-circle-outline" size={26} color={isDark ? "#60a5fa" : "#1e40af"} />
                             </TouchableOpacity>
                         </View>
                     </View>
 
-                    <View className="flex-row justify-between items-center mb-6 pb-4 border-b border-gray-100">
+                    <View className="flex-row justify-between items-center mb-6 pb-4 border-b border-gray-100 dark:border-gray-800">
                         <View className="flex-1 mr-2">
-                            <Text className="text-base font-bold text-gray-900">Maximum Reviews</Text>
-                            <Text className="text-xs text-gray-400">Cards per day</Text>
+                            <Text className="text-base font-bold text-gray-900 dark:text-white">Maximum Reviews</Text>
+                            <Text className="text-xs text-gray-400 dark:text-gray-500">Cards per day</Text>
                         </View>
                         <View className="flex-row items-center gap-2">
                             <TouchableOpacity
                                 onPress={() => updateMaxReviews(maxReviews - 1)}
                                 className="p-1"
                             >
-                                <Ionicons name="remove-circle-outline" size={26} color="#1e40af" />
+                                <Ionicons name="remove-circle-outline" size={26} color={isDark ? "#60a5fa" : "#1e40af"} />
                             </TouchableOpacity>
                             <TextInput
-                                className="w-16 bg-gray-50 border border-gray-200 rounded-xl px-2 py-1.5 text-center text-base font-bold text-gray-900"
+                                className="w-16 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2 py-1.5 text-center text-base font-bold text-gray-900 dark:text-white"
                                 keyboardType="numeric"
                                 value={String(maxReviews)}
                                 onChangeText={(t) => updateMaxReviews(parseInt(t, 10) || 0)}
@@ -336,19 +340,19 @@ export default function DeckOptionsScreen() {
                                 onPress={() => updateMaxReviews(maxReviews + 1)}
                                 className="p-1"
                             >
-                                <Ionicons name="add-circle-outline" size={26} color="#1e40af" />
+                                <Ionicons name="add-circle-outline" size={26} color={isDark ? "#60a5fa" : "#1e40af"} />
                             </TouchableOpacity>
                         </View>
                     </View>
 
                     <View className="flex-row justify-between items-center py-2">
-                        <Text className="text-sm font-bold text-gray-900 flex-1 mr-3">
+                        <Text className="text-sm font-bold text-gray-900 dark:text-white flex-1 mr-3">
                             New cards ignore review limit
                         </Text>
                         <Switch
                             value={ignoreLimit}
                             onValueChange={setIgnoreLimit}
-                            trackColor={{ false: "#e2e8f0", true: "#1e40af" }}
+                            trackColor={{ false: isDark ? "#374151" : "#e2e8f0", true: "#1e40af" }}
                             thumbColor="#ffffff"
                         />
                     </View>
@@ -367,11 +371,11 @@ export default function DeckOptionsScreen() {
 
                 <TouchableOpacity
                     onPress={handleDeleteDeck}
-                    className="bg-rose-50 border border-rose-200 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-8"
+                    className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-8"
                     activeOpacity={0.85}
                 >
                     <Ionicons name="trash-outline" size={18} color="#e11d48" />
-                    <Text className="text-rose-600 font-extrabold text-sm uppercase tracking-wider">
+                    <Text className="text-rose-600 dark:text-rose-400 font-extrabold text-sm uppercase tracking-wider">
                         Delete Deck
                     </Text>
                 </TouchableOpacity>
@@ -385,63 +389,63 @@ export default function DeckOptionsScreen() {
                 onRequestClose={() => setIsOptionsModalVisible(false)}
             >
                 <View className="flex-1 bg-black/50 justify-center items-center px-6">
-                    <View className="bg-white rounded-3xl p-6 w-full max-w-sm border border-gray-100 shadow-xl max-h-[85%]">
-                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 pb-3">
-                            <Text className="text-gray-900 text-lg font-black uppercase tracking-wider">
+                    <View className="bg-white dark:bg-gray-900 rounded-3xl p-6 w-full max-w-sm border border-gray-100 dark:border-gray-800 shadow-xl max-h-[85%]">
+                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 dark:border-gray-800 pb-3">
+                            <Text className="text-gray-900 dark:text-white text-lg font-black uppercase tracking-wider">
                                 Custom Study Options
                             </Text>
                             <TouchableOpacity onPress={() => setIsOptionsModalVisible(false)} className="p-1">
-                                <Ionicons name="close" size={24} color="#1e293b" />
+                                <Ionicons name="close" size={24} color={isDark ? "#94a3b8" : "#1e293b"} />
                             </TouchableOpacity>
                         </View>
 
                         <ScrollView showsVerticalScrollIndicator={false}>
                             <TouchableOpacity
                                 onPress={() => handleSelectOption("increase_new")}
-                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                                className="bg-gray-50 dark:bg-gray-800/80 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100 dark:border-gray-700"
                             >
-                                <Ionicons name="add-circle-outline" size={20} color="#1e40af" className="mr-3" />
-                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                <Ionicons name="add-circle-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} className="mr-3" />
+                                <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
                                     Increase today's new card limit
                                 </Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
                                 onPress={() => handleSelectOption("increase_review")}
-                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                                className="bg-gray-50 dark:bg-gray-800/80 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100 dark:border-gray-700"
                             >
-                                <Ionicons name="add-circle-outline" size={20} color="#1e40af" className="mr-3" />
-                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                <Ionicons name="add-circle-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} className="mr-3" />
+                                <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
                                     Increase today's review card limit
                                 </Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
                                 onPress={() => handleSelectOption("forgotten")}
-                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                                className="bg-gray-50 dark:bg-gray-800/80 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100 dark:border-gray-700"
                             >
-                                <Ionicons name="refresh-circle-outline" size={20} color="#1e40af" className="mr-3" />
-                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                <Ionicons name="refresh-circle-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} className="mr-3" />
+                                <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
                                     Review forgotten cards
                                 </Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
                                 onPress={() => handleSelectOption("ahead")}
-                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                                className="bg-gray-50 dark:bg-gray-800/80 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100 dark:border-gray-700"
                             >
-                                <Ionicons name="play-forward-outline" size={20} color="#1e40af" className="mr-3" />
-                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                <Ionicons name="play-forward-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} className="mr-3" />
+                                <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
                                     Review ahead
                                 </Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
                                 onPress={() => handleSelectOption("preview_new")}
-                                className="bg-gray-50 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100"
+                                className="bg-gray-50 dark:bg-gray-800/80 p-3.5 rounded-2xl mb-2.5 flex-row items-center border border-gray-100 dark:border-gray-700"
                             >
-                                <Ionicons name="eye-outline" size={20} color="#1e40af" className="mr-3" />
-                                <Text className="text-gray-900 font-bold text-sm ml-3 flex-1">
+                                <Ionicons name="eye-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} className="mr-3" />
+                                <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
                                     Preview new cards
                                 </Text>
                             </TouchableOpacity>
@@ -468,21 +472,21 @@ export default function DeckOptionsScreen() {
                 onRequestClose={() => setActivePromptOption(null)}
             >
                 <View className="flex-1 bg-black/50 justify-center items-center px-6">
-                    <View className="bg-white rounded-3xl p-6 w-full max-w-sm border border-gray-100 shadow-xl">
-                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 pb-3">
-                            <Text className="text-gray-900 text-sm font-black uppercase tracking-wider flex-1 pr-2">
+                    <View className="bg-white dark:bg-gray-900 rounded-3xl p-6 w-full max-w-sm border border-gray-100 dark:border-gray-800 shadow-xl">
+                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 dark:border-gray-800 pb-3">
+                            <Text className="text-gray-900 dark:text-white text-sm font-black uppercase tracking-wider flex-1 pr-2">
                                 {getPromptTitle()}
                             </Text>
                             <TouchableOpacity onPress={() => setActivePromptOption(null)} className="p-1">
-                                <Ionicons name="close" size={24} color="#1e293b" />
+                                <Ionicons name="close" size={24} color={isDark ? "#94a3b8" : "#1e293b"} />
                             </TouchableOpacity>
                         </View>
 
-                        <Text className="text-gray-700 text-xs font-bold uppercase mb-2">
+                        <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">
                             {getPromptInputLabel()}
                         </Text>
                         <TextInput
-                            className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base font-bold text-gray-900 mb-5"
+                            className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-base font-bold text-gray-900 dark:text-white mb-5"
                             keyboardType="numeric"
                             value={promptInputValue}
                             onChangeText={setPromptInputValue}
@@ -508,37 +512,38 @@ export default function DeckOptionsScreen() {
                 onRequestClose={() => setIsCustomStudyModalVisible(false)}
             >
                 <View className="flex-1 bg-black/50 justify-center items-center px-6">
-                    <View className="bg-white rounded-3xl p-6 w-full max-w-sm border border-gray-100 shadow-xl" style={{ height: 440 }}>
-                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 pb-3">
-                            <Text className="text-gray-900 text-base font-black uppercase tracking-wider">
+                    <View className="bg-white dark:bg-gray-900 rounded-3xl p-6 w-full max-w-sm border border-gray-100 dark:border-gray-800 shadow-xl" style={{ height: 440 }}>
+                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 dark:border-gray-800 pb-3">
+                            <Text className="text-gray-900 dark:text-white text-base font-black uppercase tracking-wider">
                                 {customStep === 1 ? "Select how many cards" : "Select Tags"}
                             </Text>
                             <TouchableOpacity onPress={() => setIsCustomStudyModalVisible(false)} className="p-1">
-                                <Ionicons name="close" size={24} color="#1e293b" />
+                                <Ionicons name="close" size={24} color={isDark ? "#94a3b8" : "#1e293b"} />
                             </TouchableOpacity>
                         </View>
 
                         {customStep === 1 ? (
                             <View className="flex-1 justify-between">
                                 <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-                                    <Text className="text-gray-700 text-xs font-bold uppercase mb-2">Max Cards Count</Text>
+                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Max Cards Count</Text>
                                     <TextInput
-                                        className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base font-bold text-gray-900 mb-4"
+                                        className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-base font-bold text-gray-900 dark:text-white mb-4"
                                         keyboardType="numeric"
                                         value={customCardCountInput}
                                         onChangeText={setCustomCardCountInput}
                                         placeholder="Enter card limit..."
+                                        placeholderTextColor="#9ca3af"
                                     />
 
-                                    <Text className="text-gray-700 text-xs font-bold uppercase mb-2">Filter Mode</Text>
+                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Filter Mode</Text>
                                     <TouchableOpacity
                                         onPress={() => setIsFilterModalVisible(true)}
-                                        className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 flex-row justify-between items-center mb-4"
+                                        className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 flex-row justify-between items-center mb-4"
                                     >
-                                        <Text className="text-sm font-bold text-gray-900 flex-1 pr-2">
+                                        <Text className="text-sm font-bold text-gray-900 dark:text-white flex-1 pr-2">
                                             {selectedFilterLabel}
                                         </Text>
-                                        <Ionicons name="chevron-down" size={20} color="#64748b" />
+                                        <Ionicons name="chevron-down" size={20} color={isDark ? "#94a3b8" : "#64748b"} />
                                     </TouchableOpacity>
                                 </ScrollView>
 
@@ -560,16 +565,16 @@ export default function DeckOptionsScreen() {
                                                 key={tag}
                                                 onPress={() => handleToggleCustomTag(tag)}
                                                 className={`p-3.5 rounded-xl mb-2 flex-row justify-between items-center border ${
-                                                    isChecked ? "bg-blue-50 border-blue-200" : "bg-white border-gray-200"
+                                                    isChecked ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900" : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"
                                                 }`}
                                             >
-                                                <Text className={`text-sm font-bold ${isChecked ? "text-blue-900" : "text-gray-900"}`}>
+                                                <Text className={`text-sm font-bold ${isChecked ? "text-blue-900 dark:text-blue-300" : "text-gray-900 dark:text-white"}`}>
                                                     {tag}
                                                 </Text>
                                                 <Ionicons
                                                     name={isChecked ? "checkbox" : "square-outline"}
                                                     size={20}
-                                                    color={isChecked ? "#1e40af" : "#94a3b8"}
+                                                    color={isChecked ? (isDark ? "#60a5fa" : "#1e40af") : "#94a3b8"}
                                                 />
                                             </TouchableOpacity>
                                         );
@@ -599,13 +604,13 @@ export default function DeckOptionsScreen() {
                 onRequestClose={() => setIsFilterModalVisible(false)}
             >
                 <View className="flex-1 bg-black/50 justify-center items-center px-6">
-                    <View className="bg-white rounded-3xl p-6 w-full max-w-sm border border-gray-100 shadow-xl">
-                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 pb-3">
-                            <Text className="text-gray-900 text-base font-black uppercase tracking-wider">
+                    <View className="bg-white dark:bg-gray-900 rounded-3xl p-6 w-full max-w-sm border border-gray-100 dark:border-gray-800 shadow-xl">
+                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-100 dark:border-gray-800 pb-3">
+                            <Text className="text-gray-900 dark:text-white text-base font-black uppercase tracking-wider">
                                 Select Filter Mode
                             </Text>
                             <TouchableOpacity onPress={() => setIsFilterModalVisible(false)} className="p-1">
-                                <Ionicons name="close" size={24} color="#1e293b" />
+                                <Ionicons name="close" size={24} color={isDark ? "#94a3b8" : "#1e293b"} />
                             </TouchableOpacity>
                         </View>
 
@@ -620,14 +625,14 @@ export default function DeckOptionsScreen() {
                                             setIsFilterModalVisible(false);
                                         }}
                                         className={`p-3.5 rounded-xl mb-2 flex-row justify-between items-center border ${
-                                            isSelected ? "bg-blue-50 border-blue-200" : "bg-white border-gray-200"
+                                            isSelected ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900" : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"
                                         }`}
                                     >
-                                        <Text className={`text-sm font-bold ${isSelected ? "text-blue-900" : "text-gray-900"}`}>
+                                        <Text className={`text-sm font-bold ${isSelected ? "text-blue-900 dark:text-blue-300" : "text-gray-900 dark:text-white"}`}>
                                             {opt.label}
                                         </Text>
                                         {isSelected && (
-                                            <Ionicons name="checkmark-circle" size={20} color="#1e40af" />
+                                            <Ionicons name="checkmark-circle" size={20} color={isDark ? "#60a5fa" : "#1e40af"} />
                                         )}
                                     </TouchableOpacity>
                                 );

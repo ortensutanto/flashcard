@@ -878,14 +878,14 @@ const CreateCardPage = () => {
                             onSelectBox={setSelectedBoxId}
                             isDrawingEnabled={isDrawingMode}
                         />
-                        <View className="flex-row justify-between items-center mt-3 bg-gray-50 p-2 rounded-xl">
-                            <View className="flex-row gap-2">
+                        <View className="flex-row flex-wrap justify-between items-center mt-3 bg-gray-50 dark:bg-gray-800/80 p-2.5 rounded-2xl border border-gray-100 dark:border-gray-700 gap-2">
+                            <View className="flex-row flex-wrap gap-2 items-center">
                                 <TouchableOpacity
                                     onPress={() => setIsDrawingMode(!isDrawingMode)}
-                                    className={`flex-row items-center px-4 py-2 rounded-lg ${isDrawingMode ? "bg-blue-600" : "bg-gray-200"}`}
+                                    className={`flex-row items-center px-3 py-2 rounded-xl ${isDrawingMode ? "bg-blue-600 dark:bg-blue-500" : "bg-gray-200 dark:bg-gray-700"}`}
                                 >
                                     <Ionicons name="add" size={18} color={isDrawingMode ? "#fff" : "#4B5563"} />
-                                    <Text className={`font-medium ml-1 ${isDrawingMode ? "text-white" : "text-gray-600"}`}>
+                                    <Text className={`font-bold text-xs ml-1 ${isDrawingMode ? "text-white" : "text-gray-700 dark:text-gray-200"}`}>
                                         Add Box
                                     </Text>
                                 </TouchableOpacity>
@@ -896,31 +896,31 @@ const CreateCardPage = () => {
                                             setManualBoxes(manualBoxes.filter((b) => b.id !== selectedBoxId));
                                             setSelectedBoxId(null);
                                         }}
-                                        className="flex-row items-center px-4 py-2 bg-red-100 rounded-lg"
+                                        className="flex-row items-center px-3 py-2 bg-red-100 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-xl"
                                     >
-                                        <Ionicons name="trash-outline" size={18} color="#ef4444" />
-                                        <Text className="text-red-600 font-medium ml-1">Delete</Text>
+                                        <Ionicons name="trash-outline" size={16} color="#ef4444" />
+                                        <Text className="text-red-600 dark:text-red-400 font-bold text-xs ml-1">Delete</Text>
                                     </TouchableOpacity>
                                 )}
                             </View>
 
-                            <View className="flex-row gap-2">
+                            <View className="flex-row flex-wrap gap-2 items-center">
                                 <TouchableOpacity
                                     onPress={() => {
                                         setManualBoxes([]);
                                         setSelectedBoxId(null);
                                     }}
-                                    className="flex-row items-center px-3 py-2 bg-gray-200 rounded-lg"
+                                    className="flex-row items-center px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded-xl"
                                 >
-                                    <Text className="text-gray-600 font-medium">Clear All</Text>
+                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs">Clear All</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
                                     onPress={pickImage}
-                                    className="flex-row items-center px-3 py-2 bg-gray-200 rounded-lg"
+                                    className="flex-row items-center px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded-xl"
                                 >
-                                    <Ionicons name="image-outline" size={18} color="#4B5563" />
-                                    <Text className="text-gray-600 font-medium ml-1">Change</Text>
+                                    <Ionicons name="image-outline" size={16} color="#4B5563" />
+                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs ml-1">Change</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
