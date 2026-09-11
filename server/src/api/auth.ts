@@ -7,7 +7,7 @@ import { requireAuth } from "../middleware/auth.js";
 import type { AuthenticatedRequest } from "../middleware/auth.js";
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || "synapz-flashcards-super-secret-jwt-key-2026";
+const JWT_SECRET = process.env.JWT_SECRET || "synapz-flashcard-jwt-key";
 
 function generateToken(userId: string, email: string) {
     return jwt.sign({ userId, email }, JWT_SECRET, { expiresIn: "30d" });

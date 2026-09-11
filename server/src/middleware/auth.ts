@@ -6,7 +6,7 @@ export interface AuthenticatedRequest extends Request {
     userEmail?: string;
 }
 
-const JWT_SECRET: jwt.Secret = (process.env.JWT_SECRET || "synapz-flashcards-super-secret-jwt-key-2026") as jwt.Secret;
+const JWT_SECRET: jwt.Secret = (process.env.JWT_SECRET || "synapz-flashcard-jwt-key") as jwt.Secret;
 
 export const requireAuth = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     const authHeader = req.headers.authorization;
