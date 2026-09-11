@@ -13,7 +13,7 @@ import syncRouter from "./api/sync.js";
 };
 
 const app = express();
-const PORT = 4000;
+const PORT = Number(process.env.PORT) || 4000;
 
 const memoryUpload = multer({ storage: multer.memoryStorage() });
 
