@@ -180,6 +180,13 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                     where: { deckId_userId: { deckId: opt.deckId, userId } }
                 });
 
+                if (!existing) {
+                    const deckExists = await tx.syncUserDeck.findUnique({
+                        where: { id_userId: { id: opt.deckId, userId } }
+                    });
+                    if (!deckExists) continue;
+                }
+
                 if (!existing || BigInt(opt.updatedAt) >= existing.updatedAt) {
                     await tx.syncUserDeckOptions.upsert({
                         where: { deckId_userId: { deckId: opt.deckId, userId } },
@@ -248,6 +255,13 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                     where: { id_userId: { id: n.id, userId } }
                 });
 
+                if (!existing || (n.deckId && n.deckId !== existing.deckId)) {
+                    const deckExists = await tx.syncUserDeck.findUnique({
+                        where: { id_userId: { id: n.deckId, userId } }
+                    });
+                    if (!deckExists) continue;
+                }
+
                 if (!existing || BigInt(n.updatedAt) >= existing.updatedAt) {
                     const parsedPayload = typeof n.payload === "string" ? JSON.parse(n.payload) : n.payload;
                     await tx.syncUserNote.upsert({
@@ -300,6 +314,13 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                     where: { id_userId: { id: c.id, userId } }
                 });
 
+                if (!existing || (c.noteId && c.noteId !== existing.noteId)) {
+                    const noteExists = await tx.syncUserNote.findUnique({
+                        where: { id_userId: { id: c.noteId, userId } }
+                    });
+                    if (!noteExists) continue;
+                }
+
                 if (!existing || BigInt(c.updatedAt) >= existing.updatedAt) {
                     const dueVal = typeof c.due === "number" ? new Date(c.due) : new Date(c.due || Date.now());
                     const lastReviewVal = c.lastReview ? (typeof c.lastReview === "number" ? new Date(c.lastReview) : new Date(c.lastReview)) : null;
@@ -350,6 +371,11 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                 });
 
                 if (!existing) {
+                    const cardExists = await tx.syncUserCard.findUnique({
+                        where: { id_userId: { id: rl.cardId, userId } }
+                    });
+                    if (!cardExists) continue;
+
                     const dueVal = typeof rl.due === "number" ? new Date(rl.due) : new Date(rl.due || Date.now());
                     const reviewVal = typeof rl.review === "number" ? new Date(rl.review) : new Date(rl.review || Date.now());
 

@@ -4,23 +4,13 @@ import Svg, { Polygon, Rect } from "react-native-svg";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { useColorScheme } from "nativewind";
 import { QnaPayload, ClozePayload, ImageOcclusionPayload } from "../types";
+import { getMarkdownThemeStyle } from "../constants/theme";
 
 export const QnaCardView = ({ payload, showAnswer }: { payload: QnaPayload; showAnswer: boolean }) => {
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
-    const markdownStyle = useMemo(() => ({
-        color: isDark ? "#ffffff" : "#1F2937",
-        paragraph: { color: isDark ? "#ffffff" : "#1F2937" },
-        h1: { color: isDark ? "#ffffff" : "#111827" },
-        h2: { color: isDark ? "#ffffff" : "#111827" },
-        h3: { color: isDark ? "#ffffff" : "#111827" },
-        h4: { color: isDark ? "#ffffff" : "#111827" },
-        h5: { color: isDark ? "#ffffff" : "#111827" },
-        h6: { color: isDark ? "#ffffff" : "#111827" },
-        list: { color: isDark ? "#ffffff" : "#1F2937" },
-        text: { color: isDark ? "#ffffff" : "#1F2937" }
-    }), [isDark]);
+    const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark), [isDark]);
 
     return (
         <>
@@ -50,18 +40,7 @@ export const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: Clo
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
-    const markdownStyle = useMemo(() => ({
-        color: isDark ? "#ffffff" : "#1F2937",
-        paragraph: { color: isDark ? "#ffffff" : "#1F2937" },
-        h1: { color: isDark ? "#ffffff" : "#111827" },
-        h2: { color: isDark ? "#ffffff" : "#111827" },
-        h3: { color: isDark ? "#ffffff" : "#111827" },
-        h4: { color: isDark ? "#ffffff" : "#111827" },
-        h5: { color: isDark ? "#ffffff" : "#111827" },
-        h6: { color: isDark ? "#ffffff" : "#111827" },
-        list: { color: isDark ? "#ffffff" : "#1F2937" },
-        text: { color: isDark ? "#ffffff" : "#1F2937" }
-    }), [isDark]);
+    const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark), [isDark]);
 
     const displayMarkdown = useMemo(() => {
         return payload.text.replace(/\{\{c(\d+)::(.*?)\}\}/g, (match, num, val) => {

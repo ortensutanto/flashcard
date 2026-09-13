@@ -23,6 +23,8 @@ function NotificationInitializer() {
     return null;
 }
 
+import { palette } from "@/constants/theme";
+
 function RootStack() {
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
@@ -32,11 +34,11 @@ function RootStack() {
             screenOptions={{
                 headerShadowVisible: false,
                 headerStyle: {
-                    backgroundColor: isDark ? "#090d16" : "#ffffff"
+                    backgroundColor: isDark ? palette.canvas.dark : palette.surface.light
                 },
-                headerTintColor: isDark ? "#ffffff" : "#111827",
+                headerTintColor: isDark ? palette.text.primary.dark : palette.text.primary.light,
                 contentStyle: {
-                    backgroundColor: isDark ? "#090d16" : "#f9fafb"
+                    backgroundColor: isDark ? palette.canvas.dark : palette.canvas.light
                 }
             }}
         >

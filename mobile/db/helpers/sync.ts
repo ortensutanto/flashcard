@@ -14,6 +14,17 @@ export interface PendingUploadCounts {
     total: number;
 }
 
+function textSizeToNum(value: string): number {
+    switch (value) {
+        case "small":
+            return 1;
+        case "large":
+            return 3;
+        default:
+            return 2;
+    }
+}
+
 export async function getPendingUploadCounts(db: SQLiteDatabase): Promise<PendingUploadCounts> {
     try {
         const [cardsRow, logsRow, decksRow, notesRow] = await Promise.all([
@@ -95,6 +106,73 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
         return;
     }
 
+    const mergeById = (rowsA: any[], rowsB: any[]) => {
+        const merged = new Map<string, any>();
+        for (const r of [...rowsA, ...rowsB]) {
+            merged.set(r.id, r);
+        }
+        return Array.from(merged.values());
+    };
+
+    const needCardIds = new Set<string>();
+    const needNoteIds = new Set<string>();
+    const needDeckIds = new Set<string>();
+
+    for (const c of dirtyCards) {
+        if (c.note_id) needNoteIds.add(c.note_id);
+    }
+    for (const l of dirtyLogs) {
+        if (l.card_id) needCardIds.add(l.card_id);
+    }
+    for (const n of dirtyNotes) {
+        if (n.deck_id) needDeckIds.add(n.deck_id);
+    }
+    for (const o of dirtyOptions) {
+        needDeckIds.add(o.deck_id);
+    }
+
+    let extraCards: any[] = [];
+    if (needCardIds.size > 0) {
+        const ids = Array.from(needCardIds);
+        const placeholders = ids.map(() => "?").join(",");
+        const rows = await db.getAllAsync<any>(
+            `SELECT * FROM cards WHERE is_deleted = 0 AND id IN (${placeholders});`,
+            ids
+        );
+        for (const r of rows) {
+            if (r.note_id) needNoteIds.add(r.note_id);
+        }
+        extraCards = rows;
+    }
+
+    let extraNotes: any[] = [];
+    if (needNoteIds.size > 0) {
+        const ids = Array.from(needNoteIds);
+        const placeholders = ids.map(() => "?").join(",");
+        const rows = await db.getAllAsync<any>(
+            `SELECT * FROM notes WHERE id IN (${placeholders});`,
+            ids
+        );
+        for (const r of rows) {
+            if (r.deck_id) needDeckIds.add(r.deck_id);
+        }
+        extraNotes = rows;
+    }
+
+    let extraDecks: any[] = [];
+    if (needDeckIds.size > 0) {
+        const ids = Array.from(needDeckIds);
+        const placeholders = ids.map(() => "?").join(",");
+        extraDecks = await db.getAllAsync<any>(
+            `SELECT * FROM decks WHERE id IN (${placeholders});`,
+            ids
+        );
+    }
+
+    const pushedDecks = mergeById(dirtyDecks, extraDecks);
+    const pushedNotes = mergeById(dirtyNotes, extraNotes);
+    const pushedCards = mergeById(dirtyCards, extraCards);
+
     const payload: any = {};
 
     if (settingsRow) {
@@ -104,15 +182,21 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
             studyReminderEnabled: Boolean(settingsRow.study_reminder_enabled),
             studyReminderTime: settingsRow.study_reminder_time,
             dailyGoalCards: settingsRow.daily_goal_cards,
-            achievementBadges: settingsRow.achievement_badges ? JSON.parse(settingsRow.achievement_badges) : null,
+            achievementBadges: (() => {
+                try {
+                    return settingsRow.achievement_badges ? JSON.parse(settingsRow.achievement_badges) : null;
+                } catch {
+                    return null;
+                }
+            })(),
             theme: settingsRow.theme,
             textSize: settingsRow.text_size === 1 ? "small" : settingsRow.text_size === 2 ? "medium" : "large",
             updatedAt: settingsRow.updated_at
         };
     }
 
-    if (dirtyDecks.length > 0) {
-        payload.decks = dirtyDecks.map((d) => ({
+    if (pushedDecks.length > 0) {
+        payload.decks = pushedDecks.map((d) => ({
             id: d.id,
             title: d.title,
             description: d.description || "",
@@ -132,7 +216,7 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
         }));
     }
 
-    if (dirtyTags.length > 0) {
+    if (dirtyTags.length > 0 && pushedNotes.length === 0) {
         payload.tags = dirtyTags.map((t) => ({
             id: t.id,
             name: t.name,
@@ -141,20 +225,41 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
         }));
     }
 
-    if (dirtyNotes.length > 0) {
-        const noteIds = dirtyNotes.map((n) => n.id);
+    if (pushedNotes.length > 0) {
+        const noteIds = pushedNotes.map((n) => n.id);
         const placeholders = noteIds.map(() => "?").join(",");
         const noteTagRows = await db.getAllAsync<any>(
             `SELECT note_id, tag_id FROM note_tags WHERE note_id IN (${placeholders})`,
             noteIds
         );
         const noteTagsMap: Record<string, string[]> = {};
+        const referencedTagIds = new Set<string>();
         for (const nt of noteTagRows) {
+            referencedTagIds.add(nt.tag_id);
             if (!noteTagsMap[nt.note_id]) noteTagsMap[nt.note_id] = [];
             noteTagsMap[nt.note_id].push(nt.tag_id);
         }
 
-        payload.notes = dirtyNotes.map((n) => ({
+        let extraTags: any[] = [];
+        if (referencedTagIds.size > 0) {
+            const tagIds = Array.from(referencedTagIds);
+            const tagPlaceholders = tagIds.map(() => "?").join(",");
+            extraTags = await db.getAllAsync<any>(
+                `SELECT * FROM tags WHERE is_deleted = 0 AND id IN (${tagPlaceholders});`,
+                tagIds
+            );
+        }
+        const pushedTags = mergeById(dirtyTags, extraTags);
+        if (pushedTags.length > 0) {
+            payload.tags = pushedTags.map((t) => ({
+                id: t.id,
+                name: t.name,
+                updatedAt: t.updated_at,
+                isDeleted: Boolean(t.is_deleted)
+            }));
+        }
+
+        payload.notes = pushedNotes.map((n) => ({
             id: n.id,
             deckId: n.deck_id,
             cardType: n.card_type,
@@ -166,8 +271,8 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
         }));
     }
 
-    if (dirtyCards.length > 0) {
-        payload.cards = dirtyCards.map((c) => ({
+    if (pushedCards.length > 0) {
+        payload.cards = pushedCards.map((c) => ({
             id: c.id,
             noteId: c.note_id,
             activeClozeIndex: c.active_cloze_index,
@@ -211,8 +316,8 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
             await db.runAsync("UPDATE app_settings SET is_dirty = 0 WHERE id = 1;");
         }
 
-        if (dirtyDecks.length > 0) {
-            const ids = dirtyDecks.map((d) => d.id);
+        if (pushedDecks.length > 0) {
+            const ids = pushedDecks.map((d) => d.id);
             const q = ids.map(() => "?").join(",");
             await db.runAsync(`UPDATE decks SET is_dirty = 0 WHERE id IN (${q});`, ids);
         }
@@ -244,14 +349,14 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
             }
         }
 
-        if (dirtyNotes.length > 0) {
-            const ids = dirtyNotes.map((n) => n.id);
+        if (pushedNotes.length > 0) {
+            const ids = pushedNotes.map((n) => n.id);
             const q = ids.map(() => "?").join(",");
             await db.runAsync(`UPDATE notes SET is_dirty = 0 WHERE id IN (${q});`, ids);
         }
 
-        if (dirtyCards.length > 0) {
-            const ids = dirtyCards.map((c) => c.id);
+        if (pushedCards.length > 0) {
+            const ids = pushedCards.map((c) => c.id);
             const q = ids.map(() => "?").join(",");
             await db.runAsync(`UPDATE cards SET is_dirty = 0 WHERE id IN (${q});`, ids);
         }
@@ -312,7 +417,9 @@ export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec:
                                         "study_reminder_enabled = ?, " +
                                         "study_reminder_time = ?, " +
                                         "daily_goal_cards = ?, " +
+                                        "achievement_badges = ?, " +
                                         "theme = ?, " +
+                                        "text_size = ?, " +
                                         "updated_at = ?, " +
                                         "is_dirty = 0 " +
                                         "WHERE id = 1",
@@ -322,7 +429,9 @@ export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec:
                                             r.studyReminderEnabled ? 1 : 0,
                                             r.studyReminderTime,
                                             r.dailyGoalCards,
+                                            r.achievementBadges ? JSON.stringify(r.achievementBadges) : null,
                                             r.theme,
+                                            textSizeToNum(r.textSize || "medium"),
                                             r.updatedAt
                                         ]
                                     );

@@ -48,6 +48,8 @@ function isPowerPointFile(name?: string, type?: string): boolean {
     );
 }
 
+import { palette, getMarkdownThemeStyle } from "@/constants/theme";
+
 const CreateCardPage = () => {
     const db = useSQLiteContext();
     const { t } = useAppSettings();
@@ -59,8 +61,8 @@ const CreateCardPage = () => {
 
     const markdownInputStyle = useMemo(() => ({
         ...styles.textInput,
-        backgroundColor: isDark ? "#1e293b" : "#F3F4F6",
-        color: isDark ? "#f8fafc" : "#1F2937",
+        backgroundColor: isDark ? palette.surfaceSubtle.dark : palette.surfaceSubtle.light,
+        color: isDark ? palette.text.primary.dark : palette.text.primary.light,
     }), [isDark]);
 
     React.useEffect(() => {
@@ -824,22 +826,7 @@ const CreateCardPage = () => {
             <EnrichedMarkdownText
                 flavor="github"
                 markdown={text}
-                markdownStyle={{
-                    paragraph: { color: isDark ? "#ffffff" : "#1F2937" },
-                    h1: { color: isDark ? "#ffffff" : "#111827" },
-                    h2: { color: isDark ? "#ffffff" : "#111827" },
-                    h3: { color: isDark ? "#ffffff" : "#111827" },
-                    h4: { color: isDark ? "#ffffff" : "#111827" },
-                    h5: { color: isDark ? "#ffffff" : "#111827" },
-                    h6: { color: isDark ? "#ffffff" : "#111827" },
-                    list: { color: isDark ? "#ffffff" : "#1F2937" },
-                    strong: { color: isDark ? "#ffffff" : "#111827" },
-                    em: { color: isDark ? "#ffffff" : "#1F2937" },
-                    code: { color: isDark ? "#ffffff" : "#1F2937" },
-                    codeBlock: { color: isDark ? "#ffffff" : "#1F2937" },
-                    math: { color: isDark ? "#ffffff" : "#1F2937" },
-                    inlineMath: { color: isDark ? "#ffffff" : "#1F2937" }
-                }}
+                markdownStyle={getMarkdownThemeStyle(isDark)}
             />
         );
     };
