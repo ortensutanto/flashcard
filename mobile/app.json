@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "Synapz Flashcard",
+    "slug": "synapz-flashcard",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -20,7 +20,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.mobile"
+      "package": "com.synapz.flashcard"
     },
     "web": {
       "output": "static",
@@ -46,7 +46,10 @@
         "expo-build-properties",
         {
           "android": {
-            "kotlinVersion": "2.1.20"
+            "kotlinVersion": "2.1.20",
+            "packagingOptions": {
+              "pickFirst": []
+            }
           }
         }
       ],
@@ -67,6 +70,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "83075cf9-6dae-471e-8eb1-def7e6953ac6"
+      }
     }
   }
 }
