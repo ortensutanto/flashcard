@@ -37,8 +37,11 @@
         "register": "Daftar",
         "log_out": "Keluar",
         "log_out_confirm_title": "Keluar",
-        "log_out_confirm_msg": "Apakah Anda yakin ingin keluar dari akun Anda?",
+        "log_out_confirm_msg": "Apakah Anda ingin menghapus data kartu dari perangkat ini atau menyimpannya untuk penggunaan offline?",
+        "log_out_clear_data": "Hapus Data Lokal",
+        "log_out_keep_data": "Simpan Data Lokal",
         "logged_out_msg": "Anda telah keluar.",
+        "logged_out_cleared_msg": "Anda telah keluar dan data kartu lokal telah dibersihkan.",
         "password_updated_success": "Kata sandi berhasil diperbarui.",
         "profile_updated_success": "Detail profil berhasil disimpan!"
     },

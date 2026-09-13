@@ -375,6 +375,9 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                 }
             }
         }
+    }, {
+        maxWait: 10000,
+        timeout: 60000
     });
 
     return {

@@ -3,6 +3,7 @@ import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import { getDefaultSystemLanguage, translate, SupportedLanguage } from "./i18n";
 import { loginApi, registerApi, fetchMeApi, UserDTO } from "../../services/auth";
+import { clearLocalUserData } from "./db-purge";
 
 export interface AppSettings {
     dailyGoalCards: number;
@@ -33,7 +34,7 @@ interface AppSettingsContextValue {
     t: (keyPath: string) => string;
     login: (email: string, pass: string) => Promise<UserDTO>;
     register: (name: string, email: string, pass: string) => Promise<UserDTO>;
-    logout: () => Promise<void>;
+    logout: (options?: { clearLocalData?: boolean }) => Promise<void>;
 }
 
 const defaultSettings: AppSettings = {
@@ -214,7 +215,12 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return res.user;
     };
 
-    const logout = async () => {
+    const logout = async (options?: { clearLocalData?: boolean }) => {
+        if (options?.clearLocalData) {
+            await clearLocalUserData(db);
+        } else {
+            await db.runAsync("DELETE FROM sync_state;");
+        }
         await updateSettings({
             authToken: "",
             email: "",

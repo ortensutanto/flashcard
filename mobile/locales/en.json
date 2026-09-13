@@ -37,8 +37,11 @@
         "register": "Register",
         "log_out": "Log Out",
         "log_out_confirm_title": "Sign Out",
-        "log_out_confirm_msg": "Are you sure you want to log out of your account?",
+        "log_out_confirm_msg": "Do you want to clear your flashcard data from this device or keep it for offline use?",
+        "log_out_clear_data": "Clear Local Data",
+        "log_out_keep_data": "Keep Local Data",
         "logged_out_msg": "You have been logged out.",
+        "logged_out_cleared_msg": "You have been logged out and local flashcards were cleared.",
         "password_updated_success": "Password updated successfully.",
         "profile_updated_success": "Profile details saved successfully!"
     },

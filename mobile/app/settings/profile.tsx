@@ -65,13 +65,23 @@ export default function ProfileSettingsScreen() {
         Alert.alert(t("profile.log_out_confirm_title"), t("profile.log_out_confirm_msg"), [
             { text: t("profile.cancel"), style: "cancel" },
             {
-                text: t("profile.log_out"),
-                style: "destructive",
+                text: t("profile.log_out_keep_data"),
+                style: "default",
                 onPress: async () => {
-                    await logout();
+                    await logout({ clearLocalData: false });
                     setUsernameInput("");
                     setEmailInput("");
                     Alert.alert(t("profile.log_out_confirm_title"), t("profile.logged_out_msg"));
+                }
+            },
+            {
+                text: t("profile.log_out_clear_data"),
+                style: "destructive",
+                onPress: async () => {
+                    await logout({ clearLocalData: true });
+                    setUsernameInput("");
+                    setEmailInput("");
+                    Alert.alert(t("profile.log_out_confirm_title"), t("profile.logged_out_cleared_msg"));
                 }
             }
         ]);
