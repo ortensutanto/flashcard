@@ -63,7 +63,7 @@
     },
     "login": {
         "title": "Masuk",
-        "heading": "Selamat Datang Kembali",
+        "heading": "Selamat Datang",
         "subheading": "Masuk untuk menyinkronkan koleksi kartu Anda di berbagai perangkat",
         "email": "Alamat Email",
         "email_placeholder": "email.anda@domain.com",
@@ -82,7 +82,7 @@
         "error_password_mismatch": "Kata sandi tidak cocok. Silakan coba lagi.",
         "success_register_title": "Akun Dibuat!",
         "success_register_msg": "Selamat datang di Synapz Flashcards.",
-        "success_login_title": "Selamat Datang Kembali!",
+        "success_login_title": "Selamat Datang!",
         "success_login_msg": "Berhasil masuk ke Synapz Flashcards.",
         "login_failed_title": "Gagal Masuk",
         "register_failed_title": "Pendaftaran Gagal"

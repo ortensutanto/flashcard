@@ -820,7 +820,28 @@ const CreateCardPage = () => {
     };
 
     const renderPreview = (text: string) => {
-        return <EnrichedMarkdownText flavor="github" markdown={text} />;
+        return (
+            <EnrichedMarkdownText
+                flavor="github"
+                markdown={text}
+                markdownStyle={{
+                    paragraph: { color: isDark ? "#ffffff" : "#1F2937" },
+                    h1: { color: isDark ? "#ffffff" : "#111827" },
+                    h2: { color: isDark ? "#ffffff" : "#111827" },
+                    h3: { color: isDark ? "#ffffff" : "#111827" },
+                    h4: { color: isDark ? "#ffffff" : "#111827" },
+                    h5: { color: isDark ? "#ffffff" : "#111827" },
+                    h6: { color: isDark ? "#ffffff" : "#111827" },
+                    list: { color: isDark ? "#ffffff" : "#1F2937" },
+                    strong: { color: isDark ? "#ffffff" : "#111827" },
+                    em: { color: isDark ? "#ffffff" : "#1F2937" },
+                    code: { color: isDark ? "#ffffff" : "#1F2937" },
+                    codeBlock: { color: isDark ? "#ffffff" : "#1F2937" },
+                    math: { color: isDark ? "#ffffff" : "#1F2937" },
+                    inlineMath: { color: isDark ? "#ffffff" : "#1F2937" }
+                }}
+            />
+        );
     };
 
     const renderFrontContent = () => {
@@ -849,7 +870,7 @@ const CreateCardPage = () => {
                         </TouchableOpacity>
                     </View>
                     <View className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-3">
-                        <Text className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Live Preview (Markdown/LaTeX)</Text>
+                        <Text className="text-gray-400 dark:text-gray-300 text-xs font-bold uppercase tracking-wider mb-2">Live Preview (Markdown/LaTeX)</Text>
                         {renderPreview(clozeText)}
                     </View>
                 </View>
@@ -868,7 +889,7 @@ const CreateCardPage = () => {
                         selectionColor="#1e40af"
                     />
                     <View className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-3">
-                        <Text className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Front Preview</Text>
+                        <Text className="text-gray-400 dark:text-gray-300 text-xs font-bold uppercase tracking-wider mb-2">Front Preview</Text>
                         {renderPreview(qnaFront)}
                     </View>
                 </View>
@@ -1132,7 +1153,7 @@ const CreateCardPage = () => {
                                     selectionColor="#1e40af"
                                 />
                                 <View className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-3">
-                                    <Text className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">Back Preview</Text>
+                                    <Text className="text-gray-400 dark:text-gray-300 text-xs font-bold uppercase tracking-wider mb-2">Back Preview</Text>
                                     {renderPreview(qnaBack)}
                                 </View>
                             </View>

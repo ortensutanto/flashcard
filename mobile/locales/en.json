@@ -63,7 +63,7 @@
     },
     "login": {
         "title": "Sign In",
-        "heading": "Welcome Back",
+        "heading": "Welcome",
         "subheading": "Sign in to sync your flashcard collection across devices",
         "email": "Email Address",
         "email_placeholder": "your.email@domain.com",
@@ -82,7 +82,7 @@
         "error_password_mismatch": "Passwords do not match. Please try again.",
         "success_register_title": "Account Created!",
         "success_register_msg": "Welcome to Synapz Flashcards.",
-        "success_login_title": "Welcome Back!",
+        "success_login_title": "Welcome!",
         "success_login_msg": "Successfully logged into Synapz Flashcards.",
         "login_failed_title": "Login Failed",
         "register_failed_title": "Registration Failed"
