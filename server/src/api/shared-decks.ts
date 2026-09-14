@@ -7,6 +7,8 @@ import {
     incrementDownloadCount,
     recordDeckReaction
 } from "../services/shared-deck.js";
+import { requireAuth } from "../middleware/auth.js";
+import type { AuthenticatedRequest } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -81,15 +83,15 @@ router.post("/:id/download", async (req: Request, res: Response) => {
     }
 });
 
-router.post("/:id/react", async (req: Request, res: Response) => {
+router.post("/:id/react", requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
         const id = req.params.id as string;
         if (!id) {
             return res.status(400).json({ error: "Deck ID is required" });
         }
 
-        const { reaction, userId: bodyUserId } = req.body;
-        const userId = (bodyUserId as string) || (req.headers["x-user-id"] as string);
+        const { reaction } = req.body;
+        const userId = req.userId;
 
         if (!userId) {
             return res.status(401).json({ error: "Authentication required to rate shared decks" });

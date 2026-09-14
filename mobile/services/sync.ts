@@ -39,7 +39,7 @@ function createTimeoutSignal(timeoutSec: number): { signal: AbortSignal; cleanup
     return { signal: controller.signal, cleanup: () => clearTimeout(timer) };
 }
 
-export async function fetchSyncStatus(token: string, timeoutSec: number = 15): Promise<SyncStatusResponse> {
+export async function fetchSyncStatus(token: string, timeoutSec: number = 30): Promise<SyncStatusResponse> {
     const { signal, cleanup } = createTimeoutSignal(timeoutSec);
     try {
         const res = await fetch(`${api_url}/api/sync/status`, {
@@ -62,7 +62,7 @@ export async function fetchSyncStatus(token: string, timeoutSec: number = 15): P
     }
 }
 
-export async function pushSyncBatch(token: string, payload: any, timeoutSec: number = 15): Promise<SyncPushResponse> {
+export async function pushSyncBatch(token: string, payload: any, timeoutSec: number = 30): Promise<SyncPushResponse> {
     const { signal, cleanup } = createTimeoutSignal(timeoutSec);
     try {
         const res = await fetch(`${api_url}/api/sync/push`, {
@@ -95,7 +95,7 @@ export async function pullSyncEntity(
     entity: string,
     cursor?: string,
     limit: number = 500,
-    timeoutSec: number = 15
+    timeoutSec: number = 30
 ): Promise<SyncPullResponse> {
     const params = new URLSearchParams({ entity, limit: String(limit) });
     if (cursor) {

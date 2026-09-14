@@ -20,6 +20,7 @@ import FormInput from "@/components/form-input";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { CardInfoModal } from "@/components/CardInfoModal";
+import { getMarkdownThemeStyle } from "@/constants/theme";
 import { Card, Deck } from "../types";
 import { getCardsLocal, deleteCardLocal } from "../db/helpers/cards";
 import { getDecksLocal, updateDeckTitleLocal } from "../db/helpers/decks";
@@ -323,7 +324,7 @@ export default function EditDeckScreen() {
                                             FRONT
                                         </Text>
                                         <View className="mb-2">
-                                            <EnrichedMarkdownText flavor="github" markdown={frontText} />
+                                            <EnrichedMarkdownText flavor="github" markdown={frontText} markdownStyle={getMarkdownThemeStyle(isDark)} />
                                         </View>
 
                                         {isExpanded && (
@@ -331,7 +332,7 @@ export default function EditDeckScreen() {
                                                 <Text className="text-blue-900 dark:text-blue-400 text-xs font-bold mb-1">
                                                     BACK
                                                 </Text>
-                                                <EnrichedMarkdownText flavor="github" markdown={backText} />
+                                                <EnrichedMarkdownText flavor="github" markdown={backText} markdownStyle={getMarkdownThemeStyle(isDark)} />
                                             </View>
                                         )}
 

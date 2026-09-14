@@ -607,7 +607,7 @@ export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec:
     );
 }
 
-export async function executeFullSync(db: SQLiteDatabase, token: string, timeoutSec: number = 15) {
+export async function executeFullSync(db: SQLiteDatabase, token: string, timeoutSec: number = 30) {
     try {
         await runSyncPush(db, token, timeoutSec);
         await runSyncPull(db, token, timeoutSec);

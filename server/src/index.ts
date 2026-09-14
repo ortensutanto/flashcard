@@ -141,6 +141,10 @@ app.post('/cards', async (req, res) => {
     }
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Flashcard Server running on http://0.0.0.0:${PORT}`);
 });
+
+server.requestTimeout = 120000;
+server.headersTimeout = 125000;
+server.keepAliveTimeout = 65000;

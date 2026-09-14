@@ -264,5 +264,9 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
         `);
     } catch (e) {}
 
+    try {
+        await db.execAsync("INSERT OR IGNORE INTO app_settings (id, updated_at) VALUES (1, 0);");
+    } catch (e) {}
+
     await db.execAsync("PRAGMA user_version = 9;");
 }

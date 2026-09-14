@@ -95,16 +95,20 @@ export interface ReactToDeckResult {
     dislikes?: number;
 }
 
-export async function reactToSharedDeck(id: string, reaction: "like" | "dislike", userId?: string): Promise<ReactToDeckResult> {
+export async function reactToSharedDeck(
+    id: string,
+    reaction: "like" | "dislike",
+    token?: string
+): Promise<ReactToDeckResult> {
     try {
         const url = `${api_url}/api/shared-decks/${id}/react`;
         const res = await fetch(url, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                ...(userId ? { "X-User-Id": userId } : {})
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
             },
-            body: JSON.stringify({ reaction, userId })
+            body: JSON.stringify({ reaction })
         });
         if (!res.ok) {
             return { success: false };

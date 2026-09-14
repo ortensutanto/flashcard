@@ -7,7 +7,10 @@ import {
     TextInput,
     Modal,
     Alert,
-    ActivityIndicator
+    ActivityIndicator,
+    Keyboard,
+    KeyboardAvoidingView,
+    Platform
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
@@ -640,174 +643,206 @@ export default function HomeScreen() {
             </View>
 
             <Modal visible={isModalVisible} transparent animationType="slide" onRequestClose={() => setIsModalVisible(false)}>
-                <View className="flex-1 bg-black/50 justify-end">
-                    <View className="bg-white dark:bg-gray-900 rounded-t-[32px] p-6 shadow-2xl border-t border-gray-100 dark:border-gray-800">
-                        <View className="w-12 h-1 bg-gray-200 dark:bg-gray-700 rounded-full align-self-center mb-6 mx-auto" />
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === "ios" ? "padding" : "height"}
+                    className="flex-1 bg-black/50 justify-end"
+                >
+                    <View
+                        style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+                        className="bg-white dark:bg-gray-900 rounded-t-[32px] p-6 shadow-2xl border-t border-gray-100 dark:border-gray-800 max-h-[90%]"
+                    >
+                        <View className="w-12 h-1 bg-gray-200 dark:bg-gray-700 rounded-full align-self-center mb-4 mx-auto" />
 
-                        <Text className="text-blue-900 dark:text-blue-400 text-2xl font-black mb-1">
-                            Create New Deck
-                        </Text>
-                        <Text className="text-gray-400 dark:text-gray-400 text-sm font-semibold mb-5">
-                            Choose manual creation or generate 20 cards with AI.
-                        </Text>
-
-                        <View className="flex-row bg-gray-100 dark:bg-gray-800 p-1.5 rounded-2xl mb-6 border border-gray-200/60 dark:border-gray-700">
+                        <View className="flex-row items-center justify-between mb-1">
+                            <Text className="text-blue-900 dark:text-blue-400 text-2xl font-black">
+                                Create New Deck
+                            </Text>
                             <TouchableOpacity
-                                onPress={() => setCreateMode("manual")}
-                                className={`flex-1 py-3 rounded-xl items-center flex-row justify-center gap-2 ${
-                                    createMode === "manual" ? "bg-white dark:bg-gray-700 shadow-xs border border-gray-200/80 dark:border-gray-600" : ""
-                                }`}
-                                activeOpacity={0.85}
+                                hitSlop={8}
+                                onPress={() => Keyboard.dismiss()}
+                                className="bg-gray-100 dark:bg-gray-800 p-2 rounded-full"
+                                accessibilityLabel="Dismiss keyboard"
                             >
-                                <Ionicons
-                                    name="create-outline"
-                                    size={18}
-                                    color={createMode === "manual" ? (isDark ? "#60a5fa" : "#1e40af") : "#64748b"}
-                                />
-                                <Text
-                                    className={`font-bold text-sm ${
-                                        createMode === "manual" ? "text-blue-900 dark:text-blue-300 font-extrabold" : "text-gray-500 dark:text-gray-400"
-                                    }`}
-                                >
-                                    Manual
-                                </Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                onPress={() => setCreateMode("ai")}
-                                className={`flex-1 py-3 rounded-xl items-center flex-row justify-center gap-2 ${
-                                    createMode === "ai" ? "bg-blue-800 shadow-xs" : ""
-                                }`}
-                                activeOpacity={0.85}
-                            >
-                                <Ionicons
-                                    name="sparkles-outline"
-                                    size={18}
-                                    color={createMode === "ai" ? "white" : "#64748b"}
-                                />
-                                <Text
-                                    className={`font-bold text-sm ${
-                                        createMode === "ai" ? "text-white font-extrabold" : "text-gray-500 dark:text-gray-400"
-                                    }`}
-                                >
-                                    Generate with AI
-                                </Text>
+                                <Ionicons name="chevron-down" size={18} color={isDark ? "#94a3b8" : "#64748b"} />
                             </TouchableOpacity>
                         </View>
+                        <Text className="text-gray-400 dark:text-gray-400 text-sm font-semibold mb-4">
+                            Choose manual creation or generate cards with AI.
+                        </Text>
 
-                        <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Deck Name</Text>
-                        <TextInput
-                            className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-4 text-base text-gray-800 dark:text-white font-medium mb-4"
-                            placeholder="e.g., Anatomy, Japanese N5, Biology"
-                            placeholderTextColor="#9ca3af"
-                            value={newDeckTitle}
-                            onChangeText={setNewDeckTitle}
-                        />
-
-                        {createMode === "ai" && (
-                            <View className="mb-2">
-                                <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">AI Instructions / Prompt</Text>
-                                <TextInput
-                                    className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-4 text-base text-gray-800 dark:text-white font-medium mb-4 min-h-[90px]"
-                                    placeholder="Enter topic or prompt to generate 20 cards..."
-                                    placeholderTextColor="#9ca3af"
-                                    multiline
-                                    textAlignVertical="top"
-                                    value={aiPrompt}
-                                    onChangeText={setAiPrompt}
-                                />
-
-                                <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Number of Cards (5 - 30)</Text>
-                                <View className="flex-row items-center justify-between bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-2.5 mb-4">
-                                    <TouchableOpacity
-                                        onPress={() => updateCardCount(cardCount - 1)}
-                                        className="w-10 h-10 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl items-center justify-center shadow-xs"
-                                    >
-                                        <Ionicons name="remove" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
-                                    </TouchableOpacity>
-                                    <TextInput
-                                        className="flex-1 text-center text-base font-extrabold text-gray-900 dark:text-white"
-                                        keyboardType="numeric"
-                                        value={cardCountInput}
-                                        onChangeText={handleCardCountTextChange}
-                                        onBlur={handleCardCountBlur}
+                        <ScrollView
+                            showsVerticalScrollIndicator={false}
+                            keyboardShouldPersistTaps="handled"
+                            className="flex-shrink"
+                        >
+                            <View className="flex-row bg-gray-100 dark:bg-gray-800 p-1.5 rounded-2xl mb-5 border border-gray-200/60 dark:border-gray-700">
+                                <TouchableOpacity
+                                    onPress={() => setCreateMode("manual")}
+                                    className={`flex-1 py-3 rounded-xl items-center flex-row justify-center gap-2 ${
+                                        createMode === "manual" ? "bg-white dark:bg-gray-700 shadow-xs border border-gray-200/80 dark:border-gray-600" : ""
+                                    }`}
+                                    activeOpacity={0.85}
+                                >
+                                    <Ionicons
+                                        name="create-outline"
+                                        size={18}
+                                        color={createMode === "manual" ? (isDark ? "#60a5fa" : "#1e40af") : "#64748b"}
                                     />
-                                    <TouchableOpacity
-                                        onPress={() => updateCardCount(cardCount + 1)}
-                                        className="w-10 h-10 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl items-center justify-center shadow-xs"
+                                    <Text
+                                        className={`font-bold text-sm ${
+                                            createMode === "manual" ? "text-blue-900 dark:text-blue-300 font-extrabold" : "text-gray-500 dark:text-gray-400"
+                                        }`}
                                     >
-                                        <Ionicons name="add" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
-                                    </TouchableOpacity>
-                                </View>
+                                        Manual
+                                    </Text>
+                                </TouchableOpacity>
 
-                                <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Attachment (Optional)</Text>
-                                {attachment ? (
-                                    <View className="bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 rounded-2xl p-3.5 flex-row justify-between items-center mb-4">
-                                        <View className="flex-row items-center flex-1 pr-2">
-                                            <Ionicons
-                                                name={isPowerPointAttachment(attachment) ? "easel" : "document-text-outline"}
-                                                size={20}
-                                                color={isDark ? "#60a5fa" : "#1e40af"}
-                                            />
-                                            <Text className="text-blue-900 dark:text-blue-300 font-bold text-sm ml-2.5 flex-1" numberOfLines={1}>
-                                                {attachment.name}
-                                            </Text>
-                                        </View>
-                                        <TouchableOpacity onPress={handleRemoveAttachment} className="p-1">
-                                            <Ionicons name="close-circle" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                <TouchableOpacity
+                                    onPress={() => setCreateMode("ai")}
+                                    className={`flex-1 py-3 rounded-xl items-center flex-row justify-center gap-2 ${
+                                        createMode === "ai" ? "bg-blue-800 shadow-xs" : ""
+                                    }`}
+                                    activeOpacity={0.85}
+                                >
+                                    <Ionicons
+                                        name="sparkles-outline"
+                                        size={18}
+                                        color={createMode === "ai" ? "white" : "#64748b"}
+                                    />
+                                    <Text
+                                        className={`font-bold text-sm ${
+                                            createMode === "ai" ? "text-white font-extrabold" : "text-gray-500 dark:text-gray-400"
+                                        }`}
+                                    >
+                                        Generate with AI
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Deck Name</Text>
+                            <TextInput
+                                className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-4 text-base text-gray-800 dark:text-white font-medium mb-4"
+                                placeholder="e.g., Anatomy, Japanese N5, Biology"
+                                placeholderTextColor="#9ca3af"
+                                value={newDeckTitle}
+                                onChangeText={setNewDeckTitle}
+                            />
+
+                            {createMode === "ai" && (
+                                <View className="mb-2">
+                                    <View className="flex-row items-center justify-between mb-2">
+                                        <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase">AI Instructions / Prompt</Text>
+                                        <TouchableOpacity
+                                            hitSlop={6}
+                                            onPress={() => Keyboard.dismiss()}
+                                            className="flex-row items-center gap-1 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-lg"
+                                        >
+                                            <Ionicons name="checkmark-done" size={14} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                            <Text className="text-[11px] font-bold text-blue-900 dark:text-blue-300">Done Typing</Text>
                                         </TouchableOpacity>
                                     </View>
-                                ) : (
-                                    <TouchableOpacity
-                                        onPress={handlePickDocument}
-                                        className="bg-gray-50 dark:bg-gray-800/60 border border-dashed border-gray-300 dark:border-gray-700 rounded-2xl p-3.5 flex-row items-center justify-center gap-2 mb-4"
-                                    >
-                                        <Ionicons name="attach-outline" size={20} color="#64748b" />
-                                        <Text className="text-gray-600 dark:text-gray-400 font-bold text-sm">Attach File or Document</Text>
-                                    </TouchableOpacity>
-                                )}
-                            </View>
-                        )}
+                                    <TextInput
+                                        className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-4 text-base text-gray-800 dark:text-white font-medium mb-4 min-h-[90px]"
+                                        placeholder="Enter topic or prompt to generate cards..."
+                                        placeholderTextColor="#9ca3af"
+                                        multiline
+                                        textAlignVertical="top"
+                                        value={aiPrompt}
+                                        onChangeText={setAiPrompt}
+                                    />
 
-                        <View className="flex-row gap-4 mt-2 mb-4">
-                            <TouchableOpacity
-                                onPress={() => {
-                                    setNewDeckTitle("");
-                                    setAiPrompt("");
-                                    setAttachment(null);
-                                    setCardCount(20);
-                                    setCardCountInput("20");
-                                    setCreateMode("manual");
-                                    setIsModalVisible(false);
-                                }}
-                                disabled={creating}
-                                className="flex-1 bg-gray-100 dark:bg-gray-800 py-4 rounded-2xl items-center"
-                            >
-                                <Text className="text-gray-600 dark:text-gray-300 font-extrabold">Cancel</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                onPress={handleCreateDeck}
-                                disabled={creating}
-                                className="flex-1 bg-blue-800 py-4 rounded-2xl items-center shadow-sm flex-row justify-center gap-2"
-                                activeOpacity={0.85}
-                            >
-                                {creating ? (
-                                    <View className="flex-row items-center gap-2">
-                                        <ActivityIndicator color="white" size="small" />
-                                        <Text className="text-white font-extrabold text-xs">
-                                            {creatingStatus || "Creating..."}
-                                        </Text>
+                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Number of Cards (5 - 30)</Text>
+                                    <View className="flex-row items-center justify-between bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-2.5 mb-4">
+                                        <TouchableOpacity
+                                            onPress={() => updateCardCount(cardCount - 1)}
+                                            className="w-10 h-10 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl items-center justify-center shadow-xs"
+                                        >
+                                            <Ionicons name="remove" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                        </TouchableOpacity>
+                                        <TextInput
+                                            className="flex-1 text-center text-base font-extrabold text-gray-900 dark:text-white"
+                                            keyboardType="numeric"
+                                            value={cardCountInput}
+                                            onChangeText={handleCardCountTextChange}
+                                            onBlur={handleCardCountBlur}
+                                        />
+                                        <TouchableOpacity
+                                            onPress={() => updateCardCount(cardCount + 1)}
+                                            className="w-10 h-10 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl items-center justify-center shadow-xs"
+                                        >
+                                            <Ionicons name="add" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                        </TouchableOpacity>
                                     </View>
-                                ) : (
-                                    <Text className="text-white font-extrabold">
-                                        {createMode === "ai" ? `Generate ${cardCount} Cards` : "Create Deck"}
-                                    </Text>
-                                )}
-                            </TouchableOpacity>
-                        </View>
+
+                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Attachment (Optional)</Text>
+                                    {attachment ? (
+                                        <View className="bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 rounded-2xl p-3.5 flex-row justify-between items-center mb-4">
+                                            <View className="flex-row items-center flex-1 pr-2">
+                                                <Ionicons
+                                                    name={isPowerPointAttachment(attachment) ? "easel" : "document-text-outline"}
+                                                    size={20}
+                                                    color={isDark ? "#60a5fa" : "#1e40af"}
+                                                />
+                                                <Text className="text-blue-900 dark:text-blue-300 font-bold text-sm ml-2.5 flex-1" numberOfLines={1}>
+                                                    {attachment.name}
+                                                </Text>
+                                            </View>
+                                            <TouchableOpacity onPress={handleRemoveAttachment} className="p-1">
+                                                <Ionicons name="close-circle" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                            </TouchableOpacity>
+                                        </View>
+                                    ) : (
+                                        <TouchableOpacity
+                                            onPress={handlePickDocument}
+                                            className="bg-gray-50 dark:bg-gray-800/60 border border-dashed border-gray-300 dark:border-gray-700 rounded-2xl p-3.5 flex-row items-center justify-center gap-2 mb-4"
+                                        >
+                                            <Ionicons name="attach-outline" size={20} color="#64748b" />
+                                            <Text className="text-gray-600 dark:text-gray-400 font-bold text-sm">Attach File or Document</Text>
+                                        </TouchableOpacity>
+                                    )}
+                                </View>
+                            )}
+
+                            <View className="flex-row gap-4 mt-2 mb-2">
+                                <TouchableOpacity
+                                    onPress={() => {
+                                        setNewDeckTitle("");
+                                        setAiPrompt("");
+                                        setAttachment(null);
+                                        setCardCount(20);
+                                        setCardCountInput("20");
+                                        setCreateMode("manual");
+                                        setIsModalVisible(false);
+                                    }}
+                                    disabled={creating}
+                                    className="flex-1 bg-gray-100 dark:bg-gray-800 py-4 rounded-2xl items-center"
+                                >
+                                    <Text className="text-gray-600 dark:text-gray-300 font-extrabold">Cancel</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    onPress={handleCreateDeck}
+                                    disabled={creating}
+                                    className="flex-1 bg-blue-800 py-4 rounded-2xl items-center shadow-sm flex-row justify-center gap-2"
+                                    activeOpacity={0.85}
+                                >
+                                    {creating ? (
+                                        <View className="flex-row items-center gap-2">
+                                            <ActivityIndicator color="white" size="small" />
+                                            <Text className="text-white font-extrabold text-xs">
+                                                {creatingStatus || "Creating..."}
+                                            </Text>
+                                        </View>
+                                    ) : (
+                                        <Text className="text-white font-extrabold">
+                                            {createMode === "ai" ? `Generate ${cardCount} Cards` : "Create Deck"}
+                                        </Text>
+                                    )}
+                                </TouchableOpacity>
+                            </View>
+                        </ScrollView>
                     </View>
-                </View>
+                </KeyboardAvoidingView>
             </Modal>
 
             <Modal

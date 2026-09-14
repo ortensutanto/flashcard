@@ -536,6 +536,7 @@ function SearchResults({
     searching,
     hasActiveFilters = false,
     onBack,
+    onOpenDeck,
     onOpenCard,
     onSelectTag,
     onStartStudy
@@ -550,7 +551,7 @@ function SearchResults({
     onStartStudy?: () => void;
 }) {
     const { t } = useAppSettings();
-    const total = results.cards.length + results.tags.length;
+    const total = results.cards.length + results.tags.length + results.decks.length;
 
     if (searching && total === 0) {
         return <ActivityIndicator className="my-8" color="#1e40af" />;
@@ -587,11 +588,40 @@ function SearchResults({
 
     return (
         <View className="space-y-4">
+            {results.decks.length > 0 && (
+                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-4">
+                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-black uppercase tracking-wider mb-3">
+                        {t("browse.decks") || "Decks"} ({results.decks.length})
+                    </Text>
+                    {results.decks.map((deck) => (
+                        <TouchableOpacity
+                            key={deck.id}
+                            activeOpacity={0.7}
+                            onPress={() => onOpenDeck?.(deck)}
+                            className="flex-row items-center justify-between py-3 border-b border-gray-50 dark:border-gray-800 last:border-b-0"
+                        >
+                            <View className="flex-row items-center gap-3 flex-1 pr-2">
+                                <View className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 items-center justify-center">
+                                    <Ionicons name="folder-open" size={20} color="#3b82f6" />
+                                </View>
+                                <Text
+                                    className="text-gray-900 dark:text-white font-extrabold text-base flex-1"
+                                    numberOfLines={1}
+                                >
+                                    {deck.title}
+                                </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
+                        </TouchableOpacity>
+                    ))}
+                </View>
+            )}
+
             {onStartStudy && results.cards.length > 0 && (
                 <TouchableOpacity
                     onPress={onStartStudy}
                     disabled={searching}
-                    className="bg-blue-800 py-3.5 rounded-2xl items-center flex-row justify-center gap-2 shadow-sm"
+                    className="bg-blue-800 py-3.5 rounded-2xl items-center flex-row justify-center gap-2 shadow-sm mb-4"
                     activeOpacity={0.85}
                 >
                     {searching ? (
@@ -606,7 +636,7 @@ function SearchResults({
             )}
 
             {results.cards.length > 0 && (
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs">
+                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-4">
                     <Text className="text-gray-400 dark:text-gray-500 text-xs font-black uppercase tracking-wider mb-3">
                         Cards ({results.cards.length})
                     </Text>

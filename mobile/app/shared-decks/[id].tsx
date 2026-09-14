@@ -8,7 +8,7 @@ import {
     ActivityIndicator,
     Alert
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -21,6 +21,7 @@ import { useAppSettings } from "../../db/helpers/app-settings-context";
 export default function SharedDeckDetailScreen() {
     const db = useSQLiteContext();
     const router = useRouter();
+    const insets = useSafeAreaInsets();
     const { id } = useLocalSearchParams<{ id: string }>();
     const { settings } = useAppSettings();
     const { colorScheme } = useColorScheme();
@@ -103,7 +104,7 @@ export default function SharedDeckDetailScreen() {
         setIsReacting(true);
 
         try {
-            const result = await reactToSharedDeck(deckDetail.id, type, settings.email);
+            const result = await reactToSharedDeck(deckDetail.id, type, settings.authToken);
             if (result.success) {
                 setUserReaction(result.userReaction ?? null);
                 setDeckDetail((prev) => {
@@ -210,7 +211,7 @@ export default function SharedDeckDetailScreen() {
         <SafeAreaView className="flex-1 bg-white dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
 
-            <ScrollView className="flex-1 px-5 pt-2" contentContainerStyle={{ paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
+            <ScrollView className="flex-1 px-5 pt-2" contentContainerStyle={{ paddingBottom: 80 + Math.max(insets.bottom, 16) }} showsVerticalScrollIndicator={false}>
                 <View className="flex-row justify-between items-start mb-2">
                     <View className="flex-1 pr-3">
                         <Text className="text-gray-900 dark:text-white text-2xl font-black">{deckDetail.title}</Text>
@@ -295,7 +296,10 @@ export default function SharedDeckDetailScreen() {
                 })}
             </ScrollView>
 
-            <View className="absolute bottom-6 left-6 right-6 z-50">
+            <View
+                style={{ bottom: Math.max(insets.bottom, 16) }}
+                className="absolute left-6 right-6 z-50"
+            >
                 <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={handleDownloadOrSync}

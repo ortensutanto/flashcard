@@ -144,29 +144,37 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
         try {
             await db.runAsync(
-                "UPDATE app_settings SET " +
-                "daily_goal_cards = ?, " +
-                "interface_language = ?, " +
-                "theme = ?, " +
-                "show_course_background = ?, " +
-                "show_next_repetition_days = ?, " +
-                "ai_assistant_enabled = ?, " +
-                "card_sort_order = ?, " +
-                "keep_screen_on = ?, " +
-                "day_cutoff_hours = ?, " +
-                "auto_sync = ?, " +
-                "sync_metered = ?, " +
-                "network_timeout_sec = ?, " +
-                "font_scale = ?, " +
-                "answer_button_size = ?, " +
-                "study_reminder_enabled = ?, " +
-                "study_reminder_time = ?, " +
-                "username = ?, " +
-                "email = ?, " +
-                "auth_token = ?, " +
-                "updated_at = ?, " +
-                "is_dirty = 1 " +
-                "WHERE id = 1",
+                "INSERT INTO app_settings (" +
+                "id, daily_goal_cards, interface_language, theme, " +
+                "show_course_background, show_next_repetition_days, ai_assistant_enabled, " +
+                "card_sort_order, keep_screen_on, day_cutoff_hours, auto_sync, " +
+                "sync_metered, network_timeout_sec, font_scale, answer_button_size, " +
+                "study_reminder_enabled, study_reminder_time, username, email, " +
+                "auth_token, updated_at, is_dirty" +
+                ") VALUES (" +
+                "1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1" +
+                ") ON CONFLICT(id) DO UPDATE SET " +
+                "daily_goal_cards = excluded.daily_goal_cards, " +
+                "interface_language = excluded.interface_language, " +
+                "theme = excluded.theme, " +
+                "show_course_background = excluded.show_course_background, " +
+                "show_next_repetition_days = excluded.show_next_repetition_days, " +
+                "ai_assistant_enabled = excluded.ai_assistant_enabled, " +
+                "card_sort_order = excluded.card_sort_order, " +
+                "keep_screen_on = excluded.keep_screen_on, " +
+                "day_cutoff_hours = excluded.day_cutoff_hours, " +
+                "auto_sync = excluded.auto_sync, " +
+                "sync_metered = excluded.sync_metered, " +
+                "network_timeout_sec = excluded.network_timeout_sec, " +
+                "font_scale = excluded.font_scale, " +
+                "answer_button_size = excluded.answer_button_size, " +
+                "study_reminder_enabled = excluded.study_reminder_enabled, " +
+                "study_reminder_time = excluded.study_reminder_time, " +
+                "username = excluded.username, " +
+                "email = excluded.email, " +
+                "auth_token = excluded.auth_token, " +
+                "updated_at = excluded.updated_at, " +
+                "is_dirty = 1",
                 [
                     updated.dailyGoalCards,
                     updated.language,

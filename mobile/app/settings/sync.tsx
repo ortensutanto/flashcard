@@ -183,7 +183,7 @@ export default function SyncSettingsScreen() {
                     </Text>
 
                     <View className="flex-row gap-2">
-                        {[5, 10, 15, 30].map((sec) => (
+                        {[10, 15, 30, 60].map((sec) => (
                             <TouchableOpacity
                                 key={sec}
                                 disabled={!isSignedIn}

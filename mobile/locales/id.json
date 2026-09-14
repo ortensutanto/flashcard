@@ -187,7 +187,8 @@
         "match_all": "Cocokkan semua (AND)",
         "done": "Selesai",
         "clear_all": "Hapus Semua",
-        "no_results": "Tidak ada kartu atau label ditemukan.",
-        "search_placeholder": "Cari kartu atau label..."
+        "no_results": "Tidak ada dek, kartu, atau label ditemukan.",
+        "search_placeholder": "Cari dek, kartu, atau label...",
+        "decks": "Dek"
     }
 }

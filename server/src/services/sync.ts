@@ -402,8 +402,8 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
             }
         }
     }, {
-        maxWait: 10000,
-        timeout: 60000
+        maxWait: 30000,
+        timeout: 120000
     });
 
     return {
