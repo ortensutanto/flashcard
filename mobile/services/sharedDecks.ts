@@ -20,6 +20,7 @@ export interface SharedDeckDetail extends SharedDeckSummary {
     description: string;
     author?: string;
     sampleCards: SharedDeckCardSample[];
+    userReaction?: "like" | "dislike" | null;
 }
 
 export interface SharedDeckFilter {
@@ -56,11 +57,17 @@ export async function fetchSharedDecks(
 
 export async function fetchSharedDeckById(
     id: string,
+    token?: string,
     signal?: AbortSignal
 ): Promise<SharedDeckDetail | null> {
     try {
         const url = `${api_url}/api/shared-decks/${id}`;
-        const res = await fetch(url, { signal });
+        const res = await fetch(url, {
+            signal,
+            headers: {
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+            }
+        });
         if (!res.ok) {
             throw new Error(`HTTP error ${res.status}`);
         }
@@ -90,6 +97,7 @@ export async function incrementSharedDeckDownloadCount(id: string): Promise<numb
 
 export interface ReactToDeckResult {
     success: boolean;
+    error?: string;
     userReaction?: "like" | "dislike" | null;
     likes?: number;
     dislikes?: number;
@@ -110,18 +118,21 @@ export async function reactToSharedDeck(
             },
             body: JSON.stringify({ reaction })
         });
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-            return { success: false };
+            return {
+                success: false,
+                error: data.error || `Server error (${res.status})`
+            };
         }
-        const data = await res.json();
         return {
             success: true,
             userReaction: data.userReaction ?? null,
             likes: data.likes,
             dislikes: data.dislikes
         };
-    } catch (e) {
+    } catch (e: any) {
         console.warn("reactToSharedDeck network fallback:", e);
-        return { success: false };
+        return { success: false, error: e?.message || "Network request failed" };
     }
 }

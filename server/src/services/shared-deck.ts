@@ -55,7 +55,7 @@ export async function searchPublicDecks(query: string = "", page: number = 1, li
     };
 }
 
-export async function getPublicDeckById(id: string) {
+export async function getPublicDeckById(id: string, userId?: string) {
     const deck = await prisma.publicDeck.findUnique({
         where: { id },
         include: {
@@ -78,6 +78,19 @@ export async function getPublicDeckById(id: string) {
 
     if (!deck) return null;
 
+    let userReaction: "like" | "dislike" | null = null;
+    if (userId) {
+        const reaction = await prisma.publicDeckReaction.findFirst({
+            where: {
+                publicDeckId: id,
+                userId
+            }
+        });
+        if (reaction) {
+            userReaction = reaction.reactionType as "like" | "dislike";
+        }
+    }
+
     return {
         id: deck.id,
         title: deck.title,
@@ -93,6 +106,7 @@ export async function getPublicDeckById(id: string) {
             cardType: c.cardType,
             payload: c.payload
         })),
+        userReaction,
         createdAt: deck.createdAt
     };
 }
@@ -144,64 +158,74 @@ export async function recordDeckReaction(id: string, reactionType: "like" | "dis
         throw new Error("Authentication required to rate shared decks");
     }
 
-    const existingReaction = await prisma.publicDeckReaction.findFirst({
-        where: {
-            publicDeckId: id,
-            userId
+    return await prisma.$transaction(async (tx) => {
+        const deck = await tx.publicDeck.findUnique({
+            where: { id }
+        });
+
+        if (!deck) {
+            throw new Error("Shared deck not found");
         }
-    });
 
-    if (existingReaction) {
-        if (existingReaction.reactionType === reactionType) {
-            await prisma.publicDeckReaction.delete({
-                where: { id: existingReaction.id }
-            });
-
-            const updateData = reactionType === "like"
-                ? { likesCount: { decrement: 1 } }
-                : { dislikesCount: { decrement: 1 } };
-
-            const deck = await prisma.publicDeck.update({
-                where: { id },
-                data: updateData
-            });
-
-            return { userReaction: null, likes: deck.likesCount, dislikes: deck.dislikesCount };
-        } else {
-            await prisma.publicDeckReaction.update({
-                where: { id: existingReaction.id },
-                data: { reactionType }
-            });
-
-            const updateData = reactionType === "like"
-                ? { likesCount: { increment: 1 }, dislikesCount: { decrement: 1 } }
-                : { likesCount: { decrement: 1 }, dislikesCount: { increment: 1 } };
-
-            const deck = await prisma.publicDeck.update({
-                where: { id },
-                data: updateData
-            });
-
-            return { userReaction: reactionType, likes: deck.likesCount, dislikes: deck.dislikesCount };
-        }
-    } else {
-        await prisma.publicDeckReaction.create({
-            data: {
+        const existingReaction = await tx.publicDeckReaction.findFirst({
+            where: {
                 publicDeckId: id,
-                reactionType,
                 userId
             }
         });
 
-        const updateData = reactionType === "like"
-            ? { likesCount: { increment: 1 } }
-            : { dislikesCount: { increment: 1 } };
+        if (existingReaction) {
+            if (existingReaction.reactionType === reactionType) {
+                await tx.publicDeckReaction.delete({
+                    where: { id: existingReaction.id }
+                });
 
-        const deck = await prisma.publicDeck.update({
-            where: { id },
-            data: updateData
-        });
+                const updateData = reactionType === "like"
+                    ? { likesCount: Math.max(0, deck.likesCount - 1) }
+                    : { dislikesCount: Math.max(0, deck.dislikesCount - 1) };
 
-        return { userReaction: reactionType, likes: deck.likesCount, dislikes: deck.dislikesCount };
-    }
+                const updatedDeck = await tx.publicDeck.update({
+                    where: { id },
+                    data: updateData
+                });
+
+                return { userReaction: null, likes: updatedDeck.likesCount, dislikes: updatedDeck.dislikesCount };
+            } else {
+                await tx.publicDeckReaction.update({
+                    where: { id: existingReaction.id },
+                    data: { reactionType }
+                });
+
+                const updateData = reactionType === "like"
+                    ? { likesCount: deck.likesCount + 1, dislikesCount: Math.max(0, deck.dislikesCount - 1) }
+                    : { likesCount: Math.max(0, deck.likesCount - 1), dislikesCount: deck.dislikesCount + 1 };
+
+                const updatedDeck = await tx.publicDeck.update({
+                    where: { id },
+                    data: updateData
+                });
+
+                return { userReaction: reactionType, likes: updatedDeck.likesCount, dislikes: updatedDeck.dislikesCount };
+            }
+        } else {
+            await tx.publicDeckReaction.create({
+                data: {
+                    publicDeckId: id,
+                    reactionType,
+                    userId
+                }
+            });
+
+            const updateData = reactionType === "like"
+                ? { likesCount: deck.likesCount + 1 }
+                : { dislikesCount: deck.dislikesCount + 1 };
+
+            const updatedDeck = await tx.publicDeck.update({
+                where: { id },
+                data: updateData
+            });
+
+            return { userReaction: reactionType, likes: updatedDeck.likesCount, dislikes: updatedDeck.dislikesCount };
+        }
+    });
 }

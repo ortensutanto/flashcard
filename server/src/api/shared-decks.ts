@@ -7,7 +7,7 @@ import {
     incrementDownloadCount,
     recordDeckReaction
 } from "../services/shared-deck.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, optionalAuth } from "../middleware/auth.js";
 import type { AuthenticatedRequest } from "../middleware/auth.js";
 
 const router = Router();
@@ -48,14 +48,14 @@ router.post("/", async (req: Request, res: Response) => {
     }
 });
 
-router.get("/:id", async (req: Request, res: Response) => {
+router.get("/:id", optionalAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
         const id = req.params.id as string;
         if (!id) {
             return res.status(400).json({ error: "Deck ID is required" });
         }
 
-        const deck = await getPublicDeckById(id);
+        const deck = await getPublicDeckById(id, req.userId);
 
         if (!deck) {
             return res.status(404).json({ error: "Shared deck not found" });
@@ -106,7 +106,8 @@ router.post("/:id/react", requireAuth, async (req: AuthenticatedRequest, res: Re
         res.json({ success: true, ...result });
     } catch (error: any) {
         console.error("POST /api/shared-decks/:id/react error:", error);
-        res.status(500).json({ error: error.message || "Failed to record reaction" });
+        const status = error.message === "Shared deck not found" ? 404 : 500;
+        res.status(status).json({ error: error.message || "Failed to record reaction" });
     }
 });
 

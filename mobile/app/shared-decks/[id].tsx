@@ -71,9 +71,12 @@ export default function SharedDeckDetailScreen() {
         const controller = new AbortController();
 
         try {
-            const result = await fetchSharedDeckById(id, controller.signal);
+            const result = await fetchSharedDeckById(id, settings.authToken, controller.signal);
             setDeckDetail(result);
             if (result) {
+                if (result.userReaction !== undefined) {
+                    setUserReaction(result.userReaction);
+                }
                 if (result.sampleCards.length > 0) {
                     setExpandedCardIds({ [result.sampleCards[0].id]: true });
                 }
@@ -86,7 +89,7 @@ export default function SharedDeckDetailScreen() {
         }
 
         return () => controller.abort();
-    }, [id, checkDownloadedStatus]);
+    }, [id, settings.authToken, checkDownloadedStatus]);
 
     useEffect(() => {
         loadDeckDetail();
@@ -100,7 +103,20 @@ export default function SharedDeckDetailScreen() {
     };
 
     const handleReaction = async (type: "like" | "dislike") => {
-        if (!deckDetail || isReacting || !isSignedIn) return;
+        if (!deckDetail || isReacting) return;
+
+        if (!isSignedIn) {
+            Alert.alert(
+                "Sign In Required",
+                "You need to sign in to like or dislike shared decks.",
+                [
+                    { text: "Cancel", style: "cancel" },
+                    { text: "Sign In", onPress: () => router.push("/settings/profile" as any) }
+                ]
+            );
+            return;
+        }
+
         setIsReacting(true);
 
         try {
@@ -115,9 +131,12 @@ export default function SharedDeckDetailScreen() {
                         dislikes: result.dislikes ?? prev.dislikes
                     };
                 });
+            } else {
+                Alert.alert("Reaction Failed", result.error || "Could not record reaction. Please try again.");
             }
-        } catch (e) {
+        } catch (e: any) {
             console.warn("Failed to record reaction:", e);
+            Alert.alert("Error", e?.message || "Failed to record reaction");
         } finally {
             setIsReacting(false);
         }
@@ -222,7 +241,12 @@ export default function SharedDeckDetailScreen() {
                     </View>
 
                     <View className="flex-row items-center gap-4 pt-1">
-                        <TouchableOpacity hitSlop={8} onPress={() => handleReaction("like")} disabled={!isSignedIn || isReacting} className={`items-center ${!isSignedIn ? "opacity-40" : ""}`}>
+                        <TouchableOpacity
+                            hitSlop={8}
+                            onPress={() => handleReaction("like")}
+                            disabled={isReacting}
+                            className="items-center"
+                        >
                             <FontAwesome
                                 name="thumbs-up"
                                 size={24}
@@ -232,7 +256,12 @@ export default function SharedDeckDetailScreen() {
                                 {deckDetail.likes ?? 0}
                             </Text>
                         </TouchableOpacity>
-                        <TouchableOpacity hitSlop={8} onPress={() => handleReaction("dislike")} disabled={!isSignedIn || isReacting} className={`items-center ${!isSignedIn ? "opacity-40" : ""}`}>
+                        <TouchableOpacity
+                            hitSlop={8}
+                            onPress={() => handleReaction("dislike")}
+                            disabled={isReacting}
+                            className="items-center"
+                        >
                             <FontAwesome
                                 name="thumbs-down"
                                 size={24}
