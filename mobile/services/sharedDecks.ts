@@ -1,4 +1,4 @@
-const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+import { API_URL } from "../constants/api";
 
 export interface SharedDeckSummary {
     id: string;
@@ -39,7 +39,7 @@ export async function fetchSharedDecks(
         if (filter.page) queryParams.append("page", filter.page.toString());
         if (filter.limit) queryParams.append("limit", filter.limit.toString());
 
-        const url = `${api_url}/api/shared-decks?${queryParams.toString()}`;
+        const url = `${API_URL}/api/shared-decks?${queryParams.toString()}`;
         const res = await fetch(url, { signal });
         if (!res.ok) {
             throw new Error(`HTTP error ${res.status}`);
@@ -61,7 +61,7 @@ export async function fetchSharedDeckById(
     signal?: AbortSignal
 ): Promise<SharedDeckDetail | null> {
     try {
-        const url = `${api_url}/api/shared-decks/${id}`;
+        const url = `${API_URL}/api/shared-decks/${id}`;
         const res = await fetch(url, {
             signal,
             headers: {
@@ -84,8 +84,14 @@ export async function fetchSharedDeckById(
 
 export async function incrementSharedDeckDownloadCount(id: string): Promise<number | null> {
     try {
-        const url = `${api_url}/api/shared-decks/${id}/download`;
-        const res = await fetch(url, { method: "POST" });
+        const url = `${API_URL}/api/shared-decks/${id}/download`;
+        const res = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: "{}"
+        });
         if (!res.ok) return null;
         const data = await res.json();
         return data.downloadsCount ?? null;
@@ -109,7 +115,7 @@ export async function reactToSharedDeck(
     token?: string
 ): Promise<ReactToDeckResult> {
     try {
-        const url = `${api_url}/api/shared-decks/${id}/react`;
+        const url = `${API_URL}/api/shared-decks/${id}/react`;
         const res = await fetch(url, {
             method: "POST",
             headers: {

@@ -4,10 +4,14 @@ import { useEffect } from "react";
 import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
+import * as SplashScreen from "expo-splash-screen";
 import { initializeDatabase } from "@/db/schema";
 import { AppSettingsProvider, useAppSettings } from "@/db/helpers/app-settings-context";
 import { SyncProvider } from "@/hooks/useSync";
 import { initNotificationHandler, reconcileDailyReminder } from "@/services/notifications";
+import { palette } from "@/constants/theme";
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function NotificationInitializer() {
     const { settings } = useAppSettings();
@@ -22,8 +26,6 @@ function NotificationInitializer() {
 
     return null;
 }
-
-import { palette } from "@/constants/theme";
 
 function RootStack() {
     const { colorScheme } = useColorScheme();
@@ -55,6 +57,34 @@ function RootStack() {
     );
 }
 
+function RootContent() {
+    const { loading } = useAppSettings();
+
+    useEffect(() => {
+        if (!loading) {
+            SplashScreen.hideAsync().catch(() => {});
+        }
+    }, [loading]);
+
+    useEffect(() => {
+        const timeout = setTimeout(() => {
+            SplashScreen.hideAsync().catch(() => {});
+        }, 3000);
+        return () => clearTimeout(timeout);
+    }, []);
+
+    if (loading) {
+        return null;
+    }
+
+    return (
+        <>
+            <NotificationInitializer />
+            <RootStack />
+        </>
+    );
+}
+
 export default function RootLayout() {
     return (
         <SQLiteProvider
@@ -63,8 +93,7 @@ export default function RootLayout() {
         >
             <AppSettingsProvider>
                 <SyncProvider>
-                    <NotificationInitializer />
-                    <RootStack />
+                    <RootContent />
                 </SyncProvider>
             </AppSettingsProvider>
         </SQLiteProvider>

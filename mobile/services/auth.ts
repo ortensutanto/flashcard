@@ -1,4 +1,4 @@
-const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+import { API_URL } from "../constants/api";
 
 export interface UserDTO {
     id: string;
@@ -13,7 +13,7 @@ export interface AuthResponse {
 }
 
 export async function registerApi(displayName: string, email: string, password: string): Promise<AuthResponse> {
-    const res = await fetch(`${api_url}/api/auth/register`, {
+    const res = await fetch(`${API_URL}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ displayName, email, password })
@@ -27,7 +27,7 @@ export async function registerApi(displayName: string, email: string, password: 
 }
 
 export async function loginApi(email: string, password: string): Promise<AuthResponse> {
-    const res = await fetch(`${api_url}/api/auth/login`, {
+    const res = await fetch(`${API_URL}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password })
@@ -41,7 +41,7 @@ export async function loginApi(email: string, password: string): Promise<AuthRes
 }
 
 export async function fetchMeApi(token: string): Promise<UserDTO> {
-    const res = await fetch(`${api_url}/api/auth/me`, {
+    const res = await fetch(`${API_URL}/api/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }
     });
 
@@ -57,7 +57,7 @@ export async function changePasswordApi(
     currentPassword: string,
     newPassword: string
 ): Promise<{ success: boolean; message: string }> {
-    const res = await fetch(`${api_url}/api/auth/change-password`, {
+    const res = await fetch(`${API_URL}/api/auth/change-password`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -78,7 +78,7 @@ export async function updateProfileApi(
     displayName: string,
     email: string
 ): Promise<UserDTO> {
-    const res = await fetch(`${api_url}/api/auth/profile`, {
+    const res = await fetch(`${API_URL}/api/auth/profile`, {
         method: "PUT",
         headers: {
             "Content-Type": "application/json",

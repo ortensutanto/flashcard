@@ -6,7 +6,7 @@ import {
     TouchableOpacity,
     ScrollView,
     ActivityIndicator,
-    Alert
+    RefreshControl
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
@@ -18,9 +18,16 @@ export default function SharedDecksSearchScreen() {
     const [query, setQuery] = useState("");
     const [decks, setDecks] = useState<SharedDeckSummary[]>([]);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [hasError, setHasError] = useState(false);
 
-    const loadDecks = useCallback(async (searchQuery: string) => {
-        setLoading(true);
+    const loadDecks = useCallback(async (searchQuery: string, isRefresh: boolean = false) => {
+        if (isRefresh) {
+            setRefreshing(true);
+        } else {
+            setLoading(true);
+        }
+        setHasError(false);
         const controller = new AbortController();
 
         try {
@@ -28,8 +35,10 @@ export default function SharedDecksSearchScreen() {
             setDecks(results);
         } catch (e) {
             console.warn("Failed to load shared decks:", e);
+            setHasError(true);
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
 
         return () => controller.abort();
@@ -83,20 +92,60 @@ export default function SharedDecksSearchScreen() {
                             Searching community decks...
                         </Text>
                     </View>
-                ) : decks.length === 0 ? (
+                ) : hasError && decks.length === 0 ? (
                     <View className="flex-1 justify-center items-center px-6">
                         <View className="bg-gray-50 dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 items-center w-full max-w-sm">
-                            <Ionicons name="cloud-offline-outline" size={56} color="#94a3b8" />
+                            <Ionicons name="cloud-offline-outline" size={56} color="#ef4444" />
                             <Text className="text-gray-900 dark:text-white text-xl font-black mt-4 text-center">
-                                No Shared Decks Found
+                                Connection Error
                             </Text>
                             <Text className="text-gray-400 dark:text-gray-500 text-sm text-center mt-2 font-medium">
-                                Try searching for another keyword or topic.
+                                Could not connect to shared decks repository.
                             </Text>
+                            <TouchableOpacity
+                                onPress={() => loadDecks(query)}
+                                className="mt-4 bg-blue-600 px-6 py-2.5 rounded-xl"
+                            >
+                                <Text className="text-white font-bold">Retry</Text>
+                            </TouchableOpacity>
                         </View>
                     </View>
+                ) : decks.length === 0 ? (
+                    <ScrollView
+                        showsVerticalScrollIndicator={false}
+                        className="flex-1"
+                        refreshControl={
+                            <RefreshControl
+                                refreshing={refreshing}
+                                onRefresh={() => loadDecks(query, true)}
+                                tintColor="#00d8f6"
+                            />
+                        }
+                    >
+                        <View className="flex-1 justify-center items-center px-6 pt-16">
+                            <View className="bg-gray-50 dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 items-center w-full max-w-sm">
+                                <Ionicons name="folder-open-outline" size={56} color="#94a3b8" />
+                                <Text className="text-gray-900 dark:text-white text-xl font-black mt-4 text-center">
+                                    No Shared Decks Found
+                                </Text>
+                                <Text className="text-gray-400 dark:text-gray-500 text-sm text-center mt-2 font-medium">
+                                    Try searching for another keyword or topic.
+                                </Text>
+                            </View>
+                        </View>
+                    </ScrollView>
                 ) : (
-                    <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
+                    <ScrollView
+                        showsVerticalScrollIndicator={false}
+                        className="flex-1"
+                        refreshControl={
+                            <RefreshControl
+                                refreshing={refreshing}
+                                onRefresh={() => loadDecks(query, true)}
+                                tintColor="#00d8f6"
+                            />
+                        }
+                    >
                         {decks.map((deck) => (
                             <TouchableOpacity
                                 key={deck.id}

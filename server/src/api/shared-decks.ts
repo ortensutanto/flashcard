@@ -48,11 +48,13 @@ router.post("/", async (req: Request, res: Response) => {
     }
 });
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 router.get("/:id", optionalAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
         const id = req.params.id as string;
-        if (!id) {
-            return res.status(400).json({ error: "Deck ID is required" });
+        if (!id || !UUID_REGEX.test(id)) {
+            return res.status(404).json({ error: "Shared deck not found" });
         }
 
         const deck = await getPublicDeckById(id, req.userId);
@@ -71,8 +73,8 @@ router.get("/:id", optionalAuth, async (req: AuthenticatedRequest, res: Response
 router.post("/:id/download", async (req: Request, res: Response) => {
     try {
         const id = req.params.id as string;
-        if (!id) {
-            return res.status(400).json({ error: "Deck ID is required" });
+        if (!id || !UUID_REGEX.test(id)) {
+            return res.status(404).json({ error: "Shared deck not found" });
         }
 
         const downloadsCount = await incrementDownloadCount(id);
@@ -86,8 +88,8 @@ router.post("/:id/download", async (req: Request, res: Response) => {
 router.post("/:id/react", requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
         const id = req.params.id as string;
-        if (!id) {
-            return res.status(400).json({ error: "Deck ID is required" });
+        if (!id || !UUID_REGEX.test(id)) {
+            return res.status(404).json({ error: "Shared deck not found" });
         }
 
         const { reaction } = req.body;

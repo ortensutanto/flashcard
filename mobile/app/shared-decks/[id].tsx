@@ -211,9 +211,17 @@ export default function SharedDeckDetailScreen() {
                 <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
                 <View className="flex-1 justify-center items-center px-6">
                     <Text className="text-gray-900 dark:text-white text-lg font-black">Deck Not Found</Text>
-                    <TouchableOpacity onPress={() => router.back()} className="mt-4 bg-gray-100 dark:bg-gray-800 px-6 py-2.5 rounded-xl">
-                        <Text className="text-gray-700 dark:text-gray-300 font-bold">Go Back</Text>
-                    </TouchableOpacity>
+                    <Text className="text-gray-400 dark:text-gray-500 text-sm text-center mt-2 font-medium">
+                        Unable to load deck details. Please check your connection and try again.
+                    </Text>
+                    <View className="flex-row gap-3 mt-5">
+                        <TouchableOpacity onPress={() => router.back()} className="bg-gray-100 dark:bg-gray-800 px-6 py-2.5 rounded-xl">
+                            <Text className="text-gray-700 dark:text-gray-300 font-bold">Go Back</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => loadDeckDetail()} className="bg-blue-600 px-6 py-2.5 rounded-xl">
+                            <Text className="text-white font-bold">Retry</Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
             </SafeAreaView>
         );

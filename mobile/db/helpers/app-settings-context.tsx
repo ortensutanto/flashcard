@@ -49,7 +49,7 @@ const defaultSettings: AppSettings = {
     dayCutoffHours: 4,
     autoSync: true,
     syncMetered: false,
-    networkTimeoutSec: 15,
+    networkTimeoutSec: 300,
     fontScale: 1.0,
     answerButtonSize: "normal",
     studyReminderEnabled: false,
@@ -86,6 +86,10 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
             );
 
             if (row) {
+                if (row.theme) {
+                    setColorScheme(row.theme);
+                }
+
                 const sysLang = getDefaultSystemLanguage();
                 const lang: SupportedLanguage = (row.interface_language === "id" || row.interface_language === "en")
                     ? row.interface_language
@@ -96,14 +100,6 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 let currentName = row.username ?? "";
                 if (currentEmail === "user@example.com") currentEmail = "";
                 if (currentName === "Learner") currentName = "";
-
-                if (token) {
-                    try {
-                        const me = await fetchMeApi(token);
-                        currentEmail = me.email;
-                        currentName = me.displayName;
-                    } catch (e) {}
-                }
 
                 setSettings({
                     dailyGoalCards: row.daily_goal_cards ?? 50,
@@ -117,7 +113,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     dayCutoffHours: row.day_cutoff_hours ?? 4,
                     autoSync: Boolean(row.auto_sync ?? 1),
                     syncMetered: Boolean(row.sync_metered ?? 0),
-                    networkTimeoutSec: row.network_timeout_sec ?? 15,
+                    networkTimeoutSec: row.network_timeout_sec ?? 300,
                     fontScale: row.font_scale ?? 1.0,
                     answerButtonSize: row.answer_button_size ?? "normal",
                     studyReminderEnabled: Boolean(row.study_reminder_enabled ?? 0),
@@ -126,13 +122,23 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     email: currentEmail,
                     authToken: token
                 });
+
+                if (token) {
+                    fetchMeApi(token).then((me) => {
+                        setSettings((prev) => ({
+                            ...prev,
+                            email: me.email || prev.email,
+                            username: me.displayName || prev.username
+                        }));
+                    }).catch(() => {});
+                }
             }
         } catch (e) {
             console.warn("Failed to load app settings from SQLite:", e);
         } finally {
             setLoading(false);
         }
-    }, [db]);
+    }, [db, setColorScheme]);
 
     useEffect(() => {
         loadSettingsFromDb();

@@ -145,6 +145,6 @@ const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Flashcard Server running on http://0.0.0.0:${PORT}`);
 });
 
-server.requestTimeout = 120000;
-server.headersTimeout = 125000;
-server.keepAliveTimeout = 65000;
+server.requestTimeout = 600000;
+server.headersTimeout = 605000;
+server.keepAliveTimeout = 120000;

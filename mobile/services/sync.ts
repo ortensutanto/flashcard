@@ -1,4 +1,4 @@
-const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+import { API_URL } from "../constants/api";
 
 export interface SyncEntityStatus {
     cloudCount: number;
@@ -39,10 +39,10 @@ function createTimeoutSignal(timeoutSec: number): { signal: AbortSignal; cleanup
     return { signal: controller.signal, cleanup: () => clearTimeout(timer) };
 }
 
-export async function fetchSyncStatus(token: string, timeoutSec: number = 30): Promise<SyncStatusResponse> {
+export async function fetchSyncStatus(token: string, timeoutSec: number = 300): Promise<SyncStatusResponse> {
     const { signal, cleanup } = createTimeoutSignal(timeoutSec);
     try {
-        const res = await fetch(`${api_url}/api/sync/status`, {
+        const res = await fetch(`${API_URL}/api/sync/status`, {
             headers: { Authorization: `Bearer ${token}` },
             signal
         });
@@ -62,10 +62,10 @@ export async function fetchSyncStatus(token: string, timeoutSec: number = 30): P
     }
 }
 
-export async function pushSyncBatch(token: string, payload: any, timeoutSec: number = 30): Promise<SyncPushResponse> {
+export async function pushSyncBatch(token: string, payload: any, timeoutSec: number = 300): Promise<SyncPushResponse> {
     const { signal, cleanup } = createTimeoutSignal(timeoutSec);
     try {
-        const res = await fetch(`${api_url}/api/sync/push`, {
+        const res = await fetch(`${API_URL}/api/sync/push`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -95,7 +95,7 @@ export async function pullSyncEntity(
     entity: string,
     cursor?: string,
     limit: number = 500,
-    timeoutSec: number = 30
+    timeoutSec: number = 300
 ): Promise<SyncPullResponse> {
     const params = new URLSearchParams({ entity, limit: String(limit) });
     if (cursor) {
@@ -104,7 +104,7 @@ export async function pullSyncEntity(
 
     const { signal, cleanup } = createTimeoutSignal(timeoutSec);
     try {
-        const res = await fetch(`${api_url}/api/sync/pull?${params.toString()}`, {
+        const res = await fetch(`${API_URL}/api/sync/pull?${params.toString()}`, {
             headers: { Authorization: `Bearer ${token}` },
             signal
         });
