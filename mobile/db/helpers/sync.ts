@@ -25,6 +25,56 @@ function textSizeToNum(value: string): number {
     }
 }
 
+async function fetchFresh(db: SQLiteDatabase, table: string, keyColumn: string, rows: any[]): Promise<any[]> {
+    if (rows.length === 0) return [];
+    const keys = rows.map((r) => r.id ?? r.deckId).filter((k) => Boolean(k));
+    if (keys.length === 0) return [];
+    const placeholders = keys.map(() => "?").join(",");
+    const existingRows = await db.getAllAsync<any>(
+        "SELECT " + keyColumn + " AS k, updated_at AS u FROM " + table + " WHERE " + keyColumn + " IN (" + placeholders + ");",
+        keys
+    );
+    const existingMap = new Map(existingRows.map((r) => [r.k, r.u]));
+    return rows.filter((r) => {
+        const key = r.id ?? r.deckId;
+        return !existingMap.has(key) || r.updatedAt >= existingMap.get(key);
+    });
+}
+
+async function batchUpsert(db: SQLiteDatabase, table: string, columns: string[], conflictExpr: string, rows: any[][], chunkSize: number = 100) {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+        const chunk = rows.slice(i, i + chunkSize);
+        const params: any[] = [];
+        const valueClauses: string[] = [];
+        for (const row of chunk) {
+            params.push(...row);
+            valueClauses.push("(" + row.map(() => "?").join(", ") + ")");
+        }
+        const setClause = columns.map((c) => c + " = excluded." + c).join(", ");
+        await db.runAsync(
+            "INSERT INTO " + table + " (" + columns.join(", ") + ") VALUES " + valueClauses.join(", ") +
+            " ON CONFLICT(" + conflictExpr + ") DO UPDATE SET " + setClause + ";",
+            ...params
+        );
+    }
+}
+
+async function batchInsertIgnore(db: SQLiteDatabase, table: string, columns: string[], rows: any[][], chunkSize: number = 100) {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+        const chunk = rows.slice(i, i + chunkSize);
+        const params: any[] = [];
+        const valueClauses: string[] = [];
+        for (const row of chunk) {
+            params.push(...row);
+            valueClauses.push("(" + row.map(() => "?").join(", ") + ")");
+        }
+        await db.runAsync(
+            "INSERT OR IGNORE INTO " + table + " (" + columns.join(", ") + ") VALUES " + valueClauses.join(", ") + ";",
+            ...params
+        );
+    }
+}
+
 export async function getPendingUploadCounts(db: SQLiteDatabase): Promise<PendingUploadCounts> {
     try {
         const [cardsRow, logsRow, decksRow, notesRow] = await Promise.all([
@@ -73,7 +123,8 @@ export async function getCloudUpdatesCount(db: SQLiteDatabase, status: SyncStatu
     }
 }
 
-export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec: number = 15) {
+export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec: number = 300) {
+    const effectiveTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
     const [
         settingsRow,
         dirtyDecks,
@@ -309,7 +360,7 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
         }));
     }
 
-    const pushRes = await pushSyncBatch(token, payload, timeoutSec);
+    const pushRes = await pushSyncBatch(token, payload, effectiveTimeout);
 
     await db.withTransactionAsync(async () => {
         if (settingsRow) {
@@ -378,7 +429,8 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
     });
 }
 
-export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec: number = 15) {
+export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec: number = 300) {
+    const effectiveTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
     const topologicalEntities = [
         "settings",
         "decks",
@@ -399,190 +451,134 @@ export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec:
             );
             const cursor = stateRow?.last_pulled_cursor || undefined;
 
-            const pullRes = await pullSyncEntity(token, entity, cursor, 500, timeoutSec);
+            const pullRes = await pullSyncEntity(token, entity, cursor, 500, effectiveTimeout);
 
             if (pullRes.rows.length > 0) {
                 await db.withTransactionAsync(async () => {
                     await db.execAsync("PRAGMA defer_foreign_keys = ON;");
 
-                    for (const r of pullRes.rows) {
-                        switch (entity) {
-                            case "settings": {
-                                const current = await db.getFirstAsync<any>("SELECT updated_at FROM app_settings WHERE id = 1");
-                                if (!current || r.updatedAt >= current.updated_at) {
-                                    await db.runAsync(
-                                        "UPDATE app_settings SET " +
-                                        "interface_language = ?, " +
-                                        "ai_assistant_enabled = ?, " +
-                                        "study_reminder_enabled = ?, " +
-                                        "study_reminder_time = ?, " +
-                                        "daily_goal_cards = ?, " +
-                                        "achievement_badges = ?, " +
-                                        "theme = ?, " +
-                                        "text_size = ?, " +
-                                        "updated_at = ?, " +
-                                        "is_dirty = 0 " +
-                                        "WHERE id = 1",
-                                        [
-                                            r.interfaceLanguage,
-                                            r.aiAssistantEnabled ? 1 : 0,
-                                            r.studyReminderEnabled ? 1 : 0,
-                                            r.studyReminderTime,
-                                            r.dailyGoalCards,
-                                            r.achievementBadges ? JSON.stringify(r.achievementBadges) : null,
-                                            r.theme,
-                                            textSizeToNum(r.textSize || "medium"),
-                                            r.updatedAt
-                                        ]
-                                    );
-                                }
-                                break;
-                            }
-                            case "decks": {
-                                const current = await db.getFirstAsync<any>("SELECT updated_at FROM decks WHERE id = ?", [r.id]);
-                                if (!current || r.updatedAt >= current.updated_at) {
-                                    await db.runAsync(
-                                        "INSERT INTO decks (id, title, description, updated_at, is_deleted, is_dirty) " +
-                                        "VALUES (?, ?, ?, ?, ?, 0) " +
-                                        "ON CONFLICT(id) DO UPDATE SET " +
-                                        "title = excluded.title, " +
-                                        "description = excluded.description, " +
-                                        "updated_at = excluded.updated_at, " +
-                                        "is_deleted = excluded.is_deleted, " +
-                                        "is_dirty = 0;",
-                                        [r.id, r.title, r.description || "", r.updatedAt, r.isDeleted ? 1 : 0]
-                                    );
-                                }
-                                break;
-                            }
-                            case "deckOptions": {
-                                const current = await db.getFirstAsync<any>("SELECT updated_at FROM deck_options WHERE deck_id = ?", [r.deckId]);
-                                if (!current || r.updatedAt >= current.updated_at) {
-                                    await db.runAsync(
-                                        "INSERT INTO deck_options (deck_id, new_cards_per_day, reviews_per_day, new_cards_ignore_review_limit, updated_at, is_deleted, is_dirty) " +
-                                        "VALUES (?, ?, ?, ?, ?, ?, 0) " +
-                                        "ON CONFLICT(deck_id) DO UPDATE SET " +
-                                        "new_cards_per_day = excluded.new_cards_per_day, " +
-                                        "reviews_per_day = excluded.reviews_per_day, " +
-                                        "new_cards_ignore_review_limit = excluded.new_cards_ignore_review_limit, " +
-                                        "updated_at = excluded.updated_at, " +
-                                        "is_deleted = excluded.is_deleted, " +
-                                        "is_dirty = 0;",
-                                        [r.deckId, r.newCardsPerDay, r.reviewsPerDay, r.newCardsIgnoreReviewLimit ? 1 : 0, r.updatedAt, r.isDeleted ? 1 : 0]
-                                    );
-                                }
-                                break;
-                            }
-                            case "tags": {
-                                const current = await db.getFirstAsync<any>("SELECT updated_at FROM tags WHERE id = ?", [r.id]);
-                                if (!current || r.updatedAt >= current.updated_at) {
-                                    await db.runAsync(
-                                        "INSERT INTO tags (id, name, updated_at, is_deleted, is_dirty) " +
-                                        "VALUES (?, ?, ?, ?, 0) " +
-                                        "ON CONFLICT(id) DO UPDATE SET " +
-                                        "name = excluded.name, " +
-                                        "updated_at = excluded.updated_at, " +
-                                        "is_deleted = excluded.is_deleted, " +
-                                        "is_dirty = 0;",
-                                        [r.id, r.name, r.updatedAt, r.isDeleted ? 1 : 0]
-                                    );
-                                }
-                                break;
-                            }
-                            case "notes": {
-                                const current = await db.getFirstAsync<any>("SELECT updated_at FROM notes WHERE id = ?", [r.id]);
-                                if (!current || r.updatedAt >= current.updated_at) {
-                                    const payloadStr = typeof r.payload === "string" ? r.payload : JSON.stringify(r.payload);
-                                    await db.runAsync(
-                                        "INSERT INTO notes (id, deck_id, card_type, payload, tags, updated_at, is_deleted, is_dirty) " +
-                                        "VALUES (?, ?, ?, ?, ?, ?, ?, 0) " +
-                                        "ON CONFLICT(id) DO UPDATE SET " +
-                                        "deck_id = excluded.deck_id, " +
-                                        "card_type = excluded.card_type, " +
-                                        "payload = excluded.payload, " +
-                                        "tags = excluded.tags, " +
-                                        "updated_at = excluded.updated_at, " +
-                                        "is_deleted = excluded.is_deleted, " +
-                                        "is_dirty = 0;",
-                                        [r.id, r.deckId, r.cardType, payloadStr, r.tags || "", r.updatedAt, r.isDeleted ? 1 : 0]
-                                    );
-
-                                    if (Array.isArray(r.tagIds)) {
-                                        await db.runAsync("DELETE FROM note_tags WHERE note_id = ?", [r.id]);
-                                        for (const tid of r.tagIds) {
-                                            await db.runAsync(
-                                                "INSERT OR IGNORE INTO note_tags (note_id, tag_id) VALUES (?, ?)",
-                                                [r.id, tid]
-                                            );
-                                        }
-                                    }
-                                }
-                                break;
-                            }
-                            case "cards": {
-                                const current = await db.getFirstAsync<any>("SELECT updated_at FROM cards WHERE id = ?", [r.id]);
-                                if (!current || r.updatedAt >= current.updated_at) {
-                                    await db.runAsync(
-                                        "INSERT INTO cards (id, note_id, active_cloze_index, due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, state, last_review, updated_at, is_deleted, is_dirty) " +
-                                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0) " +
-                                        "ON CONFLICT(id) DO UPDATE SET " +
-                                        "note_id = excluded.note_id, " +
-                                        "active_cloze_index = excluded.active_cloze_index, " +
-                                        "due = excluded.due, " +
-                                        "stability = excluded.stability, " +
-                                        "difficulty = excluded.difficulty, " +
-                                        "elapsed_days = excluded.elapsed_days, " +
-                                        "scheduled_days = excluded.scheduled_days, " +
-                                        "reps = excluded.reps, " +
-                                        "lapses = excluded.lapses, " +
-                                        "state = excluded.state, " +
-                                        "last_review = excluded.last_review, " +
-                                        "updated_at = excluded.updated_at, " +
-                                        "is_deleted = excluded.is_deleted, " +
-                                        "is_dirty = 0;",
-                                        [
-                                            r.id,
-                                            r.noteId,
-                                            r.activeClozeIndex,
-                                            r.due,
-                                            r.stability,
-                                            r.difficulty,
-                                            r.elapsedDays,
-                                            r.scheduledDays,
-                                            r.reps,
-                                            r.lapses,
-                                            r.state,
-                                            r.lastReview,
-                                            r.updatedAt,
-                                            r.isDeleted ? 1 : 0
-                                        ]
-                                    );
-                                }
-                                break;
-                            }
-                            case "reviewLogs": {
+                    switch (entity) {
+                        case "settings": {
+                            const r = pullRes.rows[0];
+                            const current = await db.getFirstAsync<any>("SELECT updated_at FROM app_settings WHERE id = 1");
+                            if (!current || r.updatedAt >= current.updated_at) {
                                 await db.runAsync(
-                                    "INSERT OR IGNORE INTO review_logs (id, card_id, rating, state, due, stability, difficulty, elapsed_days, last_elapsed_days, scheduled_days, learning_steps, review, review_duration, updated_at, is_dirty) " +
-                                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0);",
+                                    "UPDATE app_settings SET " +
+                                    "interface_language = ?, " +
+                                    "ai_assistant_enabled = ?, " +
+                                    "study_reminder_enabled = ?, " +
+                                    "study_reminder_time = ?, " +
+                                    "daily_goal_cards = ?, " +
+                                    "achievement_badges = ?, " +
+                                    "theme = ?, " +
+                                    "text_size = ?, " +
+                                    "updated_at = ?, " +
+                                    "is_dirty = 0 " +
+                                    "WHERE id = 1",
                                     [
-                                        r.id,
-                                        r.cardId,
-                                        r.rating,
-                                        r.state,
-                                        r.due,
-                                        r.stability,
-                                        r.difficulty,
-                                        r.elapsedDays,
-                                        r.lastElapsedDays,
-                                        r.scheduledDays,
-                                        r.learningSteps,
-                                        r.review,
-                                        r.reviewDuration,
+                                        r.interfaceLanguage,
+                                        r.aiAssistantEnabled ? 1 : 0,
+                                        r.studyReminderEnabled ? 1 : 0,
+                                        r.studyReminderTime,
+                                        r.dailyGoalCards,
+                                        r.achievementBadges ? JSON.stringify(r.achievementBadges) : null,
+                                        r.theme,
+                                        textSizeToNum(r.textSize || "medium"),
                                         r.updatedAt
                                     ]
                                 );
-                                break;
                             }
+                            break;
+                        }
+                        case "decks": {
+                            const fresh = await fetchFresh(db, "decks", "id", pullRes.rows);
+                            if (fresh.length > 0) {
+                                await batchUpsert(
+                                    db,
+                                    "decks",
+                                    ["id", "title", "description", "updated_at", "is_deleted", "is_dirty"],
+                                    "id",
+                                    fresh.map((r) => [r.id, r.title, r.description || "", r.updatedAt, r.isDeleted ? 1 : 0, 0])
+                                );
+                            }
+                            break;
+                        }
+                        case "deckOptions": {
+                            const fresh = await fetchFresh(db, "deck_options", "deck_id", pullRes.rows);
+                            if (fresh.length > 0) {
+                                await batchUpsert(
+                                    db,
+                                    "deck_options",
+                                    ["deck_id", "new_cards_per_day", "reviews_per_day", "new_cards_ignore_review_limit", "updated_at", "is_deleted", "is_dirty"],
+                                    "deck_id",
+                                    fresh.map((r) => [r.deckId, r.newCardsPerDay, r.reviewsPerDay, r.newCardsIgnoreReviewLimit ? 1 : 0, r.updatedAt, r.isDeleted ? 1 : 0, 0])
+                                );
+                            }
+                            break;
+                        }
+                        case "tags": {
+                            const fresh = await fetchFresh(db, "tags", "id", pullRes.rows);
+                            if (fresh.length > 0) {
+                                await batchUpsert(
+                                    db,
+                                    "tags",
+                                    ["id", "name", "updated_at", "is_deleted", "is_dirty"],
+                                    "id",
+                                    fresh.map((r) => [r.id, r.name, r.updatedAt, r.isDeleted ? 1 : 0, 0])
+                                );
+                            }
+                            break;
+                        }
+                        case "notes": {
+                            const fresh = await fetchFresh(db, "notes", "id", pullRes.rows);
+                            if (fresh.length > 0) {
+                                await batchUpsert(
+                                    db,
+                                    "notes",
+                                    ["id", "deck_id", "card_type", "payload", "tags", "updated_at", "is_deleted", "is_dirty"],
+                                    "id",
+                                    fresh.map((r) => {
+                                        const payloadStr = typeof r.payload === "string" ? r.payload : JSON.stringify(r.payload);
+                                        return [r.id, r.deckId, r.cardType, payloadStr, r.tags || "", r.updatedAt, r.isDeleted ? 1 : 0, 0];
+                                    })
+                                );
+
+                                const pairs: any[][] = [];
+                                for (const n of fresh) {
+                                    if (Array.isArray(n.tagIds)) {
+                                        for (const tid of n.tagIds) {
+                                            pairs.push([n.id, tid]);
+                                        }
+                                    }
+                                }
+                                if (pairs.length > 0) {
+                                    const ids = fresh.map((n) => n.id);
+                                    const ph = ids.map(() => "?").join(",");
+                                    await db.runAsync("DELETE FROM note_tags WHERE note_id IN (" + ph + ");", ids);
+                                    await batchInsertIgnore(db, "note_tags", ["note_id", "tag_id"], pairs);
+                                }
+                            }
+                            break;
+                        }
+                        case "cards": {
+                            const fresh = await fetchFresh(db, "cards", "id", pullRes.rows);
+                            if (fresh.length > 0) {
+                                await batchUpsert(
+                                    db,
+                                    "cards",
+                                    ["id", "note_id", "active_cloze_index", "due", "stability", "difficulty", "elapsed_days", "scheduled_days", "reps", "lapses", "state", "last_review", "updated_at", "is_deleted", "is_dirty"],
+                                    "id",
+                                    fresh.map((r) => [r.id, r.noteId, r.activeClozeIndex, r.due, r.stability, r.difficulty, r.elapsedDays, r.scheduledDays, r.reps, r.lapses, r.state, r.lastReview, r.updatedAt, r.isDeleted ? 1 : 0, 0])
+                                );
+                            }
+                            break;
+                        }
+                        case "reviewLogs": {
+                            const rows = pullRes.rows.map((r) => [r.id, r.cardId, r.rating, r.state, r.due, r.stability, r.difficulty, r.elapsedDays, r.lastElapsedDays, r.scheduledDays, r.learningSteps, r.review, r.reviewDuration, r.updatedAt, 0]);
+                            if (rows.length > 0) {
+                                await batchInsertIgnore(db, "review_logs", ["id", "card_id", "rating", "state", "due", "stability", "difficulty", "elapsed_days", "last_elapsed_days", "scheduled_days", "learning_steps", "review", "review_duration", "updated_at", "is_dirty"], rows);
+                            }
+                            break;
                         }
                     }
                 });
@@ -607,10 +603,11 @@ export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec:
     );
 }
 
-export async function executeFullSync(db: SQLiteDatabase, token: string, timeoutSec: number = 30) {
+export async function executeFullSync(db: SQLiteDatabase, token: string, timeoutSec: number = 300) {
+    const effectiveTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
     try {
-        await runSyncPush(db, token, timeoutSec);
-        await runSyncPull(db, token, timeoutSec);
+        await runSyncPush(db, token, effectiveTimeout);
+        await runSyncPull(db, token, effectiveTimeout);
     } catch (error: any) {
         await db.runAsync(
             "UPDATE sync_state SET last_error = ?;",

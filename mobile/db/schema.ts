@@ -201,7 +201,7 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
         "day_cutoff_hours INTEGER DEFAULT 4",
         "auto_sync INTEGER DEFAULT 1",
         "sync_metered INTEGER DEFAULT 0",
-        "network_timeout_sec INTEGER DEFAULT 15",
+        "network_timeout_sec INTEGER DEFAULT 300",
         "font_scale REAL DEFAULT 1.0",
         "answer_button_size TEXT DEFAULT 'normal'",
         "username TEXT DEFAULT 'Learner'",
@@ -266,6 +266,10 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
 
     try {
         await db.execAsync("INSERT OR IGNORE INTO app_settings (id, updated_at) VALUES (1, 0);");
+    } catch (e) {}
+
+    try {
+        await db.execAsync("UPDATE app_settings SET network_timeout_sec = 300 WHERE network_timeout_sec IS NULL OR network_timeout_sec < 120;");
     } catch (e) {}
 
     await db.execAsync("PRAGMA user_version = 9;");

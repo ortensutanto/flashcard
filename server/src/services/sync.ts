@@ -1,4 +1,53 @@
 import prisma from "../lib/prisma.js";
+import type { Prisma } from "@prisma/client";
+
+const UPSERT_CHUNK_SIZE = 200;
+
+async function upsertBatch(
+    tx: Prisma.TransactionClient,
+    table: string,
+    columns: string[],
+    conflict: string,
+    rows: unknown[][]
+) {
+    for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
+        const chunk = rows.slice(i, i + UPSERT_CHUNK_SIZE);
+        const params: unknown[] = [];
+        const valueClauses: string[] = [];
+        for (const row of chunk) {
+            params.push(...row);
+            valueClauses.push("(" + row.map(() => "?").join(", ") + ")");
+        }
+        const setClause = columns.map((c) => c + " = excluded." + c).join(", ");
+        const sql =
+            "INSERT INTO " + table + " (" + columns.join(", ") + ") VALUES " + valueClauses.join(", ") +
+            " ON CONFLICT (" + conflict + ") DO UPDATE SET " + setClause +
+            " WHERE " + table + ".updated_at <= excluded.updated_at";
+        await tx.$executeRawUnsafe(sql, ...params);
+    }
+}
+
+async function insertBatch(
+    tx: Prisma.TransactionClient,
+    table: string,
+    columns: string[],
+    conflict: string,
+    rows: unknown[][]
+) {
+    for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
+        const chunk = rows.slice(i, i + UPSERT_CHUNK_SIZE);
+        const params: unknown[] = [];
+        const valueClauses: string[] = [];
+        for (const row of chunk) {
+            params.push(...row);
+            valueClauses.push("(" + row.map(() => "?").join(", ") + ")");
+        }
+        const sql =
+            "INSERT INTO " + table + " (" + columns.join(", ") + ") VALUES " + valueClauses.join(", ") +
+            " ON CONFLICT (" + conflict + ") DO NOTHING";
+        await tx.$executeRawUnsafe(sql, ...params);
+    }
+}
 
 export interface SyncPushPayload {
     settings?: any;
@@ -147,257 +196,351 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
         }
 
         if (payload.decks && payload.decks.length > 0) {
-            for (const d of payload.decks) {
-                const existing = await tx.syncUserDeck.findUnique({
-                    where: { id_userId: { id: d.id, userId } }
-                });
+            const deckIds = payload.decks.map((d) => d.id);
+            const existingRows = await tx.syncUserDeck.findMany({
+                where: { userId, id: { in: deckIds } },
+                select: { id: true, updatedAt: true }
+            });
+            const existingMap = new Map(existingRows.map((r) => [r.id, r.updatedAt]));
 
-                if (!existing || BigInt(d.updatedAt) >= existing.updatedAt) {
-                    await tx.syncUserDeck.upsert({
-                        where: { id_userId: { id: d.id, userId } },
-                        create: {
-                            id: d.id,
-                            userId,
-                            title: d.title,
-                            description: d.description ?? null,
-                            updatedAt: BigInt(d.updatedAt || serverTime),
-                            isDeleted: Boolean(d.isDeleted)
-                        },
-                        update: {
-                            title: d.title,
-                            description: d.description ?? null,
-                            updatedAt: BigInt(d.updatedAt || serverTime),
-                            isDeleted: Boolean(d.isDeleted)
-                        }
-                    });
-                }
+            const upsertRows = payload.decks
+                .filter((d) => !existingMap.has(d.id) || BigInt(d.updatedAt) >= existingMap.get(d.id)!)
+                .map((d) => [
+                    d.id,
+                    userId,
+                    d.title,
+                    d.description ?? null,
+                    Number(d.updatedAt || serverTime),
+                    d.isDeleted ? 1 : 0
+                ]);
+
+            if (upsertRows.length > 0) {
+                await upsertBatch(
+                    tx,
+                    "sync_user_decks",
+                    ["id", "user_id", "title", "description", "updated_at", "is_deleted"],
+                    "id, user_id",
+                    upsertRows
+                );
             }
         }
 
         if (payload.deckOptions && payload.deckOptions.length > 0) {
-            for (const opt of payload.deckOptions) {
-                const existing = await tx.syncUserDeckOptions.findUnique({
-                    where: { deckId_userId: { deckId: opt.deckId, userId } }
-                });
+            const optionDeckIds = payload.deckOptions.map((o) => o.deckId);
+            const existingOptions = await tx.syncUserDeckOptions.findMany({
+                where: { userId, deckId: { in: optionDeckIds } },
+                select: { deckId: true, updatedAt: true }
+            });
+            const optionMap = new Map(existingOptions.map((r) => [r.deckId, r.updatedAt]));
+            const existingDecks = await tx.syncUserDeck.findMany({
+                where: { userId, id: { in: optionDeckIds } },
+                select: { id: true }
+            });
+            const deckIdSet = new Set(existingDecks.map((d) => d.id));
 
-                if (!existing) {
-                    const deckExists = await tx.syncUserDeck.findUnique({
-                        where: { id_userId: { id: opt.deckId, userId } }
-                    });
-                    if (!deckExists) continue;
-                }
+            const upsertRows = payload.deckOptions
+                .filter((o) => deckIdSet.has(o.deckId))
+                .filter((o) => !optionMap.has(o.deckId) || BigInt(o.updatedAt) >= optionMap.get(o.deckId)!)
+                .map((o) => [
+                    o.deckId,
+                    userId,
+                    o.newCardsPerDay ?? 20,
+                    o.reviewsPerDay ?? 200,
+                    o.newCardsIgnoreReviewLimit ? 1 : 0,
+                    Number(o.updatedAt || serverTime),
+                    o.isDeleted ? 1 : 0
+                ]);
 
-                if (!existing || BigInt(opt.updatedAt) >= existing.updatedAt) {
-                    await tx.syncUserDeckOptions.upsert({
-                        where: { deckId_userId: { deckId: opt.deckId, userId } },
-                        create: {
-                            deckId: opt.deckId,
-                            userId,
-                            newCardsPerDay: opt.newCardsPerDay ?? 20,
-                            reviewsPerDay: opt.reviewsPerDay ?? 200,
-                            newCardsIgnoreReviewLimit: Boolean(opt.newCardsIgnoreReviewLimit),
-                            updatedAt: BigInt(opt.updatedAt || serverTime),
-                            isDeleted: Boolean(opt.isDeleted)
-                        },
-                        update: {
-                            newCardsPerDay: opt.newCardsPerDay,
-                            reviewsPerDay: opt.reviewsPerDay,
-                            newCardsIgnoreReviewLimit: Boolean(opt.newCardsIgnoreReviewLimit),
-                            updatedAt: BigInt(opt.updatedAt || serverTime),
-                            isDeleted: Boolean(opt.isDeleted)
-                        }
-                    });
-                }
+            if (upsertRows.length > 0) {
+                await upsertBatch(
+                    tx,
+                    "sync_user_deck_options",
+                    ["deck_id", "user_id", "new_cards_per_day", "reviews_per_day", "new_cards_ignore_review_limit", "updated_at", "is_deleted"],
+                    "deck_id, user_id",
+                    upsertRows
+                );
             }
         }
 
         if (payload.tags && payload.tags.length > 0) {
-            for (const t of payload.tags) {
-                const existingByName = await tx.syncUserTag.findUnique({
-                    where: { userId_name: { userId, name: t.name } }
-                });
+            const tagIds = payload.tags.map((t) => t.id);
+            const existingById = await tx.syncUserTag.findMany({
+                where: { userId, id: { in: tagIds } },
+                select: { id: true, updatedAt: true }
+            });
+            const tagIdMap = new Map(existingById.map((r) => [r.id, r.updatedAt]));
+            const existingByName = await tx.syncUserTag.findMany({
+                where: { userId, name: { in: payload.tags.map((t) => t.name) } },
+                select: { id: true, name: true, updatedAt: true }
+            });
+            const nameToTag = new Map(existingByName.map((r) => [r.name, r]));
 
-                if (existingByName) {
-                    tagMap[t.id] = existingByName.id;
-                    if (BigInt(t.updatedAt) >= existingByName.updatedAt) {
-                        await tx.syncUserTag.update({
-                            where: { id_userId: { id: existingByName.id, userId } },
-                            data: {
-                                isDeleted: Boolean(t.isDeleted),
-                                updatedAt: BigInt(t.updatedAt || serverTime)
-                            }
-                        });
+            const tagRows: unknown[][] = [];
+            for (const t of payload.tags) {
+                const nameMatch = nameToTag.get(t.name);
+                if (nameMatch) {
+                    tagMap[t.id] = nameMatch.id;
+                    if (BigInt(t.updatedAt) >= nameMatch.updatedAt) {
+                        tagRows.push([nameMatch.id, userId, t.name, Number(t.updatedAt || serverTime), t.isDeleted ? 1 : 0]);
                     }
                 } else {
                     tagMap[t.id] = t.id;
-                    await tx.syncUserTag.upsert({
-                        where: { id_userId: { id: t.id, userId } },
-                        create: {
-                            id: t.id,
-                            userId,
-                            name: t.name,
-                            updatedAt: BigInt(t.updatedAt || serverTime),
-                            isDeleted: Boolean(t.isDeleted)
-                        },
-                        update: {
-                            name: t.name,
-                            updatedAt: BigInt(t.updatedAt || serverTime),
-                            isDeleted: Boolean(t.isDeleted)
-                        }
-                    });
+                    tagRows.push([t.id, userId, t.name, Number(t.updatedAt || serverTime), t.isDeleted ? 1 : 0]);
                 }
+            }
+
+            const dedupedTagRows = new Map<string, unknown[]>();
+            for (const row of tagRows) {
+                dedupedTagRows.set(row[0] as string, row);
+            }
+
+            if (dedupedTagRows.size > 0) {
+                await upsertBatch(
+                    tx,
+                    "sync_user_tags",
+                    ["id", "user_id", "name", "updated_at", "is_deleted"],
+                    "id, user_id",
+                    Array.from(dedupedTagRows.values())
+                );
             }
         }
 
+        const noteUpsertedIds = new Set<string>();
         if (payload.notes && payload.notes.length > 0) {
-            for (const n of payload.notes) {
-                const existing = await tx.syncUserNote.findUnique({
-                    where: { id_userId: { id: n.id, userId } }
-                });
+            const noteIds = payload.notes.map((n) => n.id);
+            const existingNotes = await tx.syncUserNote.findMany({
+                where: { userId, id: { in: noteIds } },
+                select: { id: true, updatedAt: true, deckId: true }
+            });
+            const noteMap = new Map(existingNotes.map((r) => [r.id, r]));
 
-                if (!existing || (n.deckId && n.deckId !== existing.deckId)) {
-                    const deckExists = await tx.syncUserDeck.findUnique({
-                        where: { id_userId: { id: n.deckId, userId } }
-                    });
-                    if (!deckExists) continue;
+            const deckCheckNotes = payload.notes.filter((n) => {
+                const existing = noteMap.get(n.id);
+                return !existing || Boolean(n.deckId && n.deckId !== existing.deckId);
+            });
+
+            let deckIdSet = new Set<string>();
+            if (deckCheckNotes.length > 0) {
+                const existingDecks = await tx.syncUserDeck.findMany({
+                    where: {
+                        userId,
+                        id: { in: deckCheckNotes.map((n) => n.deckId).filter((id: any) => Boolean(id)) }
+                    },
+                    select: { id: true }
+                });
+                deckIdSet = new Set(existingDecks.map((d) => d.id));
+            }
+
+            const validNotes = payload.notes.filter((n) => {
+                const existing = noteMap.get(n.id);
+                if (!existing || Boolean(n.deckId && n.deckId !== existing.deckId)) {
+                    return Boolean(n.deckId) && deckIdSet.has(n.deckId);
+                }
+                return true;
+            });
+
+            const noteRows: unknown[][] = [];
+            for (const n of validNotes) {
+                const existing = noteMap.get(n.id);
+                if (existing && BigInt(n.updatedAt) < existing.updatedAt) continue;
+                noteUpsertedIds.add(n.id);
+                const parsedPayload = typeof n.payload === "string" ? JSON.parse(n.payload) : n.payload;
+                noteRows.push([
+                    n.id,
+                    userId,
+                    n.deckId,
+                    n.cardType,
+                    JSON.stringify(parsedPayload),
+                    n.tags ?? "",
+                    Number(n.updatedAt || serverTime),
+                    n.isDeleted ? 1 : 0
+                ]);
+            }
+
+            if (noteRows.length > 0) {
+                await upsertBatch(
+                    tx,
+                    "sync_user_notes",
+                    ["id", "user_id", "deck_id", "card_type", "payload", "tags", "updated_at", "is_deleted"],
+                    "id, user_id",
+                    noteRows
+                );
+            }
+
+            const pendingPairs: Array<[string, string]> = [];
+            for (const n of payload.notes) {
+                if (!noteUpsertedIds.has(n.id) || !Array.isArray(n.tagIds)) continue;
+                for (const clientTagId of n.tagIds) {
+                    const serverTagId = tagMap[clientTagId] || clientTagId;
+                    pendingPairs.push([n.id, serverTagId]);
+                }
+            }
+
+            if (pendingPairs.length > 0) {
+                const knownTagIds = new Set<string>(Object.values(tagMap));
+                const candidateTagIds = new Set<string>();
+                for (const pair of pendingPairs) {
+                    if (!knownTagIds.has(pair[1])) {
+                        candidateTagIds.add(pair[1]);
+                    }
                 }
 
-                if (!existing || BigInt(n.updatedAt) >= existing.updatedAt) {
-                    const parsedPayload = typeof n.payload === "string" ? JSON.parse(n.payload) : n.payload;
-                    await tx.syncUserNote.upsert({
-                        where: { id_userId: { id: n.id, userId } },
-                        create: {
-                            id: n.id,
-                            userId,
-                            deckId: n.deckId,
-                            cardType: n.cardType,
-                            payload: parsedPayload,
-                            tags: n.tags ?? "",
-                            updatedAt: BigInt(n.updatedAt || serverTime),
-                            isDeleted: Boolean(n.isDeleted)
-                        },
-                        update: {
-                            deckId: n.deckId,
-                            cardType: n.cardType,
-                            payload: parsedPayload,
-                            tags: n.tags ?? "",
-                            updatedAt: BigInt(n.updatedAt || serverTime),
-                            isDeleted: Boolean(n.isDeleted)
-                        }
+                if (candidateTagIds.size > 0) {
+                    const foundTags = await tx.syncUserTag.findMany({
+                        where: { userId, id: { in: Array.from(candidateTagIds) } },
+                        select: { id: true }
                     });
-
-                    if (Array.isArray(n.tagIds)) {
-                        await tx.syncNoteTag.deleteMany({
-                            where: { noteId: n.id, userId }
-                        });
-
-                        for (const clientTagId of n.tagIds) {
-                            const actualTagId = tagMap[clientTagId] || clientTagId;
-                            try {
-                                await tx.syncNoteTag.create({
-                                    data: {
-                                        noteId: n.id,
-                                        tagId: actualTagId,
-                                        userId
-                                    }
-                                });
-                            } catch (e) {}
-                        }
+                    for (const tag of foundTags) {
+                        knownTagIds.add(tag.id);
                     }
+                }
+
+                const pairSet = new Set<string>();
+                const noteTagRows: unknown[][] = [];
+                for (const pair of pendingPairs) {
+                    if (!knownTagIds.has(pair[1])) continue;
+                    const key = pair[0] + "|" + pair[1];
+                    if (pairSet.has(key)) continue;
+                    pairSet.add(key);
+                    noteTagRows.push([pair[0], pair[1], userId]);
+                }
+
+                if (noteTagRows.length > 0) {
+                    await tx.syncNoteTag.deleteMany({
+                        where: { userId, noteId: { in: Array.from(noteUpsertedIds) } }
+                    });
+                    await insertBatch(
+                        tx,
+                        "sync_note_tags",
+                        ["note_id", "tag_id", "user_id"],
+                        "note_id, tag_id, user_id",
+                        noteTagRows
+                    );
                 }
             }
         }
 
         if (payload.cards && payload.cards.length > 0) {
-            for (const c of payload.cards) {
-                const existing = await tx.syncUserCard.findUnique({
-                    where: { id_userId: { id: c.id, userId } }
+            const cardIds = payload.cards.map((c) => c.id);
+            const existingCards = await tx.syncUserCard.findMany({
+                where: { userId, id: { in: cardIds } },
+                select: { id: true, updatedAt: true, noteId: true }
+            });
+            const cardMap = new Map(existingCards.map((r) => [r.id, r]));
+
+            const noteCheckCards = payload.cards.filter((c) => {
+                const existing = cardMap.get(c.id);
+                return !existing || Boolean(c.noteId && c.noteId !== existing.noteId);
+            });
+
+            let noteIdSet = new Set<string>();
+            if (noteCheckCards.length > 0) {
+                const existingNotes = await tx.syncUserNote.findMany({
+                    where: {
+                        userId,
+                        id: { in: noteCheckCards.map((c) => c.noteId).filter((id: any) => Boolean(id)) }
+                    },
+                    select: { id: true }
                 });
+                noteIdSet = new Set(existingNotes.map((n) => n.id));
+            }
 
-                if (!existing || (c.noteId && c.noteId !== existing.noteId)) {
-                    const noteExists = await tx.syncUserNote.findUnique({
-                        where: { id_userId: { id: c.noteId, userId } }
-                    });
-                    if (!noteExists) continue;
+            const validCards = payload.cards.filter((c) => {
+                const existing = cardMap.get(c.id);
+                if (!existing || Boolean(c.noteId && c.noteId !== existing.noteId)) {
+                    return Boolean(c.noteId) && noteIdSet.has(c.noteId);
                 }
+                return true;
+            });
 
-                if (!existing || BigInt(c.updatedAt) >= existing.updatedAt) {
-                    const dueVal = typeof c.due === "number" ? new Date(c.due) : new Date(c.due || Date.now());
-                    const lastReviewVal = c.lastReview ? (typeof c.lastReview === "number" ? new Date(c.lastReview) : new Date(c.lastReview)) : null;
+            const cardRows: unknown[][] = [];
+            for (const c of validCards) {
+                const existing = cardMap.get(c.id);
+                if (existing && BigInt(c.updatedAt) < existing.updatedAt) continue;
+                const dueVal = typeof c.due === "number" ? new Date(c.due) : new Date(c.due || Date.now());
+                const lastReviewVal = c.lastReview ? (typeof c.lastReview === "number" ? new Date(c.lastReview) : new Date(c.lastReview)) : null;
+                cardRows.push([
+                    c.id,
+                    userId,
+                    c.noteId,
+                    c.activeClozeIndex ?? 0,
+                    dueVal.toISOString(),
+                    c.stability ?? 0.0,
+                    c.difficulty ?? 0.0,
+                    c.elapsedDays ?? 0,
+                    c.scheduledDays ?? 0,
+                    c.reps ?? 0,
+                    c.lapses ?? 0,
+                    c.state ?? 0,
+                    lastReviewVal ? lastReviewVal.toISOString() : null,
+                    Number(c.updatedAt || serverTime),
+                    c.isDeleted ? 1 : 0
+                ]);
+            }
 
-                    await tx.syncUserCard.upsert({
-                        where: { id_userId: { id: c.id, userId } },
-                        create: {
-                            id: c.id,
-                            userId,
-                            noteId: c.noteId,
-                            activeClozeIndex: c.activeClozeIndex ?? 0,
-                            due: dueVal,
-                            stability: c.stability ?? 0.0,
-                            difficulty: c.difficulty ?? 0.0,
-                            elapsedDays: c.elapsedDays ?? 0,
-                            scheduledDays: c.scheduledDays ?? 0,
-                            reps: c.reps ?? 0,
-                            lapses: c.lapses ?? 0,
-                            state: c.state ?? 0,
-                            lastReview: lastReviewVal,
-                            updatedAt: BigInt(c.updatedAt || serverTime),
-                            isDeleted: Boolean(c.isDeleted)
-                        },
-                        update: {
-                            noteId: c.noteId,
-                            activeClozeIndex: c.activeClozeIndex,
-                            due: dueVal,
-                            stability: c.stability,
-                            difficulty: c.difficulty,
-                            elapsedDays: c.elapsedDays,
-                            scheduledDays: c.scheduledDays,
-                            reps: c.reps,
-                            lapses: c.lapses,
-                            state: c.state,
-                            lastReview: lastReviewVal,
-                            updatedAt: BigInt(c.updatedAt || serverTime),
-                            isDeleted: Boolean(c.isDeleted)
-                        }
-                    });
-                }
+            if (cardRows.length > 0) {
+                await upsertBatch(
+                    tx,
+                    "sync_user_cards",
+                    ["id", "user_id", "note_id", "active_cloze_index", "due", "stability", "difficulty", "elapsed_days", "scheduled_days", "reps", "lapses", "state", "last_review", "updated_at", "is_deleted"],
+                    "id, user_id",
+                    cardRows
+                );
             }
         }
 
         if (payload.reviewLogs && payload.reviewLogs.length > 0) {
+            const logById = new Map<string, any>();
             for (const rl of payload.reviewLogs) {
-                const existing = await tx.syncUserReviewLog.findUnique({
-                    where: { id_userId: { id: rl.id, userId } }
+                logById.set(rl.id, rl);
+            }
+
+            const existingLogs = await tx.syncUserReviewLog.findMany({
+                where: { userId, id: { in: Array.from(logById.keys()) } },
+                select: { id: true }
+            });
+            const existingLogSet = new Set(existingLogs.map((r) => r.id));
+            const newLogs = Array.from(logById.values()).filter((rl) => !existingLogSet.has(rl.id));
+
+            if (newLogs.length > 0) {
+                const cardIds = Array.from(new Set(newLogs.map((rl) => rl.cardId)));
+                const existingCards = await tx.syncUserCard.findMany({
+                    where: { userId, id: { in: cardIds } },
+                    select: { id: true }
                 });
+                const cardIdSet = new Set(existingCards.map((c) => c.id));
+                const validLogs = newLogs.filter((rl) => cardIdSet.has(rl.cardId));
 
-                if (!existing) {
-                    const cardExists = await tx.syncUserCard.findUnique({
-                        where: { id_userId: { id: rl.cardId, userId } }
-                    });
-                    if (!cardExists) continue;
-
+                const logRows = validLogs.map((rl) => {
                     const dueVal = typeof rl.due === "number" ? new Date(rl.due) : new Date(rl.due || Date.now());
                     const reviewVal = typeof rl.review === "number" ? new Date(rl.review) : new Date(rl.review || Date.now());
+                    return [
+                        rl.id,
+                        userId,
+                        rl.cardId,
+                        rl.rating,
+                        rl.state,
+                        dueVal.toISOString(),
+                        rl.stability,
+                        rl.difficulty,
+                        rl.elapsedDays,
+                        rl.lastElapsedDays ?? 0,
+                        rl.scheduledDays,
+                        rl.learningSteps ?? 0,
+                        reviewVal.toISOString(),
+                        rl.reviewDuration ?? 0,
+                        Number(rl.updatedAt || serverTime)
+                    ];
+                });
 
-                    await tx.syncUserReviewLog.create({
-                        data: {
-                            id: rl.id,
-                            userId,
-                            cardId: rl.cardId,
-                            rating: rl.rating,
-                            state: rl.state,
-                            due: dueVal,
-                            stability: rl.stability,
-                            difficulty: rl.difficulty,
-                            elapsedDays: rl.elapsedDays,
-                            lastElapsedDays: rl.lastElapsedDays ?? 0,
-                            scheduledDays: rl.scheduledDays,
-                            learningSteps: rl.learningSteps ?? 0,
-                            review: reviewVal,
-                            reviewDuration: rl.reviewDuration ?? 0,
-                            updatedAt: BigInt(rl.updatedAt || serverTime)
-                        }
-                    });
+                if (logRows.length > 0) {
+                    await insertBatch(
+                        tx,
+                        "sync_user_review_logs",
+                        ["id", "user_id", "card_id", "rating", "state", "due", "stability", "difficulty", "elapsed_days", "last_elapsed_days", "scheduled_days", "learning_steps", "review", "review_duration", "updated_at"],
+                        "id, user_id",
+                        logRows
+                    );
                 }
             }
         }

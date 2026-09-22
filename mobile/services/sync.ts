@@ -40,7 +40,8 @@ function createTimeoutSignal(timeoutSec: number): { signal: AbortSignal; cleanup
 }
 
 export async function fetchSyncStatus(token: string, timeoutSec: number = 300): Promise<SyncStatusResponse> {
-    const { signal, cleanup } = createTimeoutSignal(timeoutSec);
+    const safeTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
+    const { signal, cleanup } = createTimeoutSignal(safeTimeout);
     try {
         const res = await fetch(`${API_URL}/api/sync/status`, {
             headers: { Authorization: `Bearer ${token}` },
@@ -54,7 +55,7 @@ export async function fetchSyncStatus(token: string, timeoutSec: number = 300): 
         return data;
     } catch (e: any) {
         if (e.name === "TimeoutError" || e.name === "AbortError") {
-            throw new Error(`Request timed out after ${timeoutSec}s.`);
+            throw new Error(`Request timed out after ${safeTimeout}s.`);
         }
         throw e;
     } finally {
@@ -63,7 +64,8 @@ export async function fetchSyncStatus(token: string, timeoutSec: number = 300): 
 }
 
 export async function pushSyncBatch(token: string, payload: any, timeoutSec: number = 300): Promise<SyncPushResponse> {
-    const { signal, cleanup } = createTimeoutSignal(timeoutSec);
+    const safeTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
+    const { signal, cleanup } = createTimeoutSignal(safeTimeout);
     try {
         const res = await fetch(`${API_URL}/api/sync/push`, {
             method: "POST",
@@ -82,7 +84,7 @@ export async function pushSyncBatch(token: string, payload: any, timeoutSec: num
         return data;
     } catch (e: any) {
         if (e.name === "TimeoutError" || e.name === "AbortError") {
-            throw new Error(`Request timed out after ${timeoutSec}s.`);
+            throw new Error(`Request timed out after ${safeTimeout}s.`);
         }
         throw e;
     } finally {
@@ -97,12 +99,13 @@ export async function pullSyncEntity(
     limit: number = 500,
     timeoutSec: number = 300
 ): Promise<SyncPullResponse> {
+    const safeTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
     const params = new URLSearchParams({ entity, limit: String(limit) });
     if (cursor) {
         params.append("cursor", cursor);
     }
 
-    const { signal, cleanup } = createTimeoutSignal(timeoutSec);
+    const { signal, cleanup } = createTimeoutSignal(safeTimeout);
     try {
         const res = await fetch(`${API_URL}/api/sync/pull?${params.toString()}`, {
             headers: { Authorization: `Bearer ${token}` },
@@ -116,7 +119,7 @@ export async function pullSyncEntity(
         return data;
     } catch (e: any) {
         if (e.name === "TimeoutError" || e.name === "AbortError") {
-            throw new Error(`Request timed out after ${timeoutSec}s.`);
+            throw new Error(`Request timed out after ${safeTimeout}s.`);
         }
         throw e;
     } finally {
