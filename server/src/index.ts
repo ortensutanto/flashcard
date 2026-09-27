@@ -7,6 +7,7 @@ import multer from "multer";
 import sharedDecksRouter from "./api/shared-decks.js";
 import authRouter from "./api/auth.js";
 import syncRouter from "./api/sync.js";
+import { errorLoggingMiddleware } from "./middleware/error-handler.js";
 
 (BigInt.prototype as any).toJSON = function () {
     return Number(this);
@@ -19,7 +20,7 @@ app.set("etag", false);
 
 const memoryUpload = multer({ storage: multer.memoryStorage() });
 
-const diskUpload = multer({ dest: '/tmp/uploads/' });
+const diskUpload = multer({ dest: "/tmp/uploads/" });
 
 app.use(express.json());
 
@@ -28,7 +29,7 @@ app.use((req, res, next) => {
     res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
     res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization");
 
-    if (req.method === 'OPTIONS') {
+    if (req.method === "OPTIONS") {
         return res.sendStatus(200);
     }
     next();
@@ -38,7 +39,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/sync", syncRouter);
 app.use("/api/shared-decks", sharedDecksRouter);
 
-app.post("/generate/qna", memoryUpload.single("file"), async (req, res) => {
+app.post("/generate/qna", memoryUpload.single("file"), async (req, res, next) => {
     try {
         const { prompt } = req.body;
 
@@ -55,11 +56,11 @@ app.post("/generate/qna", memoryUpload.single("file"), async (req, res) => {
             }
         });
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        next(error);
     }
-})
+});
 
-app.post('/generate/cloze', memoryUpload.single("file"), async (req, res) => {
+app.post("/generate/cloze", memoryUpload.single("file"), async (req, res, next) => {
     try {
         const { prompt } = req.body;
 
@@ -75,11 +76,11 @@ app.post('/generate/cloze', memoryUpload.single("file"), async (req, res) => {
             }
         });
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        next(error);
     }
 });
 
-app.post("/generate/deck", memoryUpload.single("file"), async (req, res) => {
+app.post("/generate/deck", memoryUpload.single("file"), async (req, res, next) => {
     try {
         const { prompt, count: countInput } = req.body;
         if (!prompt && !req.file) {
@@ -96,18 +97,18 @@ app.post("/generate/deck", memoryUpload.single("file"), async (req, res) => {
             data: result
         });
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        next(error);
     }
 });
 
 // temp any
-app.post('/ocr/paddle', diskUpload.single("file"), async (req: any, res: any) => {
+app.post("/ocr/paddle", diskUpload.single("file"), async (req: any, res: any, next: any) => {
     try {
         if (!req.file && !req.body) {
             return res.status(400).json({ error: "No image file provided" });
         }
 
-        let filePath = ""
+        let filePath = "";
         if (req.file) {
             filePath = req.file.path;
         } else {
@@ -121,12 +122,11 @@ app.post('/ocr/paddle', diskUpload.single("file"), async (req: any, res: any) =>
             data: result
         });
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Internal server error" });
+        next(error);
     }
-})
+});
 
-app.post('/cards', async (req, res) => {
+app.post("/cards", async (req, res, next) => {
     try {
         const { type, data } = req.body;
         if (!type || !data) {
@@ -139,11 +139,13 @@ app.post('/cards', async (req, res) => {
             data: card
         });
     } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        next(error);
     }
 });
 
-const server = app.listen(PORT, '0.0.0.0', () => {
+app.use(errorLoggingMiddleware);
+
+const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`Flashcard Server running on http://0.0.0.0:${PORT}`);
 });
 

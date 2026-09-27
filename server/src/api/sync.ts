@@ -1,5 +1,5 @@
 import { Router } from "express";
-import type { Response } from "express";
+import type { Response, NextFunction } from "express";
 import { requireAuth } from "../middleware/auth.js";
 import type { AuthenticatedRequest } from "../middleware/auth.js";
 import { getSyncStatus, processSyncPush, processSyncPull } from "../services/sync.js";
@@ -8,7 +8,7 @@ const router = Router();
 
 router.use(requireAuth);
 
-router.get("/status", async (req: AuthenticatedRequest, res: Response) => {
+router.get("/status", async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
         if (!req.userId) {
             return res.status(401).json({ error: "Unauthorized" });
@@ -17,11 +17,11 @@ router.get("/status", async (req: AuthenticatedRequest, res: Response) => {
         const status = await getSyncStatus(req.userId);
         res.json(status);
     } catch (error: any) {
-        res.status(500).json({ error: error.message || "Failed to fetch sync status" });
+        next(error);
     }
 });
 
-router.post("/push", async (req: AuthenticatedRequest, res: Response) => {
+router.post("/push", async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
         if (!req.userId) {
             return res.status(401).json({ error: "Unauthorized" });
@@ -30,11 +30,11 @@ router.post("/push", async (req: AuthenticatedRequest, res: Response) => {
         const result = await processSyncPush(req.userId, req.body || {});
         res.json(result);
     } catch (error: any) {
-        res.status(500).json({ error: error.message || "Failed to process sync push" });
+        next(error);
     }
 });
 
-router.get("/pull", async (req: AuthenticatedRequest, res: Response) => {
+router.get("/pull", async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
         if (!req.userId) {
             return res.status(401).json({ error: "Unauthorized" });
@@ -51,7 +51,7 @@ router.get("/pull", async (req: AuthenticatedRequest, res: Response) => {
         const result = await processSyncPull(req.userId, entity, cursor, limit);
         res.json(result);
     } catch (error: any) {
-        res.status(500).json({ error: error.message || "Failed to process sync pull" });
+        next(error);
     }
 });
 
