@@ -1,8 +1,9 @@
 import { useState, useCallback } from 'react';
 import { Alert } from 'react-native';
 import { OcclusionBox } from '../types';
+import { API_URL } from '../constants/api';
 
-const BACKEND_URL = 'http://10.20.145.197:3000';
+const BACKEND_URL = API_URL;
 
 export interface ImageOcclusionCard {
   id: string;

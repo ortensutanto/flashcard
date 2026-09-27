@@ -98,6 +98,7 @@ router.post("/login", async (req, res) => {
 
 router.get("/me", requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
         if (!req.userId) {
             return res.status(401).json({ error: "Unauthorized" });
         }

@@ -15,6 +15,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Deck, Card } from "../types";
 import { getDecksLocal } from "../db/helpers/decks";
 import { getCardsLocal } from "../db/helpers/cards";
+import { API_URL } from "../constants/api";
 
 interface UploadDeckModalProps {
     visible: boolean;
@@ -25,8 +26,6 @@ interface UploadDeckModalProps {
 interface DeckWithCardCount extends Deck {
     cardCount: number;
 }
-
-const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 
 export const UploadDeckModal: React.FC<UploadDeckModalProps> = ({ visible, onClose, onSuccess }) => {
     const db = useSQLiteContext();
@@ -99,7 +98,7 @@ export const UploadDeckModal: React.FC<UploadDeckModalProps> = ({ visible, onClo
                 cardCount: targetDeck.cardCount
             };
 
-            const res = await fetch(`${api_url}/api/shared-decks`, {
+            const res = await fetch(`${API_URL}/api/shared-decks`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)

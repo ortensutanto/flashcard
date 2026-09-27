@@ -19,8 +19,9 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { saveCardLocal } from '../db/helpers/cards';
 import { getDecksLocal, createDeckLocal } from '../db/helpers/decks';
 import { OcclusionBox } from '../types';
+import { API_URL } from '../constants/api';
 
-const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+const api_url = API_URL;
 
 type CardMode = 'Question and Answer' | 'Cloze Deletion' | 'Image Occlusion';
 

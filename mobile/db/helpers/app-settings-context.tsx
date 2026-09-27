@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import { getDefaultSystemLanguage, translate, SupportedLanguage } from "./i18n";
@@ -74,10 +74,16 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const { setColorScheme } = useColorScheme();
     const [settings, setSettings] = useState<AppSettings>(defaultSettings);
     const [loading, setLoading] = useState(true);
+    const validatedTokenRef = useRef<string | null>(null);
+    const setColorSchemeRef = useRef(setColorScheme);
 
     useEffect(() => {
-        setColorScheme(settings.theme);
-    }, [settings.theme, setColorScheme]);
+        setColorSchemeRef.current = setColorScheme;
+    }, [setColorScheme]);
+
+    useEffect(() => {
+        setColorSchemeRef.current(settings.theme);
+    }, [settings.theme]);
 
     const loadSettingsFromDb = useCallback(async () => {
         try {
@@ -87,7 +93,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
             if (row) {
                 if (row.theme) {
-                    setColorScheme(row.theme);
+                    setColorSchemeRef.current(row.theme);
                 }
 
                 const sysLang = getDefaultSystemLanguage();
@@ -129,27 +135,42 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     email: currentEmail,
                     authToken: token
                 });
-
-                if (token) {
-                    fetchMeApi(token).then((me) => {
-                        setSettings((prev) => ({
-                            ...prev,
-                            email: me.email || prev.email,
-                            username: me.displayName || prev.username
-                        }));
-                    }).catch(() => {});
-                }
             }
         } catch (e) {
             console.warn("Failed to load app settings from SQLite:", e);
         } finally {
             setLoading(false);
         }
-    }, [db, setColorScheme]);
+    }, [db]);
 
     useEffect(() => {
         loadSettingsFromDb();
     }, [loadSettingsFromDb]);
+
+    useEffect(() => {
+        const token = settings.authToken;
+        if (!token || validatedTokenRef.current === token) {
+            return;
+        }
+        validatedTokenRef.current = token;
+
+        fetchMeApi(token)
+            .then((me) => {
+                setSettings((prev) => {
+                    const newEmail = me.email || prev.email;
+                    const newUsername = me.displayName || prev.username;
+                    if (newEmail === prev.email && newUsername === prev.username) {
+                        return prev;
+                    }
+                    return {
+                        ...prev,
+                        email: newEmail,
+                        username: newUsername
+                    };
+                });
+            })
+            .catch(() => {});
+    }, [settings.authToken]);
 
     const updateSettings = async (newPartial: Partial<AppSettings>) => {
         const updated = { ...settings, ...newPartial };
@@ -237,6 +258,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
 
     const logout = async (options?: { clearLocalData?: boolean }) => {
+        validatedTokenRef.current = null;
         if (options?.clearLocalData) {
             await clearLocalUserData(db);
         } else {

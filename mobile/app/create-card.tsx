@@ -23,8 +23,9 @@ import Entypo from "@expo/vector-icons/Entypo";
 import SkiaImageOcclusion from "@/components/SkiaImageOcclusion";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { OcclusionBox } from "../types";
+import { API_URL } from "../constants/api";
 
-const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+const api_url = API_URL;
 
 type CardMode = "Question and Answer" | "Cloze Deletion" | "Image Occlusion";
 

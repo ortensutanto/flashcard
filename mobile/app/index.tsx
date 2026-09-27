@@ -31,8 +31,7 @@ import { SettingsContent } from "../components/SettingsContent";
 import { DailyStreakProgressCard } from "../components/DailyStreakProgressCard";
 import { SyncButton } from "../components/SyncButton";
 import { SyncStatusPanel } from "../components/SyncStatusPanel";
-
-const api_url = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
+import { API_URL } from "../constants/api";
 
 interface AttachmentFile {
     uri: string;
@@ -196,7 +195,7 @@ export default function HomeScreen() {
                     } as any);
                 }
 
-                const response = await fetch(`${api_url}/generate/deck`, {
+                const response = await fetch(`${API_URL}/generate/deck`, {
                     method: "POST",
                     body: formData
                 });

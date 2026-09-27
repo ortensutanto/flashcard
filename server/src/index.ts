@@ -15,6 +15,8 @@ import syncRouter from "./api/sync.js";
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
 
+app.set("etag", false);
+
 const memoryUpload = multer({ storage: multer.memoryStorage() });
 
 const diskUpload = multer({ dest: '/tmp/uploads/' });
