@@ -14,15 +14,21 @@ async function upsertBatch(
         const chunk = rows.slice(i, i + UPSERT_CHUNK_SIZE);
         const params: unknown[] = [];
         const valueClauses: string[] = [];
+        let paramIndex = 1;
         for (const row of chunk) {
-            params.push(...row);
-            valueClauses.push("(" + row.map(() => "?").join(", ") + ")");
+            const placeholders: string[] = [];
+            for (const val of row) {
+                params.push(val);
+                placeholders.push(`$${paramIndex++}`);
+            }
+            valueClauses.push("(" + placeholders.join(", ") + ")");
         }
-        const setClause = columns.map((c) => c + " = excluded." + c).join(", ");
+        const setClause = columns.map((c) => `"${c}" = EXCLUDED."${c}"`).join(", ");
+        const colList = columns.map((c) => `"${c}"`).join(", ");
         const sql =
-            "INSERT INTO " + table + " (" + columns.join(", ") + ") VALUES " + valueClauses.join(", ") +
-            " ON CONFLICT (" + conflict + ") DO UPDATE SET " + setClause +
-            " WHERE " + table + ".updated_at <= excluded.updated_at";
+            `INSERT INTO "${table}" (${colList}) VALUES ${valueClauses.join(", ")} ` +
+            `ON CONFLICT (${conflict}) DO UPDATE SET ${setClause} ` +
+            `WHERE "${table}".updated_at <= EXCLUDED.updated_at`;
         await tx.$executeRawUnsafe(sql, ...params);
     }
 }
@@ -38,13 +44,19 @@ async function insertBatch(
         const chunk = rows.slice(i, i + UPSERT_CHUNK_SIZE);
         const params: unknown[] = [];
         const valueClauses: string[] = [];
+        let paramIndex = 1;
         for (const row of chunk) {
-            params.push(...row);
-            valueClauses.push("(" + row.map(() => "?").join(", ") + ")");
+            const placeholders: string[] = [];
+            for (const val of row) {
+                params.push(val);
+                placeholders.push(`$${paramIndex++}`);
+            }
+            valueClauses.push("(" + placeholders.join(", ") + ")");
         }
+        const colList = columns.map((c) => `"${c}"`).join(", ");
         const sql =
-            "INSERT INTO " + table + " (" + columns.join(", ") + ") VALUES " + valueClauses.join(", ") +
-            " ON CONFLICT (" + conflict + ") DO NOTHING";
+            `INSERT INTO "${table}" (${colList}) VALUES ${valueClauses.join(", ")} ` +
+            `ON CONFLICT (${conflict}) DO NOTHING`;
         await tx.$executeRawUnsafe(sql, ...params);
     }
 }
@@ -211,7 +223,7 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                     d.title,
                     d.description ?? null,
                     Number(d.updatedAt || serverTime),
-                    d.isDeleted ? 1 : 0
+                    d.isDeleted ? true : false
                 ]);
 
             if (upsertRows.length > 0) {
@@ -246,9 +258,9 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                     userId,
                     o.newCardsPerDay ?? 20,
                     o.reviewsPerDay ?? 200,
-                    o.newCardsIgnoreReviewLimit ? 1 : 0,
+                    o.newCardsIgnoreReviewLimit ? true : false,
                     Number(o.updatedAt || serverTime),
-                    o.isDeleted ? 1 : 0
+                    o.isDeleted ? true : false
                 ]);
 
             if (upsertRows.length > 0) {
@@ -281,11 +293,11 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                 if (nameMatch) {
                     tagMap[t.id] = nameMatch.id;
                     if (BigInt(t.updatedAt) >= nameMatch.updatedAt) {
-                        tagRows.push([nameMatch.id, userId, t.name, Number(t.updatedAt || serverTime), t.isDeleted ? 1 : 0]);
+                        tagRows.push([nameMatch.id, userId, t.name, Number(t.updatedAt || serverTime), t.isDeleted ? true : false]);
                     }
                 } else {
                     tagMap[t.id] = t.id;
-                    tagRows.push([t.id, userId, t.name, Number(t.updatedAt || serverTime), t.isDeleted ? 1 : 0]);
+                    tagRows.push([t.id, userId, t.name, Number(t.updatedAt || serverTime), t.isDeleted ? true : false]);
                 }
             }
 
@@ -353,7 +365,7 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                     JSON.stringify(parsedPayload),
                     n.tags ?? "",
                     Number(n.updatedAt || serverTime),
-                    n.isDeleted ? 1 : 0
+                    n.isDeleted ? true : false
                 ]);
             }
 
@@ -474,7 +486,7 @@ export async function processSyncPush(userId: string, payload: SyncPushPayload) 
                     c.state ?? 0,
                     lastReviewVal ? lastReviewVal.toISOString() : null,
                     Number(c.updatedAt || serverTime),
-                    c.isDeleted ? 1 : 0
+                    c.isDeleted ? true : false
                 ]);
             }
 
