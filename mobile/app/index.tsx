@@ -9,6 +9,7 @@ import {
     Alert,
     ActivityIndicator,
     Keyboard,
+    RefreshControl,
     KeyboardAvoidingView,
     Platform
 } from "react-native";
@@ -63,6 +64,7 @@ export default function HomeScreen() {
     const [isSortModalVisible, setIsSortModalVisible] = useState(false);
     const [sortBy, setSortBy] = useState<SortOption | null>(null);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [dailyProgress, setDailyProgress] = useState<DailyProgressAndStreak | null>(null);
 
     const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
@@ -103,9 +105,11 @@ export default function HomeScreen() {
         }
     };
 
-    const fetchData = async () => {
+    const fetchData = async (isRefresh: boolean = false) => {
         try {
-            setLoading(true);
+            if (!isRefresh) {
+                setLoading(true);
+            }
             const [decksData, cardsData, tagsData, streakData] = await Promise.all([
                 getDecksLocal(db),
                 getCardsLocal(db),
@@ -120,7 +124,13 @@ export default function HomeScreen() {
             console.warn("Failed to load local data:", e);
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
+    };
+
+    const onRefresh = () => {
+        setRefreshing(true);
+        fetchData(true);
     };
 
     useFocusEffect(
@@ -338,6 +348,14 @@ export default function HomeScreen() {
                     className="flex-1 px-6 pt-6"
                     contentContainerStyle={{ paddingBottom: bottomPadding }}
                     showsVerticalScrollIndicator={false}
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={onRefresh}
+                            colors={["#1e40af"]}
+                            tintColor={isDark ? "#60a5fa" : "#1e40af"}
+                        />
+                    }
                 >
                     {dailyProgress && (
                         <DailyStreakProgressCard
@@ -370,6 +388,14 @@ export default function HomeScreen() {
                     className="flex-1 px-6 pt-6"
                     contentContainerStyle={{ paddingBottom: bottomPadding }}
                     showsVerticalScrollIndicator={false}
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={onRefresh}
+                            colors={["#1e40af"]}
+                            tintColor={isDark ? "#60a5fa" : "#1e40af"}
+                        />
+                    }
                 >
                     {dailyProgress && (
                         <DailyStreakProgressCard

@@ -19,7 +19,9 @@ import {
     getDeckOptionsLocal,
     saveDeckOptionsLocal,
     increaseTodayLimitsLocal,
-    deleteDeckLocal
+    deleteDeckLocal,
+    getDecksLocal,
+    resolveCanonicalDeckId
 } from "../db/helpers/decks";
 import {
     CustomStudyFilterMode,
@@ -29,6 +31,7 @@ import {
     getReviewAheadCardsForCustomStudyLocal,
     getPreviewNewCardsForCustomStudyLocal
 } from "../db/helpers/custom-study";
+import { useAppSettings } from "../db/helpers/app-settings-context";
 
 const FILTER_OPTIONS: { label: string; value: CustomStudyFilterMode }[] = [
     { label: "New cards only", value: "new" },
@@ -49,10 +52,12 @@ export default function DeckOptionsScreen() {
     const { deckId } = useLocalSearchParams<{ deckId: string }>();
     const db = useSQLiteContext();
     const router = useRouter();
+    const { t } = useAppSettings();
 
     const [newCards, setNewCards] = useState(20);
     const [maxReviews, setMaxReviews] = useState(200);
     const [ignoreLimit, setIgnoreLimit] = useState(false);
+    const [publishedDeckId, setPublishedDeckId] = useState<string | null>(null);
 
     const [isOptionsModalVisible, setIsOptionsModalVisible] = useState(false);
     const [activePromptOption, setActivePromptOption] = useState<CustomOptionType | null>(null);
@@ -78,6 +83,11 @@ export default function DeckOptionsScreen() {
             setNewCards(data.newCardsPerDay);
             setMaxReviews(data.reviewsPerDay);
             setIgnoreLimit(data.newCardsIgnoreReviewLimit);
+
+            const canonicalId = await resolveCanonicalDeckId(db, deckId);
+            const decks = await getDecksLocal(db);
+            const found = decks.find((d) => d.id === canonicalId);
+            setPublishedDeckId(found?.publishedDeckId || null);
         } catch (error) {
             Alert.alert("Error", "Failed to load deck options.");
         }
@@ -368,6 +378,19 @@ export default function DeckOptionsScreen() {
                         Custom Study
                     </Text>
                 </TouchableOpacity>
+
+                {publishedDeckId ? (
+                    <TouchableOpacity
+                        onPress={() => router.push({ pathname: "/edit-deck", params: { deckId } })}
+                        className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-4"
+                        activeOpacity={0.85}
+                    >
+                        <Ionicons name="cloud-upload-outline" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
+                        <Text className="text-blue-800 dark:text-blue-300 font-extrabold text-sm uppercase tracking-wider">
+                            {t("shared_decks.edit_listing")}
+                        </Text>
+                    </TouchableOpacity>
+                ) : null}
 
                 <TouchableOpacity
                     onPress={handleDeleteDeck}

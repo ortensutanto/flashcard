@@ -1,4 +1,5 @@
 import * as SQLite from "expo-sqlite";
+import { DEFAULT_SYNC_TIMEOUT_SEC, MIN_SYNC_TIMEOUT_SEC } from "../constants/sync";
 
 export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
     const result = await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version;");
@@ -26,7 +27,8 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
                 title TEXT NOT NULL,
                 description TEXT DEFAULT '',
                 updated_at INTEGER NOT NULL,
-                is_deleted INTEGER DEFAULT 0
+                is_deleted INTEGER DEFAULT 0,
+                published_deck_id TEXT DEFAULT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_decks_sync ON decks (updated_at);
 
@@ -201,7 +203,7 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
         "day_cutoff_hours INTEGER DEFAULT 4",
         "auto_sync INTEGER DEFAULT 1",
         "sync_metered INTEGER DEFAULT 0",
-        "network_timeout_sec INTEGER DEFAULT 300",
+        `network_timeout_sec INTEGER DEFAULT ${DEFAULT_SYNC_TIMEOUT_SEC}`,
         "font_scale REAL DEFAULT 1.0",
         "answer_button_size TEXT DEFAULT 'normal'",
         "username TEXT DEFAULT 'Learner'",
@@ -220,6 +222,11 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
     } catch (e) {}
     try {
         await db.execAsync("ALTER TABLE cards ADD COLUMN shared_card_id TEXT DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+        await db.execAsync("ALTER TABLE decks ADD COLUMN published_deck_id TEXT DEFAULT NULL;");
+        await db.execAsync("CREATE INDEX IF NOT EXISTS idx_decks_published ON decks (published_deck_id);");
     } catch (e) {}
 
     await db.execAsync(`
@@ -269,8 +276,8 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
     } catch (e) {}
 
     try {
-        await db.execAsync("UPDATE app_settings SET network_timeout_sec = 300 WHERE network_timeout_sec IS NULL OR network_timeout_sec < 120;");
+        await db.execAsync(`UPDATE app_settings SET network_timeout_sec = ${DEFAULT_SYNC_TIMEOUT_SEC} WHERE network_timeout_sec IS NULL OR network_timeout_sec < ${MIN_SYNC_TIMEOUT_SEC};`);
     } catch (e) {}
 
-    await db.execAsync("PRAGMA user_version = 9;");
+    await db.execAsync("PRAGMA user_version = 10;");
 }

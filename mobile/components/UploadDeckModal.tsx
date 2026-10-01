@@ -13,9 +13,10 @@ import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Deck, Card } from "../types";
-import { getDecksLocal } from "../db/helpers/decks";
+import { getDecksLocal, setDeckPublishedDeckIdLocal } from "../db/helpers/decks";
 import { getCardsLocal } from "../db/helpers/cards";
-import { API_URL } from "../constants/api";
+import { publishSharedDeck, updateSharedDeckMetadata } from "../services/sharedDecks";
+import { useAppSettings } from "../db/helpers/app-settings-context";
 
 interface UploadDeckModalProps {
     visible: boolean;
@@ -29,6 +30,7 @@ interface DeckWithCardCount extends Deck {
 
 export const UploadDeckModal: React.FC<UploadDeckModalProps> = ({ visible, onClose, onSuccess }) => {
     const db = useSQLiteContext();
+    const { settings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
@@ -68,66 +70,145 @@ export const UploadDeckModal: React.FC<UploadDeckModalProps> = ({ visible, onClo
         }
     }, [visible, loadUserDecks]);
 
-    const handleUpload = async () => {
-        if (!selectedDeckId) {
-            Alert.alert("Selection Required", "Please select a deck to upload.");
-            return;
-        }
-
+    const getPublishPayload = () => {
         const targetDeck = userDecks.find((d) => d.id === selectedDeckId);
-        if (!targetDeck) return;
-
         const deckCards = allCards.filter((c) => c.deckId === selectedDeckId);
-        if (deckCards.length === 0) {
-            Alert.alert("Empty Deck", "Cannot upload an empty deck. Please add cards first.");
-            return;
-        }
 
-        setUploading(true);
-        try {
-            const sampleCards = deckCards.map((c) => ({
+        return {
+            deckId: selectedDeckId as string,
+            title: targetDeck?.title || "",
+            description: description.trim() || `Community deck created with ${targetDeck?.cardCount ?? 0} cards.`,
+            cards: deckCards.map((c) => ({
                 id: c.id,
                 cardType: c.cardType,
                 payload: c.payload
-            }));
+            }))
+        };
+    };
 
-            const payload = {
-                title: targetDeck.title,
-                description: description.trim() || `Community deck created with ${targetDeck.cardCount} cards.`,
-                cards: sampleCards,
-                cardCount: targetDeck.cardCount
-            };
+    const requirePublishPrerequisites = (): boolean => {
+        if (!selectedDeckId) {
+            Alert.alert(t("shared_decks.selection_required_title"), t("shared_decks.selection_required_msg"));
+            return false;
+        }
 
-            const res = await fetch(`${API_URL}/api/shared-decks`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            });
-
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(data.error || "Failed to upload deck to community repository.");
-            }
-
+        if (!settings.authToken) {
             Alert.alert(
-                "Upload Successful",
-                `"${targetDeck.title}" has been uploaded to Shared Decks!`,
+                t("shared_decks.sign_in_required_title"),
+                t("shared_decks.sign_in_required_msg"),
                 [
-                    {
-                        text: "OK",
-                        onPress: () => {
-                            onClose();
-                            if (onSuccess) onSuccess();
-                        }
-                    }
+                    { text: t("shared_decks.cancel"), style: "cancel" },
+                    { text: t("shared_decks.sign_in"), onPress: () => close() }
                 ]
             );
+            return false;
+        }
+
+        if (getPublishPayload().cards.length === 0) {
+            Alert.alert(t("shared_decks.empty_deck_title"), t("shared_decks.empty_deck_msg"));
+            return false;
+        }
+
+        return true;
+    };
+
+    const close = () => {
+        onClose();
+        if (onSuccess) onSuccess();
+    };
+
+    const promptExistingDeck = (existingDeckId: string, payload: ReturnType<typeof getPublishPayload>) => {
+        Alert.alert(
+            t("shared_decks.duplicate_title"),
+            t("shared_decks.duplicate_msg").replace("{title}", payload.title),
+            [
+                { text: t("shared_decks.cancel"), style: "cancel" },
+                {
+                    text: t("shared_decks.duplicate_update_existing"),
+                    onPress: () => updateExistingListing(existingDeckId)
+                },
+                {
+                    text: t("shared_decks.duplicate_publish_new"),
+                    style: "destructive",
+                    onPress: () => publishListing(payload, true)
+                }
+            ]
+        );
+    };
+
+    const publishListing = async (payload: ReturnType<typeof getPublishPayload>, force: boolean) => {
+        setUploading(true);
+        try {
+            const result = await publishSharedDeck({
+                title: payload.title,
+                description: payload.description,
+                cards: payload.cards,
+                token: settings.authToken,
+                force
+            });
+
+            if (result.existingDeckId) {
+                setUploading(false);
+                promptExistingDeck(result.existingDeckId, payload);
+                return;
+            }
+
+            if (!result.success || !result.deckId) {
+                Alert.alert(t("shared_decks.upload_failed_title"), result.error || t("shared_decks.upload_failed_msg"));
+                return;
+            }
+
+            await setDeckPublishedDeckIdLocal(db, payload.deckId, result.deckId);
+
+            Alert.alert(
+                t("shared_decks.upload_success_title"),
+                t("shared_decks.upload_success_msg").replace("{title}", payload.title),
+                [{ text: "OK", onPress: close }]
+            );
         } catch (e: any) {
-            console.warn("Failed to upload deck:", e);
-            Alert.alert("Upload Failed", e.message || "Could not connect to shared deck repository server.");
+            console.warn("Failed to publish shared deck:", e);
+            Alert.alert(t("shared_decks.upload_failed_title"), e?.message || t("shared_decks.upload_failed_msg"));
         } finally {
             setUploading(false);
         }
+    };
+
+    const updateExistingListing = async (existingDeckId: string) => {
+        if (!requirePublishPrerequisites()) return;
+
+        const payload = getPublishPayload();
+        setUploading(true);
+        try {
+            const result = await updateSharedDeckMetadata(
+                existingDeckId,
+                payload.title,
+                payload.description,
+                settings.authToken
+            );
+
+            if (!result.success) {
+                Alert.alert(t("shared_decks.update_failed_title"), result.error || t("shared_decks.update_failed_msg"));
+                return;
+            }
+
+            await setDeckPublishedDeckIdLocal(db, payload.deckId, existingDeckId);
+
+            Alert.alert(
+                t("shared_decks.update_success_title"),
+                t("shared_decks.update_success_msg"),
+                [{ text: "OK", onPress: close }]
+            );
+        } catch (e: any) {
+            console.warn("Failed to update shared deck listing:", e);
+            Alert.alert(t("shared_decks.update_failed_title"), e?.message || t("shared_decks.update_failed_msg"));
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    const handleUpload = () => {
+        if (!requirePublishPrerequisites()) return;
+        publishListing(getPublishPayload(), false);
     };
 
     return (

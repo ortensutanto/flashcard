@@ -4,6 +4,7 @@ import { useColorScheme } from "nativewind";
 import { getDefaultSystemLanguage, translate, SupportedLanguage } from "./i18n";
 import { loginApi, registerApi, fetchMeApi, UserDTO } from "../../services/auth";
 import { clearLocalUserData } from "./db-purge";
+import { DEFAULT_SYNC_TIMEOUT_SEC, resolveSyncTimeoutSec } from "../../constants/sync";
 
 export interface AppSettings {
     dailyGoalCards: number;
@@ -49,7 +50,7 @@ const defaultSettings: AppSettings = {
     dayCutoffHours: 4,
     autoSync: true,
     syncMetered: false,
-    networkTimeoutSec: 300,
+    networkTimeoutSec: DEFAULT_SYNC_TIMEOUT_SEC,
     fontScale: 1.0,
     answerButtonSize: "normal",
     studyReminderEnabled: false,
@@ -120,12 +121,11 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     autoSync: Boolean(row.auto_sync ?? 1),
                     syncMetered: Boolean(row.sync_metered ?? 0),
                     networkTimeoutSec: (() => {
-                        const raw = row.network_timeout_sec;
-                        if (!raw || raw < 120) {
-                            db.runAsync("UPDATE app_settings SET network_timeout_sec = 300 WHERE id = 1;").catch(() => {});
-                            return 300;
+                        const resolved = resolveSyncTimeoutSec(row.network_timeout_sec);
+                        if (resolved !== row.network_timeout_sec) {
+                            db.runAsync("UPDATE app_settings SET network_timeout_sec = ? WHERE id = 1;", [resolved]).catch(() => {});
                         }
-                        return raw;
+                        return resolved;
                     })(),
                     fontScale: row.font_scale ?? 1.0,
                     answerButtonSize: row.answer_button_size ?? "normal",

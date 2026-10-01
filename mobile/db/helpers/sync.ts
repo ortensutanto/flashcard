@@ -1,4 +1,5 @@
 import { SQLiteDatabase } from "expo-sqlite";
+import { resolveSyncTimeoutSec } from "../../constants/sync";
 import {
     fetchSyncStatus,
     pushSyncBatch,
@@ -123,8 +124,8 @@ export async function getCloudUpdatesCount(db: SQLiteDatabase, status: SyncStatu
     }
 }
 
-export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec: number = 300) {
-    const effectiveTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
+export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec?: number) {
+    const effectiveTimeout = resolveSyncTimeoutSec(timeoutSec);
     const [
         settingsRow,
         dirtyDecks,
@@ -429,8 +430,8 @@ export async function runSyncPush(db: SQLiteDatabase, token: string, timeoutSec:
     });
 }
 
-export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec: number = 300) {
-    const effectiveTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
+export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec?: number) {
+    const effectiveTimeout = resolveSyncTimeoutSec(timeoutSec);
     const topologicalEntities = [
         "settings",
         "decks",
@@ -603,8 +604,8 @@ export async function runSyncPull(db: SQLiteDatabase, token: string, timeoutSec:
     );
 }
 
-export async function executeFullSync(db: SQLiteDatabase, token: string, timeoutSec: number = 300) {
-    const effectiveTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
+export async function executeFullSync(db: SQLiteDatabase, token: string, timeoutSec?: number) {
+    const effectiveTimeout = resolveSyncTimeoutSec(timeoutSec);
     try {
         await runSyncPush(db, token, effectiveTimeout);
         await runSyncPull(db, token, effectiveTimeout);

@@ -23,12 +23,15 @@ import { CardInfoModal } from "@/components/CardInfoModal";
 import { getMarkdownThemeStyle } from "@/constants/theme";
 import { Card, Deck } from "../types";
 import { getCardsLocal, deleteCardLocal } from "../db/helpers/cards";
-import { getDecksLocal, updateDeckTitleLocal } from "../db/helpers/decks";
+import { getDecksLocal, updateDeckTitleLocal, updateDeckMetadataLocal } from "../db/helpers/decks";
+import { updateSharedDeckMetadata } from "../services/sharedDecks";
+import { useAppSettings } from "../db/helpers/app-settings-context";
 
 export default function EditDeckScreen() {
     const { deckId } = useLocalSearchParams<{ deckId: string }>();
     const db = useSQLiteContext();
     const router = useRouter();
+    const { settings, t } = useAppSettings();
 
     const [deck, setDeck] = useState<Deck | null>(null);
     const [cards, setCards] = useState<Card[]>([]);
@@ -47,6 +50,8 @@ export default function EditDeckScreen() {
 
     const [infoModalCardId, setInfoModalCardId] = useState<string | null>(null);
     const [isInfoModalVisible, setIsInfoModalVisible] = useState(false);
+
+    const [isSavingListing, setIsSavingListing] = useState(false);
 
     useFocusEffect(
         React.useCallback(() => {
@@ -67,6 +72,7 @@ export default function EditDeckScreen() {
             if (foundDeck) {
                 setDeck(foundDeck);
                 setTitleInput(foundDeck.title);
+                setDescriptionText(foundDeck.description || "");
             }
 
             const allCards = await getCardsLocal(db);
@@ -92,16 +98,64 @@ export default function EditDeckScreen() {
 
     const handleSaveDeck = async () => {
         if (!titleInput.trim() || !deck) {
-            Alert.alert("Input Required", "Please enter a deck name.");
+            Alert.alert(t("shared_decks.input_required_title"), t("shared_decks.deck_name_required_msg"));
             return;
         }
         try {
             await updateDeckTitleLocal(db, deck.id, titleInput.trim());
-            Alert.alert("Success", "Deck updated successfully!", [
+            Alert.alert(t("shared_decks.deck_updated_title"), t("shared_decks.deck_updated_msg"), [
                 { text: "OK", onPress: () => router.back() }
             ]);
         } catch (e: any) {
             Alert.alert("Error", "Failed to update deck name.");
+        }
+    };
+
+    const handleSaveListing = async () => {
+        if (!deck?.publishedDeckId) return;
+
+        if (!titleInput.trim()) {
+            Alert.alert(t("shared_decks.input_required_title"), t("shared_decks.deck_name_required_msg"));
+            return;
+        }
+
+        if (!settings.authToken) {
+            Alert.alert(
+                t("shared_decks.sign_in_required_title"),
+                t("shared_decks.sign_in_required_msg"),
+                [
+                    { text: t("shared_decks.cancel"), style: "cancel" },
+                    { text: t("shared_decks.sign_in"), onPress: () => router.push("/settings/profile" as any) }
+                ]
+            );
+            return;
+        }
+
+        setIsSavingListing(true);
+        try {
+            const listingTitle = titleInput.trim();
+            const listingDescription = descriptionText.trim();
+
+            const result = await updateSharedDeckMetadata(
+                deck.publishedDeckId,
+                listingTitle,
+                listingDescription,
+                settings.authToken
+            );
+
+            if (!result.success) {
+                Alert.alert(t("shared_decks.update_failed_title"), result.error || t("shared_decks.update_failed_msg"));
+                return;
+            }
+
+            await updateDeckMetadataLocal(db, deck.id, listingTitle, listingDescription);
+
+            Alert.alert(t("shared_decks.update_success_title"), t("shared_decks.update_success_msg"));
+        } catch (e: any) {
+            console.warn("Failed to update shared deck listing:", e);
+            Alert.alert(t("shared_decks.update_failed_title"), e?.message || t("shared_decks.update_failed_msg"));
+        } finally {
+            setIsSavingListing(false);
         }
     };
 
@@ -213,6 +267,34 @@ export default function EditDeckScreen() {
                     onChangeText={setDescriptionText}
                     placeholder="Enter deck description"
                 />
+
+                {deck?.publishedDeckId ? (
+                    <View className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-2xl p-4 mb-4">
+                        <View className="flex-row items-center mb-1.5">
+                            <Ionicons name="cloud-upload-outline" size={18} color={colorScheme === "dark" ? "#60a5fa" : "#1e40af"} />
+                            <Text className="text-blue-900 dark:text-blue-300 text-xs font-black uppercase tracking-wider ml-2">
+                                {t("shared_decks.edit_listing")}
+                            </Text>
+                        </View>
+                        <Text className="text-blue-800 dark:text-blue-200 text-xs font-medium mb-3">
+                            {t("shared_decks.edit_listing_sub")}
+                        </Text>
+                        <TouchableOpacity
+                            className="bg-blue-800 flex-row items-center justify-center py-3.5 rounded-2xl"
+                            activeOpacity={0.85}
+                            onPress={handleSaveListing}
+                            disabled={isSavingListing}
+                        >
+                            {isSavingListing ? (
+                                <ActivityIndicator color="white" />
+                            ) : (
+                                <Text className="text-white font-extrabold text-sm uppercase tracking-wider">
+                                    {t("shared_decks.save_listing")}
+                                </Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                ) : null}
 
                 {isSearchVisible && (
                     <View className="mb-4">

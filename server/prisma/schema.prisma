@@ -34,7 +34,6 @@ model PublicDeck {
     likesCount     Int                  @default(0) @map("likes_count")
     dislikesCount  Int                  @default(0) @map("dislikes_count")
     fileSizeMb     Float                @default(0.0) @map("file_size_mb")
-    tags           String[]             @default([])
     createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz
     updatedAt      DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
     author         User?                @relation(fields: [authorId], references: [id], onDelete: SetNull)

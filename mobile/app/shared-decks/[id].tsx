@@ -15,7 +15,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useColorScheme } from "nativewind";
 import { fetchSharedDeckById, incrementSharedDeckDownloadCount, reactToSharedDeck, SharedDeckDetail } from "../../services/sharedDecks";
-import { downloadAndImportSharedDeck, syncSharedDeckLocal } from "../../db/helpers/shared-decks-import";
+import { downloadAndImportSharedDeck } from "../../db/helpers/shared-decks-import";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 
 export default function SharedDeckDetailScreen() {
@@ -23,7 +23,7 @@ export default function SharedDeckDetailScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const { id } = useLocalSearchParams<{ id: string }>();
-    const { settings } = useAppSettings();
+    const { settings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
@@ -32,38 +32,10 @@ export default function SharedDeckDetailScreen() {
     const [deckDetail, setDeckDetail] = useState<SharedDeckDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [downloading, setDownloading] = useState(false);
-    const [isAlreadyDownloaded, setIsAlreadyDownloaded] = useState(false);
-    const [localDeckId, setLocalDeckId] = useState<string | null>(null);
     const [userReaction, setUserReaction] = useState<"like" | "dislike" | null>(null);
     const [isReacting, setIsReacting] = useState(false);
     const [sampleQuery, setSampleQuery] = useState("");
     const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
-
-    const checkDownloadedStatus = useCallback(async (detail: SharedDeckDetail) => {
-        const sampleIds = (detail.sampleCards || []).map((c) => c.id).filter(Boolean);
-        if (sampleIds.length === 0) return;
-
-        const placeholders = sampleIds.map(() => "?").join(",");
-        const row = await db.getFirstAsync<any>(
-            `SELECT d.id AS deck_id FROM cards c ` +
-            `JOIN notes n ON c.note_id = n.id ` +
-            `JOIN decks d ON n.deck_id = d.id ` +
-            `WHERE c.shared_card_id IN (${placeholders}) ` +
-            `AND c.is_deleted = 0 ` +
-            `AND n.is_deleted = 0 ` +
-            `AND d.is_deleted = 0 ` +
-            `LIMIT 1`,
-            sampleIds
-        );
-
-        if (row && row.deck_id) {
-            setLocalDeckId(row.deck_id);
-            setIsAlreadyDownloaded(true);
-        } else {
-            setLocalDeckId(null);
-            setIsAlreadyDownloaded(false);
-        }
-    }, [db]);
 
     const loadDeckDetail = useCallback(async () => {
         if (!id) return;
@@ -80,7 +52,6 @@ export default function SharedDeckDetailScreen() {
                 if (result.sampleCards.length > 0) {
                     setExpandedCardIds({ [result.sampleCards[0].id]: true });
                 }
-                await checkDownloadedStatus(result);
             }
         } catch (e) {
             console.warn("Failed to load deck details:", e);
@@ -89,7 +60,7 @@ export default function SharedDeckDetailScreen() {
         }
 
         return () => controller.abort();
-    }, [id, settings.authToken, checkDownloadedStatus]);
+    }, [id, settings.authToken]);
 
     useEffect(() => {
         loadDeckDetail();
@@ -142,52 +113,33 @@ export default function SharedDeckDetailScreen() {
         }
     };
 
-    const handleDownloadOrSync = async () => {
+    const handleDownload = async () => {
         if (!deckDetail) return;
         setDownloading(true);
 
         try {
-            if (isAlreadyDownloaded && localDeckId) {
-                const { updated, added } = await syncSharedDeckLocal(db, localDeckId, deckDetail);
+            const newDeckId = await downloadAndImportSharedDeck(db, deckDetail);
 
-                if (updated > 0 || added > 0) {
-                    Alert.alert(
-                        "Deck Updated!",
-                        `Updated content for ${updated} cards and added ${added} new cards from the author.`,
-                        [
-                            {
-                                text: "View My Decks",
-                                onPress: () => router.push("/" as any)
-                            }
-                        ]
-                    );
-                } else {
-                    Alert.alert("Up to Date", "Your local deck is already up to date with the latest author cards.");
-                }
-            } else {
-                const newDeckId = await downloadAndImportSharedDeck(db, deckDetail);
-                setLocalDeckId(newDeckId);
-                setIsAlreadyDownloaded(true);
-
-                const newCount = await incrementSharedDeckDownloadCount(deckDetail.id);
-                if (newCount !== null) {
-                    setDeckDetail((prev) => prev ? { ...prev, downloadCount: newCount } : null);
-                }
-
-                Alert.alert(
-                    "Deck Downloaded!",
-                    `"${deckDetail.title}" has been successfully imported into your decks database.`,
-                    [
-                        {
-                            text: "View My Decks",
-                            onPress: () => router.push("/" as any)
-                        }
-                    ]
-                );
+            const newCount = await incrementSharedDeckDownloadCount(deckDetail.id);
+            if (newCount !== null) {
+                setDeckDetail((prev) => prev ? { ...prev, downloadCount: newCount } : null);
             }
+
+            Alert.alert(
+                t("shared_decks.download_success_title"),
+                t("shared_decks.download_success_msg").replace("{title}", deckDetail.title),
+                [
+                    {
+                        text: t("shared_decks.view_my_decks"),
+                        onPress: () => router.push("/" as any)
+                    }
+                ]
+            );
+
+            return newDeckId;
         } catch (e) {
-            console.warn("Failed to download or sync deck:", e);
-            Alert.alert("Download Error", "Could not process shared deck in SQLite database.");
+            console.warn("Failed to download shared deck:", e);
+            Alert.alert(t("shared_decks.download_error_title"), t("shared_decks.download_error_msg"));
         } finally {
             setDownloading(false);
         }
@@ -199,7 +151,7 @@ export default function SharedDeckDetailScreen() {
                 <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
                 <View className="flex-1 justify-center items-center">
                     <ActivityIndicator size="large" color="#00d8f6" />
-                    <Text className="text-gray-400 dark:text-gray-500 text-sm mt-3 font-semibold">Loading deck details...</Text>
+                    <Text className="text-gray-400 dark:text-gray-500 text-sm mt-3 font-semibold">{t("shared_decks.loading")}</Text>
                 </View>
             </SafeAreaView>
         );
@@ -210,16 +162,16 @@ export default function SharedDeckDetailScreen() {
             <SafeAreaView className="flex-1 bg-white dark:bg-gray-950" edges={["bottom", "left", "right"]}>
                 <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
                 <View className="flex-1 justify-center items-center px-6">
-                    <Text className="text-gray-900 dark:text-white text-lg font-black">Deck Not Found</Text>
+                    <Text className="text-gray-900 dark:text-white text-lg font-black">{t("shared_decks.not_found_title")}</Text>
                     <Text className="text-gray-400 dark:text-gray-500 text-sm text-center mt-2 font-medium">
-                        Unable to load deck details. Please check your connection and try again.
+                        {t("shared_decks.not_found_msg")}
                     </Text>
                     <View className="flex-row gap-3 mt-5">
                         <TouchableOpacity onPress={() => router.back()} className="bg-gray-100 dark:bg-gray-800 px-6 py-2.5 rounded-xl">
-                            <Text className="text-gray-700 dark:text-gray-300 font-bold">Go Back</Text>
+                            <Text className="text-gray-700 dark:text-gray-300 font-bold">{t("shared_decks.go_back")}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={() => loadDeckDetail()} className="bg-blue-600 px-6 py-2.5 rounded-xl">
-                            <Text className="text-white font-bold">Retry</Text>
+                            <Text className="text-white font-bold">{t("shared_decks.retry")}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -339,19 +291,15 @@ export default function SharedDeckDetailScreen() {
             >
                 <TouchableOpacity
                     activeOpacity={0.85}
-                    onPress={handleDownloadOrSync}
+                    onPress={handleDownload}
                     disabled={downloading}
-                    className={`py-4 rounded-2xl items-center justify-center shadow-lg ${
-                        isAlreadyDownloaded
-                            ? "bg-blue-800 border border-blue-900"
-                            : "bg-cyan-400 border border-cyan-300"
-                    }`}
+                    className="py-4 rounded-2xl items-center justify-center shadow-lg bg-cyan-400 border border-cyan-300"
                 >
                     {downloading ? (
                         <ActivityIndicator color="white" />
                     ) : (
                         <Text className="text-white font-black text-base">
-                            {isAlreadyDownloaded ? "Update Deck" : "Download"}
+                            {t("shared_decks.download")}
                         </Text>
                     )}
                 </TouchableOpacity>

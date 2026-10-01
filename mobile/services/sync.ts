@@ -1,4 +1,5 @@
 import { API_URL } from "../constants/api";
+import { resolveSyncTimeoutSec } from "../constants/sync";
 
 export interface SyncEntityStatus {
     cloudCount: number;
@@ -39,8 +40,8 @@ function createTimeoutSignal(timeoutSec: number): { signal: AbortSignal; cleanup
     return { signal: controller.signal, cleanup: () => clearTimeout(timer) };
 }
 
-export async function fetchSyncStatus(token: string, timeoutSec: number = 300): Promise<SyncStatusResponse> {
-    const safeTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
+export async function fetchSyncStatus(token: string, timeoutSec?: number): Promise<SyncStatusResponse> {
+    const safeTimeout = resolveSyncTimeoutSec(timeoutSec);
     const { signal, cleanup } = createTimeoutSignal(safeTimeout);
     try {
         const res = await fetch(`${API_URL}/api/sync/status`, {
@@ -63,8 +64,8 @@ export async function fetchSyncStatus(token: string, timeoutSec: number = 300): 
     }
 }
 
-export async function pushSyncBatch(token: string, payload: any, timeoutSec: number = 300): Promise<SyncPushResponse> {
-    const safeTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
+export async function pushSyncBatch(token: string, payload: any, timeoutSec?: number): Promise<SyncPushResponse> {
+    const safeTimeout = resolveSyncTimeoutSec(timeoutSec);
     const { signal, cleanup } = createTimeoutSignal(safeTimeout);
     try {
         const res = await fetch(`${API_URL}/api/sync/push`, {
@@ -97,9 +98,9 @@ export async function pullSyncEntity(
     entity: string,
     cursor?: string,
     limit: number = 500,
-    timeoutSec: number = 300
+    timeoutSec?: number
 ): Promise<SyncPullResponse> {
-    const safeTimeout = (!timeoutSec || timeoutSec < 120) ? 300 : timeoutSec;
+    const safeTimeout = resolveSyncTimeoutSec(timeoutSec);
     const params = new URLSearchParams({ entity, limit: String(limit) });
     if (cursor) {
         params.append("cursor", cursor);

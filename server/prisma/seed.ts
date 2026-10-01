@@ -17,7 +17,6 @@ async function main() {
             likesCount: 184,
             dislikesCount: 12,
             fileSizeMb: 1.25,
-            tags: ["spanish", "languages", "vocabulary"],
             publicCards: {
                 create: [
                     {
@@ -53,7 +52,6 @@ async function main() {
             likesCount: 95,
             dislikesCount: 5,
             fileSizeMb: 3.40,
-            tags: ["japanese", "kanji", "jlpt-n5"],
             publicCards: {
                 create: [
                     {
@@ -85,7 +83,6 @@ async function main() {
             likesCount: 68,
             dislikesCount: 3,
             fileSizeMb: 5.10,
-            tags: ["biology", "anatomy", "medical"],
             publicCards: {
                 create: [
                     {

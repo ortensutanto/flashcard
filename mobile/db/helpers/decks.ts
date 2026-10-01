@@ -32,7 +32,32 @@ export async function getDecksLocal(db: SQLiteDatabase): Promise<Deck[]> {
     description: row.description || "",
     updatedAt: new Date(row.updated_at),
     isDeleted: row.is_deleted === 1,
+    publishedDeckId: row.published_deck_id || null,
   }));
+}
+
+export async function setDeckPublishedDeckIdLocal(
+  db: SQLiteDatabase,
+  deckId: string,
+  publishedDeckId: string | null
+): Promise<void> {
+  await db.runAsync(
+    "UPDATE decks SET published_deck_id = ? WHERE id = ?",
+    [publishedDeckId, deckId]
+  );
+}
+
+export async function updateDeckMetadataLocal(
+  db: SQLiteDatabase,
+  deckId: string,
+  title: string,
+  description: string
+): Promise<void> {
+  const now = Date.now();
+  await db.runAsync(
+    "UPDATE decks SET title = ?, description = ?, updated_at = ?, is_dirty = 1 WHERE id = ?",
+    [title, description, now, deckId]
+  );
 }
 
 export async function updateDeckTitleLocal(db: SQLiteDatabase, deckId: string, title: string): Promise<void> {

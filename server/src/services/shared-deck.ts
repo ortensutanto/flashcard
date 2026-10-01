@@ -10,6 +10,96 @@ export interface SharedDeckCreateInput {
     authorId?: string;
 }
 
+export const DECK_TITLE_MAX_LENGTH = 255;
+export const DECK_DESCRIPTION_MAX_LENGTH = 5000;
+
+export class SharedDeckRequestError extends Error {
+    status: number;
+
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+    }
+}
+
+export function normalizeDeckTitle(title: unknown): string {
+    if (typeof title !== "string") {
+        throw new SharedDeckRequestError("Title is required", 400);
+    }
+
+    const trimmed = title.trim();
+    if (trimmed.length === 0) {
+        throw new SharedDeckRequestError("Title cannot be empty", 400);
+    }
+    if (trimmed.length > DECK_TITLE_MAX_LENGTH) {
+        throw new SharedDeckRequestError(`Title cannot exceed ${DECK_TITLE_MAX_LENGTH} characters`, 400);
+    }
+
+    return trimmed;
+}
+
+export function normalizeDeckDescription(description: unknown): string {
+    if (description === undefined || description === null) {
+        return "";
+    }
+    if (typeof description !== "string") {
+        throw new SharedDeckRequestError("Description must be a string", 400);
+    }
+
+    const trimmed = description.trim();
+    if (trimmed.length > DECK_DESCRIPTION_MAX_LENGTH) {
+        throw new SharedDeckRequestError(`Description cannot exceed ${DECK_DESCRIPTION_MAX_LENGTH} characters`, 400);
+    }
+
+    return trimmed;
+}
+
+export async function findAuthorDeckByTitle(authorId: string, title: string) {
+    return prisma.publicDeck.findFirst({
+        where: {
+            authorId,
+            title: { equals: title, mode: "insensitive" }
+        },
+        orderBy: { createdAt: "desc" }
+    });
+}
+
+export async function updatePublicDeckMetadata(id: string, userId: string, title: unknown, description: unknown) {
+    const normalizedTitle = normalizeDeckTitle(title);
+    const normalizedDescription = normalizeDeckDescription(description);
+
+    const deck = await prisma.publicDeck.findUnique({ where: { id } });
+
+    if (!deck) {
+        throw new SharedDeckRequestError("Shared deck not found", 404);
+    }
+    if (!deck.authorId) {
+        throw new SharedDeckRequestError("Only the author can edit this shared deck", 403);
+    }
+    if (deck.authorId !== userId) {
+        throw new SharedDeckRequestError("Only the author can edit this shared deck", 403);
+    }
+
+    const updated = await prisma.publicDeck.update({
+        where: { id },
+        data: {
+            title: normalizedTitle,
+            description: normalizedDescription
+        },
+        include: {
+            _count: { select: { publicCards: true } }
+        }
+    });
+
+    return {
+        id: updated.id,
+        title: updated.title,
+        description: updated.description || "",
+        downloadsCount: updated.downloadsCount,
+        cardCount: updated._count.publicCards
+    };
+}
+
 export async function searchPublicDecks(query: string = "", page: number = 1, limit: number = 20) {
     const skip = (page - 1) * limit;
 

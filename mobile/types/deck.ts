@@ -4,4 +4,5 @@ export interface Deck {
   description?: string;
   updatedAt: Date;
   isDeleted: boolean;
+  publishedDeckId?: string | null;
 }

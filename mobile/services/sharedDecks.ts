@@ -101,6 +101,89 @@ export async function incrementSharedDeckDownloadCount(id: string): Promise<numb
     }
 }
 
+export interface PublishSharedDeckInput {
+    title: string;
+    description: string;
+    cards: SharedDeckCardSample[];
+    token: string;
+    force?: boolean;
+}
+
+export interface PublishSharedDeckResult {
+    success: boolean;
+    deckId?: string;
+    existingDeckId?: string;
+    existingTitle?: string;
+    error?: string;
+}
+
+export async function publishSharedDeck(input: PublishSharedDeckInput): Promise<PublishSharedDeckResult> {
+    try {
+        const res = await fetch(`${API_URL}/api/shared-decks`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${input.token}`
+            },
+            body: JSON.stringify({
+                title: input.title,
+                description: input.description,
+                cards: input.cards,
+                force: Boolean(input.force)
+            })
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        if (res.status === 409) {
+            return {
+                success: false,
+                existingDeckId: data.existingDeckId,
+                existingTitle: data.existingTitle,
+                error: data.error
+            };
+        }
+
+        if (!res.ok) {
+            return { success: false, error: data.error || `Server error (${res.status})` };
+        }
+
+        return { success: true, deckId: data.deck?.id };
+    } catch (e: any) {
+        console.warn("publishSharedDeck network fallback:", e);
+        return { success: false, error: e?.message || "Network request failed" };
+    }
+}
+
+export async function updateSharedDeckMetadata(
+    id: string,
+    title: string,
+    description: string,
+    token: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const res = await fetch(`${API_URL}/api/shared-decks/${id}`, {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ title, description })
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+            return { success: false, error: data.error || `Server error (${res.status})` };
+        }
+
+        return { success: true };
+    } catch (e: any) {
+        console.warn("updateSharedDeckMetadata network fallback:", e);
+        return { success: false, error: e?.message || "Network request failed" };
+    }
+}
+
 export interface ReactToDeckResult {
     success: boolean;
     error?: string;
