@@ -1,6 +1,5 @@
 import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 
 interface DailyStreakProgressCardProps {
@@ -29,26 +28,23 @@ export const DailyStreakProgressCard: React.FC<DailyStreakProgressCardProps> = (
         : t("home.days_streak").replace("{count}", String(currentStreak));
 
     const cardContent = (
-        <View className={`bg-white dark:bg-gray-900 p-4 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xs ${className ?? ""}`}>
-            <View className="flex-row items-center gap-1.5 mb-2.5">
-                <Ionicons name="flame" size={20} color="#ef4444" />
-                <Text className="text-gray-900 dark:text-white font-bold text-sm">
-                    {streakLabel}
-                </Text>
-            </View>
+        <View className={`bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 ${className ?? ""}`}>
+            <Text className="text-gray-700 dark:text-gray-300 font-bold text-lg mb-3">
+                {streakLabel}
+            </Text>
 
-            <View className="flex-row justify-between items-center mb-1.5">
-                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+            <View className="flex-row justify-between items-center mb-2">
+                <Text className="text-base text-gray-500 dark:text-gray-400">
                     {t("home.daily_progress_bar")}
                 </Text>
-                <Text className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                <Text className="text-base font-bold text-gray-800 dark:text-gray-200">
                     {todayReviewsCount}/{totalDue}
                 </Text>
             </View>
 
             <View className="h-2 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
                 <View
-                    className="h-full bg-red-600 dark:bg-red-500 rounded-full"
+                    className="h-full bg-red-500 dark:bg-red-500 rounded-full"
                     style={{ width: `${progressPct}%` }}
                 />
             </View>

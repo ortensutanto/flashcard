@@ -59,6 +59,9 @@ export interface UserGlobalStats {
     totalStudyTimeFormatted: string;
     avgSpeedSeconds: number;
     avgSpeedFormatted: string;
+    todayStudyTimeSeconds: number;
+    todayStudyTimeFormatted: string;
+    todayTimedReviewsCount: number;
     hourlyStats: HourlyStatItem[];
     forecastDays: ForecastItem[];
     stabilityBins: HistogramBin[];
@@ -282,6 +285,15 @@ export async function getUserGlobalStatsLocal(
     const totalStudyTimeSeconds = totalStudyTimeMs / 1000.0;
     const avgSpeedSeconds = timedReviewsCount > 0 ? totalStudyTimeSeconds / timedReviewsCount : 0;
 
+    const todayTimeRow = await db.getFirstAsync<{ total_dur: number; cnt: number }>(
+        "SELECT COALESCE(SUM(review_duration), 0) as total_dur, COUNT(*) as cnt " +
+        "FROM review_logs WHERE review_duration > 0 AND review >= ?",
+        rolloverTs
+    );
+
+    const todayStudyTimeSeconds = (todayTimeRow?.total_dur ?? 0) / 1000.0;
+    const todayTimedReviewsCount = todayTimeRow?.cnt ?? 0;
+
     const hourlyRows = await db.getAllAsync<{ hour_of_day: number; total_reviews: number; accuracy_pct: number }>(
         "SELECT " +
         "  CAST(STRFTIME('%H', review / 1000, 'unixepoch', 'localtime') AS INTEGER) AS hour_of_day, " +
@@ -407,6 +419,9 @@ export async function getUserGlobalStatsLocal(
         totalStudyTimeFormatted: formatDuration(totalStudyTimeSeconds),
         avgSpeedSeconds,
         avgSpeedFormatted: `${avgSpeedSeconds.toFixed(1)}s`,
+        todayStudyTimeSeconds,
+        todayStudyTimeFormatted: formatDuration(todayStudyTimeSeconds),
+        todayTimedReviewsCount,
         hourlyStats,
         forecastDays,
         stabilityBins,

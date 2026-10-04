@@ -24,21 +24,21 @@ const FormInput: React.FC<FormInputProps> = ({
 
     return (
         <View className="mb-4 w-full">
-            <Text className="text-blue-900 dark:text-blue-400 text-xs font-bold mb-1.5">
+            <Text className="text-blue-900 dark:text-blue-400 text-base font-bold mb-2">
                 {label}
             </Text>
             <Container
                 onPress={onPress}
                 activeOpacity={0.7}
-                className="bg-gray-100 dark:bg-gray-800 rounded-xl flex-row items-center border border-transparent focus:border-blue-500 px-4 py-3"
+                className="bg-gray-100 dark:bg-gray-800 rounded-lg flex-row items-center border border-transparent focus:border-blue-500 px-4 py-3"
             >
                 {isDropdown ? (
-                    <Text className={`text-base flex-1 ${value ? "text-gray-900 dark:text-white" : "text-gray-400 dark:text-gray-500"}`}>
+                    <Text className={`text-xl flex-1 ${value ? "text-gray-700 dark:text-gray-300" : "text-gray-500 dark:text-gray-400"}`}>
                         {value || placeholder}
                     </Text>
                 ) : (
                     <TextInput
-                        className="text-base text-gray-900 dark:text-white flex-1 p-0"
+                        className="text-xl text-gray-700 dark:text-gray-300 flex-1 p-0"
                         value={value}
                         onChangeText={onChangeText}
                         placeholder={placeholder}

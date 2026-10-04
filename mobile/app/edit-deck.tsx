@@ -8,6 +8,8 @@ import {
     Alert,
     ActivityIndicator,
     Modal,
+    KeyboardAvoidingView,
+    Platform,
     useColorScheme
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -53,6 +55,9 @@ export default function EditDeckScreen() {
 
     const [isSavingListing, setIsSavingListing] = useState(false);
 
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === "dark";
+
     useFocusEffect(
         React.useCallback(() => {
             loadData();
@@ -62,9 +67,9 @@ export default function EditDeckScreen() {
     const loadData = async () => {
         try {
             const allDecks = await getDecksLocal(db);
-            const foundDeck = allDecks.find((d) => 
-                d.id === deckId || 
-                d.title === deckId || 
+            const foundDeck = allDecks.find((d) =>
+                d.id === deckId ||
+                d.title === deckId ||
                 d.id.trim().toLowerCase() === String(deckId).trim().toLowerCase() ||
                 d.title.trim().toLowerCase() === String(deckId).trim().toLowerCase()
             );
@@ -224,9 +229,6 @@ export default function EditDeckScreen() {
         return front.includes(q) || back.includes(q);
     });
 
-    const colorScheme = useColorScheme();
-    const isDark = colorScheme === "dark";
-
     if (loading) {
         return (
             <View className="flex-1 justify-center items-center bg-gray-50 dark:bg-gray-950">
@@ -240,20 +242,43 @@ export default function EditDeckScreen() {
             <Stack.Screen
                 options={{
                     title: "Edit Deck",
+                    headerShadowVisible: false,
+                    headerBackTitle: '',
+                    headerStyle: {
+                        backgroundColor: isDark ? "#09090b" : "#fafafa"
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: '700',
+                        color: isDark ? "#e4e4e7" : "#3f3f46"
+                    },
                     headerRight: () => (
-                        <View className="flex-row items-center gap-3">
-                            <TouchableOpacity onPress={() => setIsSearchVisible(!isSearchVisible)}>
-                                <Ionicons name="search-outline" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
+                        <View className="flex-row items-center gap-1">
+                            <TouchableOpacity
+                                onPress={() => setIsSearchVisible(!isSearchVisible)}
+                                className="w-11 h-11 items-center justify-center"
+                                activeOpacity={0.7}
+                            >
+                                <Ionicons name="search-outline" size={22} color={isDark ? "#e4e4e7" : "#3f3f46"} />
                             </TouchableOpacity>
-                            <TouchableOpacity onPress={handleSaveDeck}>
-                                <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#60a5fa" : "#1e40af"} />
+                            <TouchableOpacity
+                                onPress={handleSaveDeck}
+                                className="w-11 h-11 items-center justify-center"
+                                activeOpacity={0.7}
+                            >
+                                <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
                             </TouchableOpacity>
                         </View>
                     ),
                 }}
             />
 
-            <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false}>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                className="flex-1"
+                keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+            >
+            <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 <FormInput
                     label="Deck Name"
                     value={titleInput}
@@ -269,18 +294,15 @@ export default function EditDeckScreen() {
                 />
 
                 {deck?.publishedDeckId ? (
-                    <View className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-2xl p-4 mb-4">
-                        <View className="flex-row items-center mb-1.5">
-                            <Ionicons name="cloud-upload-outline" size={18} color={colorScheme === "dark" ? "#60a5fa" : "#1e40af"} />
-                            <Text className="text-blue-900 dark:text-blue-300 text-xs font-black uppercase tracking-wider ml-2">
-                                {t("shared_decks.edit_listing")}
-                            </Text>
-                        </View>
-                        <Text className="text-blue-800 dark:text-blue-200 text-xs font-medium mb-3">
+                    <View className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl p-4 mb-4">
+                        <Text className="text-blue-900 dark:text-blue-300 text-base font-bold mb-1">
+                            {t("shared_decks.edit_listing")}
+                        </Text>
+                        <Text className="text-blue-800 dark:text-blue-200 text-base mb-3">
                             {t("shared_decks.edit_listing_sub")}
                         </Text>
                         <TouchableOpacity
-                            className="bg-blue-800 flex-row items-center justify-center py-3.5 rounded-2xl"
+                            className="bg-blue-800 flex-row items-center justify-center py-4 rounded-xl"
                             activeOpacity={0.85}
                             onPress={handleSaveListing}
                             disabled={isSavingListing}
@@ -288,7 +310,7 @@ export default function EditDeckScreen() {
                             {isSavingListing ? (
                                 <ActivityIndicator color="white" />
                             ) : (
-                                <Text className="text-white font-extrabold text-sm uppercase tracking-wider">
+                                <Text className="text-white font-bold text-base">
                                     {t("shared_decks.save_listing")}
                                 </Text>
                             )}
@@ -298,22 +320,22 @@ export default function EditDeckScreen() {
 
                 {isSearchVisible && (
                     <View className="mb-4">
-                        <Text className="text-blue-900 dark:text-blue-400 text-xs font-bold mb-1.5">
-                            Search Cards
+                        <Text className="text-gray-500 dark:text-gray-400 text-base mb-2">
+                            Search cards
                         </Text>
-                        <View className="bg-gray-100 dark:bg-gray-800 rounded-xl flex-row items-center px-4 py-3">
-                            <Ionicons name="search" size={20} color="#9CA3AF" />
+                        <View className="bg-gray-100 dark:bg-gray-800 rounded-lg flex-row items-center px-4 py-3">
+                            <Ionicons name="search" size={22} color={isDark ? "#a1a1aa" : "#71717a"} />
                             <TextInput
-                                className="text-base text-gray-900 dark:text-white flex-1 ml-2 p-0"
+                                className="text-xl text-gray-700 dark:text-gray-300 flex-1 ml-2 p-0"
                                 value={searchQuery}
                                 onChangeText={setSearchQuery}
                                 placeholder="Filter cards in deck..."
-                                placeholderTextColor="#9CA3AF"
+                                placeholderTextColor={isDark ? "#a1a1aa" : "#71717a"}
                                 autoFocus
                             />
                             {searchQuery.length > 0 && (
-                                <TouchableOpacity onPress={() => setSearchQuery("")}>
-                                    <Ionicons name="close-circle" size={20} color="#9CA3AF" />
+                                <TouchableOpacity onPress={() => setSearchQuery("")} className="p-1">
+                                    <Ionicons name="close-circle" size={20} color={isDark ? "#a1a1aa" : "#71717a"} />
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -321,24 +343,22 @@ export default function EditDeckScreen() {
                 )}
 
                 <TouchableOpacity
-                    className="bg-blue-800 flex-row items-center justify-center py-4 rounded-2xl mt-2 mb-6"
+                    className="bg-blue-800 flex-row items-center justify-center py-4 rounded-xl mt-2 mb-6"
                     activeOpacity={0.85}
                     onPress={() => router.push({ pathname: "/create-card", params: { deckId: deck?.id || deckId } })}
                 >
                     <Ionicons name="add-circle" size={22} color="white" />
-                    <Text className="text-white font-extrabold text-base ml-2">Add New Card</Text>
+                    <Text className="text-white font-bold text-base ml-2">Add New Card</Text>
                 </TouchableOpacity>
 
-                <View className="flex-row justify-between items-center mb-3">
-                    <Text className="text-blue-900 dark:text-blue-400 text-xs font-bold">
-                        CARDS IN DECK ({displayCards.length})
-                    </Text>
-                </View>
+                <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold mb-3">
+                    Cards in deck ({displayCards.length})
+                </Text>
 
-                <View className="space-y-3 pb-24">
+                <View className="pb-24">
                     {displayCards.length === 0 ? (
-                        <View className="py-12 items-center justify-center bg-gray-100 dark:bg-gray-800/80 rounded-2xl">
-                            <Text className="text-gray-400 dark:text-gray-500 text-base font-medium">No cards in this deck</Text>
+                        <View className="py-12 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
+                            <Text className="text-gray-500 dark:text-gray-400 text-base">No cards in this deck</Text>
                         </View>
                     ) : (
                         displayCards.map((card, idx) => {
@@ -348,71 +368,74 @@ export default function EditDeckScreen() {
                             const backText = getBackText(card);
 
                             return (
-                                <View key={card.id} className="bg-gray-100 dark:bg-gray-800/80 rounded-xl p-4 mb-3 relative">
-                                    <View className="flex-row justify-between items-center mb-2 pb-2 border-b border-gray-200 dark:border-gray-700">
-                                        <Text className="text-blue-900 dark:text-blue-400 text-xs font-bold">
-                                            {card.cardType.toUpperCase()} #{idx + 1}
+                                <View
+                                    key={card.id}
+                                    className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 mb-3 relative"
+                                >
+                                    <View className="flex-row justify-between items-center mb-3">
+                                        <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">
+                                            {card.cardType} #{idx + 1}
                                         </Text>
 
-                                        <TouchableOpacity 
-                                            onPress={() => setActiveMenuCardId(isMenuOpen ? null : card.id)} 
+                                        <TouchableOpacity
+                                            onPress={() => setActiveMenuCardId(isMenuOpen ? null : card.id)}
                                             activeOpacity={0.7}
                                             className="p-1"
                                         >
-                                            <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "#94a3b8" : "#1e293b"} />
+                                            <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "#a1a1aa" : "#3f3f46"} />
                                         </TouchableOpacity>
                                     </View>
 
                                     {isMenuOpen && (
-                                        <View className="absolute right-3 top-10 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-lg p-1.5 w-36">
-                                            <TouchableOpacity 
-                                                onPress={() => handleOpenCardInfo(card)} 
-                                                className="flex-row items-center gap-2 px-3 py-2 rounded-lg"
+                                        <View className="absolute right-3 top-10 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-1.5 w-40">
+                                            <TouchableOpacity
+                                                onPress={() => handleOpenCardInfo(card)}
+                                                className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
-                                                <Ionicons name="stats-chart-outline" size={14} color={isDark ? "#60a5fa" : "#1e40af"} />
-                                                <Text className="text-blue-900 dark:text-blue-300 text-xs font-bold">Info & Stats</Text>
+                                                <Ionicons name="stats-chart-outline" size={16} color={isDark ? "#a1a1aa" : "#3f3f46"} />
+                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Info & Stats</Text>
                                             </TouchableOpacity>
 
-                                            <TouchableOpacity 
-                                                onPress={() => handlePreviewCard(card)} 
-                                                className="flex-row items-center gap-2 px-3 py-2 rounded-lg"
+                                            <TouchableOpacity
+                                                onPress={() => handlePreviewCard(card)}
+                                                className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
-                                                <Fontisto name="eye" size={14} color={isDark ? "#94a3b8" : "#1e293b"} />
-                                                <Text className="text-gray-900 dark:text-white text-xs font-bold">Preview</Text>
+                                                <Fontisto name="eye" size={16} color={isDark ? "#a1a1aa" : "#3f3f46"} />
+                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Preview</Text>
                                             </TouchableOpacity>
 
-                                            <TouchableOpacity 
-                                                onPress={() => handleEditCard(card)} 
-                                                className="flex-row items-center gap-2 px-3 py-2 rounded-lg"
+                                            <TouchableOpacity
+                                                onPress={() => handleEditCard(card)}
+                                                className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
-                                                <Ionicons name="pencil" size={14} color={isDark ? "#94a3b8" : "#1e293b"} />
-                                                <Text className="text-gray-900 dark:text-white text-xs font-bold">Edit</Text>
+                                                <Ionicons name="pencil" size={16} color={isDark ? "#a1a1aa" : "#3f3f46"} />
+                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Edit</Text>
                                             </TouchableOpacity>
 
-                                            <View className="h-[1px] bg-gray-100 dark:bg-gray-800 my-1" />
+                                            <View className="h-[1px] bg-gray-200 dark:border-gray-700 my-1" />
 
-                                            <TouchableOpacity 
-                                                onPress={() => handleDeleteCard(card.id)} 
-                                                className="flex-row items-center gap-2 px-3 py-2 rounded-lg"
+                                            <TouchableOpacity
+                                                onPress={() => handleDeleteCard(card.id)}
+                                                className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
-                                                <Ionicons name="trash-outline" size={14} color="#ef4444" />
-                                                <Text className="text-rose-600 dark:text-rose-400 text-xs font-bold">Delete</Text>
+                                                <Ionicons name="trash-outline" size={16} color="#dc2626" />
+                                                <Text className="text-rose-600 dark:text-rose-400 text-sm font-bold">Delete</Text>
                                             </TouchableOpacity>
                                         </View>
                                     )}
 
                                     <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggleCardExpand(card.id)}>
-                                        <Text className="text-blue-900 dark:text-blue-400 text-xs font-bold mb-1">
-                                            FRONT
+                                        <Text className="text-gray-500 dark:text-gray-400 text-sm mb-1">
+                                            Front
                                         </Text>
                                         <View className="mb-2">
                                             <EnrichedMarkdownText flavor="github" markdown={frontText} markdownStyle={getMarkdownThemeStyle(isDark)} />
                                         </View>
 
                                         {isExpanded && (
-                                            <View className="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                                                <Text className="text-blue-900 dark:text-blue-400 text-xs font-bold mb-1">
-                                                    BACK
+                                            <View className="mt-4">
+                                                <Text className="text-gray-500 dark:text-gray-400 text-sm mb-1">
+                                                    Back
                                                 </Text>
                                                 <EnrichedMarkdownText flavor="github" markdown={backText} markdownStyle={getMarkdownThemeStyle(isDark)} />
                                             </View>
@@ -420,9 +443,9 @@ export default function EditDeckScreen() {
 
                                         <View className="flex-row items-center justify-end mt-2">
                                             {isExpanded ? (
-                                                <Entypo name="chevron-up" size={20} color={isDark ? "#94a3b8" : "#1e293b"} />
+                                                <Entypo name="chevron-up" size={20} color={isDark ? "#a1a1aa" : "#3f3f46"} />
                                             ) : (
-                                                <Entypo name="chevron-down" size={20} color={isDark ? "#94a3b8" : "#1e293b"} />
+                                                <Entypo name="chevron-down" size={20} color={isDark ? "#a1a1aa" : "#3f3f46"} />
                                             )}
                                         </View>
                                     </TouchableOpacity>
@@ -432,6 +455,7 @@ export default function EditDeckScreen() {
                     )}
                 </View>
             </ScrollView>
+            </KeyboardAvoidingView>
 
             <Modal
                 visible={isPreviewModalVisible}
@@ -440,17 +464,28 @@ export default function EditDeckScreen() {
                 onRequestClose={() => setIsPreviewModalVisible(false)}
             >
                 <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
-                    <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-                        <Text className="text-gray-900 dark:text-white text-lg font-black uppercase tracking-wider">
+                    <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
+                        <TouchableOpacity
+                            onPress={() => setIsPreviewModalVisible(false)}
+                            className="w-11 h-11 -ml-2 items-center justify-center"
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="arrow-back" size={24} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                        </TouchableOpacity>
+                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
                             Card Preview
                         </Text>
-                        <TouchableOpacity onPress={() => setIsPreviewModalVisible(false)} className="p-1">
-                            <Ionicons name="close" size={26} color={isDark ? "#94a3b8" : "#1e293b"} />
+                        <TouchableOpacity
+                            onPress={() => setIsPreviewModalVisible(false)}
+                            className="w-11 h-11 -mr-2 items-center justify-center"
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="close" size={26} color={isDark ? "#e4e4e7" : "#3f3f46"} />
                         </TouchableOpacity>
                     </View>
 
                     <View className="flex-1 px-6 pt-6 pb-24 justify-center">
-                        <View className="bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-100 dark:border-gray-800 flex-1 justify-center items-center">
+                        <View className="bg-white dark:bg-gray-900 rounded-xl p-6 border border-gray-200 dark:border-gray-700 flex-1 justify-center items-center">
                             {previewCard?.cardType === "Question and Answer" && (
                                 <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
                                     <QnaCardView
@@ -482,9 +517,9 @@ export default function EditDeckScreen() {
                                 <TouchableOpacity
                                     activeOpacity={0.8}
                                     onPress={() => setIsPreviewShowAnswer(true)}
-                                    className="bg-[#98FDFF] border border-[#68e0e2] px-10 py-4 rounded-full mt-6 items-center justify-center"
+                                    className="bg-white dark:bg-gray-900 border-2 border-blue-800 dark:border-blue-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
                                 >
-                                    <Text className="text-blue-950 font-black text-base uppercase tracking-wider">
+                                    <Text className="text-blue-800 dark:text-blue-300 font-bold text-base">
                                         Show Answer
                                     </Text>
                                 </TouchableOpacity>

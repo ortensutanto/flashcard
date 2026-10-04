@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { View, Text, Image, StyleSheet } from "react-native";
+import { View, Image, StyleSheet } from "react-native";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { useColorScheme } from "nativewind";
@@ -10,29 +10,23 @@ export const QnaCardView = ({ payload, showAnswer }: { payload: QnaPayload; show
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
-    const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark), [isDark]);
+    // Card body is read at arm's length on a phone and sits mid-screen, so it
+    // runs larger than the app body size and centers.
+    const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark, 20, "center"), [isDark]);
 
     return (
-        <>
-            <Text className="text-gray-400 dark:text-gray-500 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
-                Question
-            </Text>
-            <View className="px-4 mb-8 items-center">
-                <EnrichedMarkdownText flavor="github" markdown={payload.front} markdownStyle={markdownStyle} />
-            </View>
+        <View className="w-full">
+            <EnrichedMarkdownText flavor="github" markdown={payload.front} markdownStyle={markdownStyle} />
 
             {showAnswer && (
-                <View className="w-full">
-                    <View className="h-[1px] bg-gray-200 dark:bg-gray-800 my-6 w-5/6 self-center" />
-                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] uppercase font-bold text-center tracking-wider mb-2">
-                        Answer
-                    </Text>
-                    <View className="px-4 items-center">
+                <View className="w-full mt-8">
+                    <View className="h-[1px] w-full bg-gray-200 dark:bg-gray-700" />
+                    <View className="mt-8">
                         <EnrichedMarkdownText flavor="github" markdown={payload.back} markdownStyle={markdownStyle} />
                     </View>
                 </View>
             )}
-        </>
+        </View>
     );
 };
 
@@ -40,7 +34,7 @@ export const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: Clo
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
-    const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark), [isDark]);
+    const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark, 20, "center"), [isDark]);
 
     const displayMarkdown = useMemo(() => {
         return payload.text.replace(/\{\{c(\d+)::(.*?)\}\}/g, (match, num, val) => {
@@ -52,14 +46,9 @@ export const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: Clo
     }, [payload.text, activeIdx, showAnswer]);
 
     return (
-        <>
-            <Text className="text-gray-400 dark:text-gray-500 text-[10px] uppercase font-bold text-center tracking-wider mb-4">
-                Cloze Deletion
-            </Text>
-            <View className="px-4 items-center">
-                <EnrichedMarkdownText flavor="github" markdown={displayMarkdown} markdownStyle={markdownStyle} />
-            </View>
-        </>
+        <View className="w-full">
+            <EnrichedMarkdownText flavor="github" markdown={displayMarkdown} markdownStyle={markdownStyle} />
+        </View>
     );
 };
 
@@ -68,10 +57,7 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
 
     return (
         <View className="flex-1 w-full justify-center items-center">
-            <Text className="text-gray-400 dark:text-gray-500 text-[10px] uppercase font-bold tracking-wider mb-2">
-                Image Occlusion
-            </Text>
-            <View style={{ width: "100%", aspectRatio }} className="bg-black rounded-3xl overflow-hidden relative border border-gray-100 dark:border-gray-800">
+            <View style={{ width: "100%", aspectRatio }} className="bg-black rounded-xl overflow-hidden relative border border-gray-200 dark:border-gray-700">
                 <Image
                     source={{ uri: payload.imageUri }}
                     style={StyleSheet.absoluteFill}

@@ -3,6 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity } from "react-native";
 import Svg, { Rect, Text as SvgText, G } from "react-native-svg";
 import { useColorScheme } from "nativewind";
 import { HeatmapDay } from "../../db/helpers/user-stats";
+import { useAppSettings } from "../../db/helpers/app-settings-context";
 
 interface CalendarHeatmapProps {
     days: HeatmapDay[];
@@ -35,6 +36,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     longestStreak = 0
 }) => {
     const { colorScheme } = useColorScheme();
+    const { t } = useAppSettings();
     const isDark = colorScheme === "dark";
     const tiers = isDark ? HEATMAP_COLOR_TIERS_DARK : HEATMAP_COLOR_TIERS_LIGHT;
     const [selectedDay, setSelectedDay] = useState<HeatmapDay | null>(null);
@@ -43,6 +45,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     const cellGap = 3;
     const labelOffsetX = 28;
     const labelOffsetY = 18;
+    const labelColor = isDark ? "#a1a1aa" : "#71717a";
     const weekCount = 53;
 
     const gridWidth = labelOffsetX + weekCount * (cellSize + cellGap);
@@ -91,48 +94,44 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     };
 
     return (
-        <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
-            <View className="flex-row justify-between items-center mb-4 pb-3 border-b border-gray-100 dark:border-gray-800">
-                <View className="flex-row items-center gap-2">
-                    <Text className="text-gray-900 dark:text-white text-sm font-black uppercase tracking-wider">
-                        Review Heatmap
-                    </Text>
-                    <View className="bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900">
-                        <Text className="text-emerald-800 dark:text-emerald-300 font-extrabold text-[10px]">
-                            {activeDaysCount} Days Active
-                        </Text>
-                    </View>
-                </View>
-
-                <View className="flex-row items-center gap-1.5">
-                    <Text className="text-[10px] text-gray-400 dark:text-gray-500 font-bold">Less</Text>
-                    {tiers.map((color, idx) => (
-                        <View
-                            key={idx}
-                            style={{ backgroundColor: color }}
-                            className="w-2.5 h-2.5 rounded-xs border border-gray-200/40 dark:border-gray-700/40"
-                        />
-                    ))}
-                    <Text className="text-[10px] text-gray-400 dark:text-gray-500 font-bold">More</Text>
-                </View>
+        <View className="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 mb-6">
+            <View className="flex-row justify-between items-center mb-3">
+                <Text className="text-gray-700 dark:text-gray-300 font-bold text-sm">
+                    {t("stats.review_heatmap")}
+                </Text>
+                <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold">
+                    {activeDaysCount === 1 ? t("stats.days_active_one") : t("stats.days_active").replace("{count}", String(activeDaysCount))}
+                </Text>
             </View>
 
-            <View className="flex-row justify-around bg-gray-50 dark:bg-gray-950 p-3 rounded-2xl mb-4 border border-gray-100 dark:border-gray-800">
-                <View className="items-center">
-                    <Text className="text-gray-900 dark:text-white font-black text-sm">{totalReviews.toLocaleString()}</Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Total Reviews</Text>
+            <View className="flex-row items-center gap-1.5 mb-4">
+                <Text className="text-[10px] text-gray-500 dark:text-gray-400 font-bold">{t("stats.less")}</Text>
+                {tiers.map((color, idx) => (
+                    <View
+                        key={idx}
+                        style={{ backgroundColor: color }}
+                        className="w-2.5 h-2.5 rounded-xs border border-gray-200/40 dark:border-gray-700/40"
+                    />
+                ))}
+                <Text className="text-[10px] text-gray-500 dark:text-gray-400 font-bold">{t("stats.more")}</Text>
+            </View>
+
+            <View className="mb-4">
+                <View className="flex-row items-center justify-between py-2.5">
+                    <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">{t("stats.total_reviews")}</Text>
+                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">{totalReviews.toLocaleString()}</Text>
                 </View>
-                <View className="items-center">
-                    <Text className="text-emerald-600 dark:text-emerald-400 font-black text-sm">{pctActive}%</Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Days Studied</Text>
+                <View className="flex-row items-center justify-between py-2.5">
+                    <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">{t("stats.days_studied")}</Text>
+                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">{pctActive}%</Text>
                 </View>
-                <View className="items-center">
-                    <Text className="text-blue-900 dark:text-blue-400 font-black text-sm">{dailyAvg}</Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Daily Avg</Text>
+                <View className="flex-row items-center justify-between py-2.5">
+                    <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">{t("stats.daily_average")}</Text>
+                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">{dailyAvg}</Text>
                 </View>
-                <View className="items-center">
-                    <Text className="text-orange-600 dark:text-orange-400 font-black text-sm">🔥 {currentStreak}d</Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Streak</Text>
+                <View className="flex-row items-center justify-between py-2.5">
+                    <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">{t("stats.streak")}</Text>
+                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">{currentStreak}d</Text>
                 </View>
             </View>
 
@@ -146,7 +145,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                                 y={12}
                                 fontSize="9"
                                 fontWeight="bold"
-                                fill="#94a3b8"
+                                fill={labelColor}
                             >
                                 {m.label}
                             </SvgText>
@@ -154,13 +153,13 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                     </G>
 
                     <G>
-                        <SvgText x={4} y={labelOffsetY + 1 * (cellSize + cellGap) + 9} fontSize="8" fontWeight="bold" fill="#94a3b8">
+                        <SvgText x={4} y={labelOffsetY + 1 * (cellSize + cellGap) + 9} fontSize="8" fontWeight="bold" fill={labelColor}>
                             Mon
                         </SvgText>
-                        <SvgText x={4} y={labelOffsetY + 3 * (cellSize + cellGap) + 9} fontSize="8" fontWeight="bold" fill="#94a3b8">
+                        <SvgText x={4} y={labelOffsetY + 3 * (cellSize + cellGap) + 9} fontSize="8" fontWeight="bold" fill={labelColor}>
                             Wed
                         </SvgText>
-                        <SvgText x={4} y={labelOffsetY + 5 * (cellSize + cellGap) + 9} fontSize="8" fontWeight="bold" fill="#94a3b8">
+                        <SvgText x={4} y={labelOffsetY + 5 * (cellSize + cellGap) + 9} fontSize="8" fontWeight="bold" fill={labelColor}>
                             Fri
                         </SvgText>
                     </G>
@@ -183,7 +182,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                                         rx={2.5}
                                         ry={2.5}
                                         fill={fillColor}
-                                        stroke={isSelected ? (isDark ? "#60a5fa" : "#2563eb") : (isDark ? "#0f172a" : "#ffffff")}
+                                        stroke={isSelected ? (isDark ? "#60a5fa" : "#2563eb") : (isDark ? "#18181b" : "#ffffff")}
                                         strokeWidth={isSelected ? 1.5 : 0.5}
                                         onPress={() => handleSelectDay(day)}
                                     />
@@ -195,9 +194,9 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             </ScrollView>
 
             {selectedDay && (
-                <View className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex-row justify-between items-center bg-blue-50/60 dark:bg-blue-950/60 p-3 rounded-2xl border-blue-100 dark:border-blue-900 border">
+                <View className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700 flex-row justify-between items-center bg-blue-50 dark:bg-blue-950/60 p-3 rounded-2xl border-blue-100 dark:border-blue-900 border">
                     <View>
-                        <Text className="text-blue-950 dark:text-blue-200 font-black text-xs">
+                        <Text className="text-blue-950 dark:text-blue-200 font-bold text-xs">
                             {selectedDay.dateStr}
                         </Text>
                         <Text className="text-blue-800 dark:text-blue-300 text-xs font-semibold">
@@ -207,7 +206,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                         </Text>
                     </View>
                     <TouchableOpacity onPress={() => setSelectedDay(null)} className="p-1">
-                        <Text className="text-gray-400 dark:text-gray-500 font-black text-xs">✕</Text>
+                        <Text className="text-gray-500 dark:text-gray-400 font-bold text-xs">✕</Text>
                     </TouchableOpacity>
                 </View>
             )}

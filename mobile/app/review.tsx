@@ -5,9 +5,6 @@ import {
   TouchableOpacity,
   Pressable,
   ScrollView,
-  Dimensions,
-  Image,
-  StyleSheet,
   ActivityIndicator,
   Alert,
   AppState,
@@ -18,20 +15,16 @@ import { Stack, useLocalSearchParams, useRouter, useFocusEffect } from "expo-rou
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import Svg, { Polygon, Rect } from "react-native-svg";
 import { fsrs, Rating, State, Card as FSRSCard } from "ts-fsrs";
-import { Card, CardMode, QnaPayload, ClozePayload, ImageOcclusionPayload } from "../types";
-import { getCardsLocal } from "../db/helpers/cards";
+import { Card, QnaPayload, ClozePayload, ImageOcclusionPayload } from "../types";
 import { getDeckQueueLocal } from "../db/helpers/queue";
 import { submitReviewLocal } from "../db/helpers/reviews";
-import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "../components/CardViewers";
 import { CardInfoModal } from "../components/CardInfoModal";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { useSync } from "../hooks/useSync";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const f = fsrs();
 
 function formatInterval(due: Date, now: Date): string {
@@ -244,7 +237,11 @@ export default function ReviewScreen() {
         if (!currentView) return null;
 
         return (
-            <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
+            <ScrollView
+                className="flex-1 w-full"
+                contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
+                keyboardShouldPersistTaps="handled"
+            >
                 {currentView}
             </ScrollView>
         );
@@ -265,19 +262,49 @@ export default function ReviewScreen() {
         currentCard && currentCard.state === State.Review && currentCard.lapses >= 8
     );
 
+    // Cards seen so far over the session queue. Clamped because learning cards
+    // re-queue and can push the index past the original queue length.
+    const sessionProgress = useMemo(() => {
+        if (initialTotalCards <= 0) return 0;
+        return Math.min(1, Math.max(0, uniqueCardsSeen / initialTotalCards));
+    }, [uniqueCardsSeen, initialTotalCards]);
+
+    // Only the menu sheet floats; everything else on this screen is flat and
+    // separated by hairline borders.
+    const sheetShadow = {
+        shadowColor: "#000",
+        shadowOpacity: isDark ? 0.5 : 0.16,
+        shadowRadius: 32,
+        shadowOffset: { width: 0, height: 12 },
+        elevation: 16
+    };
+
     return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
-                    title: isCompleted ? (deckTitle || "Deck Completed") : (deckTitle || "Study"),
+                    title: isCompleted ? (deckTitle || "Deck completed") : (deckTitle || "Study"),
+                    headerShadowVisible: false,
+                    headerBackTitle: "",
+                    headerStyle: {
+                        backgroundColor: isDark ? "#09090b" : "#fafafa"
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: isDark ? "#e4e4e7" : "#3f3f46"
+                    },
                     headerRight: isCompleted
                         ? () => null
                         : () => (
                             <TouchableOpacity
                                 onPress={() => setIsMenuVisible(true)}
-                                className="p-1"
+                                activeOpacity={0.7}
+                                accessibilityRole="button"
+                                accessibilityLabel="Card options"
+                                className="w-12 h-12 -mr-2 items-center justify-center"
                             >
-                                <Ionicons name="ellipsis-vertical" size={22} color={isDark ? "#94a3b8" : "black"} />
+                                <Ionicons name="ellipsis-vertical" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
                             </TouchableOpacity>
                         )
                 }}
@@ -288,80 +315,107 @@ export default function ReviewScreen() {
                     <ActivityIndicator size="large" color="#1e40af" />
                 </View>
             ) : isCompleted ? (
-                <View key="deck-completed-view" className="flex-1 justify-center items-center px-6">
-                    <View className="items-center bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xl">
-                        <Ionicons name="checkmark-done-circle" size={80} color="#10b981" />
-                        <Text className="text-blue-900 dark:text-white text-2xl font-black mt-4 text-center">
-                            Deck Completed!
+                <View key="deck-completed-view" className="flex-1 justify-center px-6">
+                    <View className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6">
+                        <Text className="text-xl font-bold text-gray-700 dark:text-gray-200">
+                            Deck completed
                         </Text>
-                        <Text className="text-gray-400 dark:text-gray-400 text-sm text-center mt-2 max-w-[240px]">
-                            You have reviewed all cards in this deck. Great job!
+                        <Text className="text-base text-gray-600 dark:text-gray-400 mt-2">
+                            {deckTitle
+                                ? `You have finished today's scheduled study for ${deckTitle}.`
+                                : "You have finished today's scheduled study for this deck."}
                         </Text>
+
+                        <View className="mt-6">
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-base text-gray-500 dark:text-gray-400">Cards reviewed</Text>
+                                <Text className="text-base font-bold text-gray-700 dark:text-gray-200">
+                                    {uniqueCardsSeen}
+                                </Text>
+                            </View>
+                            <View className="mt-4 flex-row items-center justify-between">
+                                <Text className="text-base text-gray-500 dark:text-gray-400">Queued for today</Text>
+                                <Text className="text-base font-bold text-gray-700 dark:text-gray-200">
+                                    {initialTotalCards}
+                                </Text>
+                            </View>
+                        </View>
+
                         <TouchableOpacity
+                            activeOpacity={0.85}
                             onPress={() => router.replace("/")}
-                            className="bg-blue-800 px-8 py-3.5 rounded-2xl mt-6 shadow-sm"
+                            className="bg-blue-800 active:bg-blue-900 px-6 py-4 rounded-xl mt-8 items-center"
                         >
-                            <Text className="text-white font-extrabold">Back to Decks</Text>
+                            <Text className="text-white font-bold text-base">Back to decks</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
             ) : currentCard ? (
                 <View key="deck-study-view" className="flex-1">
-                    <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-                        <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold">
-                            CARD {Math.min(uniqueCardsSeen, initialTotalCards || 1)} OF {initialTotalCards || 1}
-                        </Text>
-                        <View className="px-2 py-0.5 bg-blue-50 dark:bg-blue-950/60 rounded-lg">
-                            <Text className="text-blue-800 dark:text-blue-300 text-[10px] font-black uppercase tracking-wider">
-                                {currentCard.cardType}
+                    <View className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+                        <View className="px-6 py-4">
+                            <Text className="text-base font-bold text-gray-600 dark:text-gray-300">
+                                Card {Math.min(uniqueCardsSeen, initialTotalCards || 1)} of {initialTotalCards || 1}
                             </Text>
+                        </View>
+                        <View className="h-[3px] w-full bg-gray-100 dark:bg-gray-800">
+                            <View
+                                className="h-full bg-blue-600 dark:bg-blue-500"
+                                style={{ width: `${sessionProgress * 100}%` }}
+                            />
                         </View>
                     </View>
 
-                    <View className="flex-1 px-6 pt-4 pb-24 justify-center">
+                    <View className="flex-1 px-6 pt-6 pb-8">
                         {isLeech && (
-                            <View className="mb-4 px-4 py-3 bg-amber-50 dark:bg-amber-950/40 rounded-2xl border border-amber-200 dark:border-amber-900 flex-row items-center gap-3">
-                                <Ionicons name="warning" size={24} color="#f59e0b" />
-                                <Text className="text-amber-900 dark:text-amber-200 font-extrabold text-xs flex-1">
-                                    Recommend change as flashcard constantly failed
+                            <View className="mb-6 px-4 py-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 flex-row items-center gap-2.5">
+                                <Ionicons name="warning" size={16} color={isDark ? "#fbbf24" : "#b45309"} />
+                                <Text className="text-sm font-bold text-amber-900 dark:text-amber-200 flex-1">
+                                    Fails often. Consider rewriting this card.
                                 </Text>
                             </View>
                         )}
 
-                        <View className="bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-100 dark:border-gray-800 flex-1 justify-center items-center">
-                            {renderCardContent()}
+                        {renderCardContent()}
 
-                            {!showAnswer && (
+                        {!showAnswer && (
+                            <View className="items-center mt-8 mb-2">
                                 <TouchableOpacity
-                                    activeOpacity={0.8}
+                                    activeOpacity={0.85}
                                     onPress={() => setShowAnswer(true)}
-                                    className="bg-cyan-300 dark:bg-cyan-400 border border-cyan-400 dark:border-cyan-500 px-10 py-4 rounded-full mt-6 items-center justify-center shadow-xs"
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Show answer"
+                                    className="bg-white dark:bg-gray-900 border-2 border-blue-800 dark:border-blue-400 px-10 py-4 rounded-full items-center justify-center"
                                 >
-                                    <Text className="text-blue-950 font-black text-base uppercase tracking-wider">
-                                        Show Answer
+                                    <Text className="text-blue-800 dark:text-blue-300 font-bold text-lg">
+                                        Show answer
                                     </Text>
                                 </TouchableOpacity>
-                            )}
-                        </View>
+                            </View>
+                        )}
                     </View>
 
                     {showAnswer && (
-                        <View className="absolute bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 px-4 py-5 flex-row gap-2 justify-between items-center shadow-lg">
-                            {currentRatings.map((r) => (
-                                <TouchableOpacity
-                                    key={r.label}
-                                    activeOpacity={0.85}
-                                    onPress={() => handleRatingPress(r.value)}
-                                    className={`flex-1 py-3.5 rounded-2xl items-center justify-center ${r.color}`}
-                                >
-                                    <Text className="text-white font-extrabold text-sm tracking-wide">
-                                        {r.label}
-                                    </Text>
-                                    <Text className="text-white font-bold text-[10px] mt-0.5">
-                                        {r.interval}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
+                        <View className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-4 pt-4 pb-6">
+                            <View className="flex-row gap-2">
+                                {currentRatings.map((r) => (
+                                    <TouchableOpacity
+                                        key={r.label}
+                                        activeOpacity={0.85}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${r.label}, next in ${r.interval}`}
+                                        onPress={() => handleRatingPress(r.value)}
+                                        className={`flex-1 px-1 py-3.5 rounded-xl items-center justify-center ${r.color}`}
+                                    >
+                                        <Text className="text-white font-bold text-base">
+                                            {r.label}
+                                        </Text>
+                                        <Text className="text-white font-medium text-xs mt-0.5">
+                                            {r.interval}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
                         </View>
                     )}
 
@@ -374,9 +428,12 @@ export default function ReviewScreen() {
                         <TouchableOpacity
                             activeOpacity={1}
                             onPress={() => setIsMenuVisible(false)}
-                            className="flex-1 bg-black/40 justify-start items-end pt-14 pr-4"
+                            className="flex-1 bg-black/50 justify-start items-end pt-16 pr-4"
                         >
-                            <View className="bg-white dark:bg-gray-900 rounded-2xl p-2 w-48 border border-gray-100 dark:border-gray-800 shadow-xl">
+                            <View
+                                className="bg-white dark:bg-gray-900 rounded-xl p-2 w-52 border border-gray-200 dark:border-gray-700"
+                                style={sheetShadow}
+                            >
                                 <Pressable
                                     onPress={() => {
                                         setIsMenuVisible(false);
@@ -385,23 +442,23 @@ export default function ReviewScreen() {
                                             params: { deckId, cardId: currentCard.id }
                                         });
                                     }}
-                                    className="flex-row items-center gap-3 px-3 py-3 rounded-xl active:bg-gray-100 dark:active:bg-gray-800"
+                                    className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
                                 >
                                     <Ionicons name="pencil" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
-                                    <Text className="text-gray-900 dark:text-white font-bold text-sm">Edit Card</Text>
+                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Edit card</Text>
                                 </Pressable>
 
-                                <View className="h-[1px] bg-gray-100 dark:bg-gray-800 my-1" />
+                                <View className="h-[1px] bg-gray-200 dark:bg-gray-700 my-1" />
 
                                 <Pressable
                                     onPress={() => {
                                         setIsMenuVisible(false);
                                         setIsCardInfoVisible(true);
                                     }}
-                                    className="flex-row items-center gap-3 px-3 py-3 rounded-xl active:bg-gray-100 dark:active:bg-gray-800"
+                                    className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
                                 >
                                     <Ionicons name="stats-chart" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
-                                    <Text className="text-gray-900 dark:text-white font-bold text-sm">Show Stats</Text>
+                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Show stats</Text>
                                 </Pressable>
                             </View>
                         </TouchableOpacity>

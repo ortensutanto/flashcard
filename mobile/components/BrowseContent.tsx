@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import {
     View,
     Text,
@@ -7,13 +7,12 @@ import {
     ScrollView,
     ActivityIndicator,
     Keyboard,
-    Alert,
-    Modal
+    Alert
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
+import { useColorScheme } from "nativewind";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import {
     getTopTags,
@@ -24,19 +23,6 @@ import {
 } from "../db/helpers/search";
 import { createCustomStudyFromCardIdsLocal } from "../db/helpers/custom-study";
 
-const TAG_ICONS: Record<string, keyof typeof MaterialCommunityIcons.glyphMap> = {
-    neurology: "brain",
-    musculoskeletal: "bone",
-    respiratory: "lungs",
-    microbiology: "bacteria-outline",
-    anatomy: "human",
-    pharmacology: "pill"
-};
-
-function iconForTag(name: string): keyof typeof MaterialCommunityIcons.glyphMap {
-    return TAG_ICONS[name.toLowerCase()] ?? "tag-outline";
-}
-
 const MAX_HISTORY = 5;
 
 interface BrowseContentProps {
@@ -46,7 +32,11 @@ interface BrowseContentProps {
 export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 110 }) => {
     const db = useSQLiteContext();
     const router = useRouter();
+    const tagFilterParams = useLocalSearchParams<{ selected?: string; matchAll?: string }>();
     const { t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+    const mutedIcon = isDark ? "#a1a1aa" : "#71717a";
 
     const [query, setQuery] = useState("");
     const [history, setHistory] = useState<string[]>([]);
@@ -62,7 +52,6 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
     const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
     const [tagMatchAll, setTagMatchAll] = useState(false);
     const [resultCardIds, setResultCardIds] = useState<string[]>([]);
-    const [isTagModalOpen, setIsTagModalOpen] = useState(false);
 
     const isSearchingActive = query.trim().length > 0 || selectedTagIds.length > 0;
 
@@ -115,6 +104,21 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
         }, 200);
         return () => clearTimeout(handle);
     }, [query, selectedTagIds, tagMatchAll, executeSearch]);
+
+    // The tag filter page returns its selection through route params; apply it
+    // once per distinct payload so a later local clear is not undone.
+    const appliedTagFilterRef = useRef<string | null>(null);
+    useEffect(() => {
+        const raw = tagFilterParams.selected;
+        if (raw === undefined) return;
+        const key = `${raw}|${tagFilterParams.matchAll ?? ""}`;
+        if (appliedTagFilterRef.current === key) return;
+        appliedTagFilterRef.current = key;
+        setSelectedTagIds(raw ? raw.split(",").filter(Boolean) : []);
+        if (tagFilterParams.matchAll !== undefined) {
+            setTagMatchAll(tagFilterParams.matchAll === "true");
+        }
+    }, [tagFilterParams.selected, tagFilterParams.matchAll]);
 
     const commitSearch = (value: string) => {
         const trimmed = value.trim();
@@ -200,12 +204,12 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
 
     return (
         <ScrollView
-            className="flex-1 px-5 pt-4"
+            className="flex-1 px-6 pt-6"
             contentContainerStyle={{ paddingBottom }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
         >
-            <View className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl px-4 h-12 mb-3 shadow-xs">
+            <View className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-4 h-12 mb-4">
                 {isSearchingActive && (
                     <TouchableOpacity
                         hitSlop={8}
@@ -214,7 +218,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                         accessibilityLabel={t("browse.back_to_tags")}
                         accessibilityRole="button"
                     >
-                        <Ionicons name="arrow-back" size={22} color="#1e40af" />
+                        <Ionicons name="arrow-back" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
                     </TouchableOpacity>
                 )}
 
@@ -223,14 +227,14 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                     onChangeText={setQuery}
                     onSubmitEditing={handleSearchPress}
                     placeholder={t("browse.search_placeholder")}
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor="#71717a"
                     className="flex-1 text-base text-gray-900 dark:text-white"
                     returnKeyType="search"
                 />
 
                 {query.length > 0 && (
-                    <TouchableOpacity hitSlop={8} onPress={clearTextSearch} className="pl-2">
-                        <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+                    <TouchableOpacity hitSlop={8} onPress={clearTextSearch} className="pl-2" accessibilityRole="button" accessibilityLabel={t("browse.clear_all")}>
+                        <Ionicons name="close-circle" size={18} color={mutedIcon} />
                     </TouchableOpacity>
                 )}
 
@@ -238,12 +242,14 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                     hitSlop={8}
                     onPress={handleSearchPress}
                     disabled={searching}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("browse.search_placeholder")}
                     className="pl-2"
                 >
                     {searching ? (
-                        <ActivityIndicator size="small" color="#9CA3AF" />
+                        <ActivityIndicator size="small" color={isDark ? "#60a5fa" : "#1e40af"} />
                     ) : (
-                        <Ionicons name="search" size={20} color="#6B7280" />
+                        <Ionicons name="search" size={20} color={mutedIcon} />
                     )}
                 </TouchableOpacity>
             </View>
@@ -260,34 +266,39 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                             return (
                                 <View
                                     key={tagId}
-                                    className="flex-row items-center bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-900 px-3 py-1.5 rounded-full"
+                                    className="flex-row items-center bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-900 px-3.5 py-2 rounded-lg"
                                 >
-                                    <MaterialCommunityIcons
-                                        name={iconForTag(tag.name)}
-                                        size={15}
-                                        color="#2563eb"
-                                        style={{ marginRight: 5 }}
-                                    />
-                                    <Text className="text-blue-900 dark:text-blue-300 font-extrabold text-xs mr-1.5">
+                                    <Text className="text-blue-800 dark:text-blue-300 font-bold text-sm mr-1.5">
                                         {tag.name}
                                     </Text>
                                     <TouchableOpacity
                                         hitSlop={6}
                                         onPress={() => removeSelectedTag(tagId)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${t("browse.clear_all")} ${tag.name}`}
                                     >
-                                        <Ionicons name="close-circle" size={16} color="#3b82f6" />
+                                        <Ionicons name="close-circle" size={16} color={isDark ? "#93c5fd" : "#3b82f6"} />
                                     </TouchableOpacity>
                                 </View>
                             );
                         })}
 
                         <TouchableOpacity
-                            onPress={() => setIsTagModalOpen(true)}
-                            className="flex-row items-center bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-3 py-1.5 rounded-full"
+                            onPress={() =>
+                                router.push({
+                                    pathname: "/browse-tags",
+                                    params: {
+                                        selected: selectedTagIds.join(","),
+                                        matchAll: String(tagMatchAll)
+                                    }
+                                } as any)
+                            }
+                            accessibilityRole="button"
+                            className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 rounded-lg"
                             activeOpacity={0.7}
                         >
-                            <Ionicons name="add" size={16} color="#6B7280" style={{ marginRight: 4 }} />
-                            <Text className="text-gray-700 dark:text-gray-300 font-bold text-xs">
+                            <Ionicons name="add" size={16} color={isDark ? "#60a5fa" : "#1e40af"} style={{ marginRight: 6 }} />
+                            <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
                                 {t("browse.add_tag")}
                             </Text>
                         </TouchableOpacity>
@@ -295,11 +306,13 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                         {selectedTagIds.length > 1 && (
                             <TouchableOpacity
                                 onPress={() => setTagMatchAll(!tagMatchAll)}
-                                className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-2.5 py-1.5 rounded-full"
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: tagMatchAll }}
+                                className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 rounded-lg"
                                 activeOpacity={0.7}
                             >
-                                <Text className="text-gray-600 dark:text-gray-400 font-extrabold text-xs">
-                                    {tagMatchAll ? "Match: ALL" : "Match: ANY"}
+                                <Text className="text-gray-700 dark:text-gray-300 font-bold text-sm">
+                                    {t("browse.match_mode").replace("{mode}", tagMatchAll ? "ALL" : "ANY")}
                                 </Text>
                             </TouchableOpacity>
                         )}
@@ -321,53 +334,62 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
             ) : (
                 <>
                     {history.length > 0 && (
-                        <View className="bg-white dark:bg-gray-900 p-4 rounded-3xl border border-gray-100 dark:border-gray-800 mb-5 shadow-xs">
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-black uppercase tracking-wider mb-2">
-                                Recent Searches
+                        <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
+                            <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
+                                {t("browse.recent_searches")}
                             </Text>
                             {history.map((item, index) => (
                                 <View
                                     key={`${item}-${index}`}
-                                    className="flex-row items-center justify-between py-2 border-b border-gray-50 dark:border-gray-800"
+                                    className={`flex-row items-center justify-between ${index < history.length - 1 ? "border-b border-gray-200 dark:border-gray-700" : ""}`}
                                 >
                                     <TouchableOpacity
-                                        className="flex-row items-center gap-3 flex-1"
+                                        className="flex-row items-center gap-3 flex-1 py-3"
                                         onPress={() => setQuery(item)}
+                                        accessibilityRole="button"
                                     >
-                                        <Ionicons name="time-outline" size={18} color="#6B7280" />
-                                        <Text className="text-gray-900 dark:text-white font-bold text-sm" numberOfLines={1}>
+                                        <Ionicons name="time-outline" size={18} color={mutedIcon} />
+                                        <Text className="text-gray-800 dark:text-gray-100 font-medium text-base flex-1" numberOfLines={1}>
                                             {item}
                                         </Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity hitSlop={8} onPress={() => removeHistoryItem(index)}>
-                                        <Ionicons name="close" size={18} color="#9CA3AF" />
+                                    <TouchableOpacity
+                                        hitSlop={8}
+                                        onPress={() => removeHistoryItem(index)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${t("browse.clear_all")} ${item}`}
+                                    >
+                                        <Ionicons name="close" size={18} color={mutedIcon} />
                                     </TouchableOpacity>
                                 </View>
                             ))}
                         </View>
                     )}
 
-                    <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-5 shadow-xs">
-                        <View className="flex-row items-center justify-between mb-4 pb-2 border-b border-gray-100 dark:border-gray-800">
-                            <Text className="text-gray-900 dark:text-white font-black text-sm uppercase tracking-wider">Top Tags</Text>
+                    <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
+                        <View className="flex-row items-center justify-between mb-3">
+                            <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold">
+                                {t("browse.top_tags")}
+                            </Text>
                             <TouchableOpacity
                                 hitSlop={8}
                                 onPress={loadTopTags}
-                                className="flex-row items-center gap-1"
+                                accessibilityRole="button"
+                                className="flex-row items-center gap-1.5 py-1"
                             >
-                                <Ionicons name="refresh" size={14} color="#9CA3AF" />
-                                <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold">Refresh</Text>
+                                <Ionicons name="refresh" size={15} color={mutedIcon} />
+                                <Text className="text-gray-500 dark:text-gray-400 text-sm font-medium">{t("browse.refresh")}</Text>
                             </TouchableOpacity>
                         </View>
 
                         {tagsLoading ? (
-                            <ActivityIndicator className="my-6" color="#1e40af" />
+                            <ActivityIndicator className="my-6" color={isDark ? "#60a5fa" : "#1e40af"} />
                         ) : topTags.length === 0 ? (
-                            <Text className="text-gray-400 dark:text-gray-500 text-sm text-center my-6">
-                                No tags yet — tag a card to see it here.
+                            <Text className="text-gray-500 dark:text-gray-400 text-base my-4">
+                                {t("browse.no_tags_yet")}
                             </Text>
                         ) : (
-                            <View className="flex-row flex-wrap justify-between">
+                            <View className="flex-row flex-wrap">
                                 {topTags.map((tag) => {
                                     const isSelected = selectedTagIds.includes(tag.id);
                                     return (
@@ -375,25 +397,20 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                             key={tag.id}
                                             activeOpacity={0.7}
                                             onPress={() => toggleTagSelect(tag.id)}
-                                            className={`items-center mb-4 p-2 rounded-2xl border ${
+                                            accessibilityRole="button"
+                                            accessibilityState={{ selected: isSelected }}
+                                            className={`flex-row items-center px-4 py-2.5 mr-2 mb-2 rounded-lg border ${
                                                 isSelected
                                                     ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900"
-                                                    : "bg-gray-50 dark:bg-gray-950 border-gray-100 dark:border-gray-800"
+                                                    : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                             }`}
-                                            style={{ width: "31%" }}
                                         >
-                                            <View className="w-12 h-12 bg-white dark:bg-gray-900 rounded-xl items-center justify-center mb-1.5 shadow-2xs">
-                                                <MaterialCommunityIcons
-                                                    name={iconForTag(tag.name)}
-                                                    size={22}
-                                                    color="#3b82f6"
-                                                />
-                                            </View>
                                             <Text
-                                                className={`text-xs text-center font-extrabold ${
-                                                    isSelected ? "text-blue-900 dark:text-blue-300" : "text-gray-800 dark:text-gray-200"
+                                                className={`text-sm font-bold ${
+                                                    isSelected
+                                                        ? "text-blue-800 dark:text-blue-300"
+                                                        : "text-gray-700 dark:text-gray-300"
                                                 }`}
-                                                numberOfLines={1}
                                             >
                                                 {tag.name}
                                             </Text>
@@ -406,127 +423,6 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                 </>
             )}
 
-            <Modal
-                visible={isTagModalOpen}
-                animationType="slide"
-                transparent
-                onRequestClose={() => setIsTagModalOpen(false)}
-            >
-                <View className="flex-1 justify-end bg-black/50">
-                    <TouchableOpacity
-                        className="flex-1"
-                        activeOpacity={1}
-                        onPress={() => setIsTagModalOpen(false)}
-                    />
-                    <View className="bg-white dark:bg-gray-900 rounded-t-3xl p-5 max-h-[85%] border-t border-gray-100 dark:border-gray-800">
-                        <View className="flex-row items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800 mb-4">
-                            <View className="flex-row items-center gap-2">
-                                <Ionicons name="pricetags-outline" size={20} color="#1e40af" />
-                                <Text className="text-gray-900 dark:text-white font-black text-base">
-                                    {t("browse.filter_by_tags")}
-                                </Text>
-                            </View>
-                            <TouchableOpacity
-                                hitSlop={8}
-                                onPress={() => setIsTagModalOpen(false)}
-                            >
-                                <Ionicons name="close" size={22} color="#9CA3AF" />
-                            </TouchableOpacity>
-                        </View>
-
-                        <View className="flex-row bg-gray-100 dark:bg-gray-800 p-1 rounded-xl border border-gray-200/60 dark:border-gray-700 mb-4">
-                            <TouchableOpacity
-                                onPress={() => setTagMatchAll(false)}
-                                className={`flex-1 py-2 rounded-lg items-center justify-center ${
-                                    !tagMatchAll ? "bg-white dark:bg-gray-900 shadow-2xs" : ""
-                                }`}
-                            >
-                                <Text className={!tagMatchAll ? "text-blue-900 dark:text-blue-300 font-extrabold text-xs" : "text-gray-500 font-bold text-xs"}>
-                                    {t("browse.match_any")}
-                                </Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                onPress={() => setTagMatchAll(true)}
-                                className={`flex-1 py-2 rounded-lg items-center justify-center ${
-                                    tagMatchAll ? "bg-white dark:bg-gray-900 shadow-2xs" : ""
-                                }`}
-                            >
-                                <Text className={tagMatchAll ? "text-blue-900 dark:text-blue-300 font-extrabold text-xs" : "text-gray-500 font-bold text-xs"}>
-                                    {t("browse.match_all")}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        <ScrollView showsVerticalScrollIndicator={false} className="max-h-[380px]">
-                            {tagsLoading ? (
-                                <ActivityIndicator className="my-6" color="#1e40af" />
-                            ) : topTags.length === 0 ? (
-                                <Text className="text-gray-400 dark:text-gray-500 text-sm text-center my-6">
-                                    No tags available.
-                                </Text>
-                            ) : (
-                                <View className="flex-row flex-wrap justify-between pb-4">
-                                    {topTags.map((tag) => {
-                                        const isSelected = selectedTagIds.includes(tag.id);
-                                        return (
-                                            <TouchableOpacity
-                                                key={tag.id}
-                                                activeOpacity={0.7}
-                                                onPress={() => toggleTagSelect(tag.id)}
-                                                className={`items-center mb-3 p-2.5 rounded-2xl border ${
-                                                    isSelected
-                                                        ? "bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700"
-                                                        : "bg-gray-50 dark:bg-gray-950 border-gray-100 dark:border-gray-800"
-                                                }`}
-                                                style={{ width: "31%" }}
-                                            >
-                                                <View className="w-12 h-12 bg-white dark:bg-gray-900 rounded-xl items-center justify-center mb-1.5 shadow-2xs">
-                                                    <MaterialCommunityIcons
-                                                        name={iconForTag(tag.name)}
-                                                        size={24}
-                                                        color={isSelected ? "#2563eb" : "#3b82f6"}
-                                                    />
-                                                </View>
-                                                <Text
-                                                    className={`text-xs text-center font-extrabold ${
-                                                        isSelected ? "text-blue-900 dark:text-blue-300" : "text-gray-800 dark:text-gray-200"
-                                                    }`}
-                                                    numberOfLines={1}
-                                                >
-                                                    {tag.name}
-                                                </Text>
-                                                <Text className="text-[10px] text-gray-400 font-semibold mt-0.5">
-                                                    {tag.noteCount} cards
-                                                </Text>
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                            )}
-                        </ScrollView>
-
-                        <View className="flex-row gap-3 pt-3 border-t border-gray-100 dark:border-gray-800 mt-2">
-                            <TouchableOpacity
-                                onPress={() => setSelectedTagIds([])}
-                                className="flex-1 bg-gray-100 dark:bg-gray-800 py-3 rounded-xl items-center"
-                            >
-                                <Text className="text-gray-600 dark:text-gray-300 font-bold text-sm">
-                                    {t("browse.clear_all")}
-                                </Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                onPress={() => setIsTagModalOpen(false)}
-                                className="flex-1 bg-blue-800 py-3 rounded-xl items-center"
-                                activeOpacity={0.85}
-                            >
-                                <Text className="text-white font-bold text-sm">
-                                    {t("browse.done")}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                </View>
-            </Modal>
         </ScrollView>
     );
 };
@@ -551,33 +447,34 @@ function SearchResults({
     onStartStudy?: () => void;
 }) {
     const { t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+    const mutedIcon = isDark ? "#a1a1aa" : "#71717a";
     const total = results.cards.length + results.tags.length + results.decks.length;
 
     if (searching && total === 0) {
-        return <ActivityIndicator className="my-8" color="#1e40af" />;
+        return <ActivityIndicator className="my-8" color={isDark ? "#60a5fa" : "#1e40af"} />;
     }
 
     if (total === 0) {
         return (
-            <View className="bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 items-center justify-center">
-                <Ionicons
-                    name={hasActiveFilters ? "pricetags-outline" : "search-outline"}
-                    size={40}
-                    color="#9ca3af"
-                />
-                <Text className="text-gray-400 dark:text-gray-500 text-sm text-center font-semibold mt-2 mb-4">
-                    {hasActiveFilters
-                        ? t("browse.no_decks_for_tags")
-                        : t("browse.no_results")}
-                </Text>
+            <View className="bg-white dark:bg-gray-900 p-6 rounded-xl border border-gray-200 dark:border-gray-700">
+                <View className="flex-row items-center gap-2.5">
+                    <Text className="text-gray-700 dark:text-gray-200 text-base">
+                        {hasActiveFilters
+                            ? t("browse.no_decks_for_tags")
+                            : t("browse.no_results")}
+                    </Text>
+                </View>
                 {onBack && (
                     <TouchableOpacity
                         onPress={onBack}
-                        className="bg-blue-50 dark:bg-blue-950/60 px-4 py-2 rounded-xl border border-blue-200 dark:border-blue-900 flex-row items-center gap-2"
+                        accessibilityRole="button"
+                        className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-4 py-3 rounded-xl flex-row items-center gap-2 mt-4 self-start"
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="arrow-back" size={16} color="#1e40af" />
-                        <Text className="text-blue-900 dark:text-blue-300 font-bold text-sm">
+                        <Ionicons name="arrow-back" size={16} color={isDark ? "#60a5fa" : "#1e40af"} />
+                        <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
                             {t("browse.back_to_tags")}
                         </Text>
                     </TouchableOpacity>
@@ -587,31 +484,27 @@ function SearchResults({
     }
 
     return (
-        <View className="space-y-4">
+        <View>
             {results.decks.length > 0 && (
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-4">
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-black uppercase tracking-wider mb-3">
-                        {t("browse.decks") || "Decks"} ({results.decks.length})
+                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-4">
+                    <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
+                        {t("browse.decks")} ({results.decks.length})
                     </Text>
                     {results.decks.map((deck) => (
                         <TouchableOpacity
                             key={deck.id}
                             activeOpacity={0.7}
                             onPress={() => onOpenDeck?.(deck)}
-                            className="flex-row items-center justify-between py-3 border-b border-gray-50 dark:border-gray-800 last:border-b-0"
+                            accessibilityRole="button"
+                            className="flex-row items-center justify-between py-3.5 border-b border-gray-200 dark:border-gray-700 last:border-b-0"
                         >
-                            <View className="flex-row items-center gap-3 flex-1 pr-2">
-                                <View className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 items-center justify-center">
-                                    <Ionicons name="folder-open" size={20} color="#3b82f6" />
-                                </View>
-                                <Text
-                                    className="text-gray-900 dark:text-white font-extrabold text-base flex-1"
-                                    numberOfLines={1}
-                                >
-                                    {deck.title}
-                                </Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
+                            <Text
+                                className="text-gray-800 dark:text-gray-100 font-medium text-base flex-1 pr-2"
+                                numberOfLines={1}
+                            >
+                                {deck.title}
+                            </Text>
+                            <Ionicons name="chevron-forward" size={18} color={mutedIcon} />
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -621,48 +514,49 @@ function SearchResults({
                 <TouchableOpacity
                     onPress={onStartStudy}
                     disabled={searching}
-                    className="bg-blue-800 py-3.5 rounded-2xl items-center flex-row justify-center gap-2 shadow-sm mb-4"
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: searching }}
+                    className="bg-blue-800 active:bg-blue-900 py-4 rounded-xl mb-4 items-center flex-row justify-center gap-2"
                     activeOpacity={0.85}
                 >
                     {searching ? (
                         <ActivityIndicator size="small" color="white" />
                     ) : (
-                        <Ionicons name="play-circle-outline" size={20} color="white" />
+                        <Ionicons name="play" size={18} color="white" />
                     )}
-                    <Text className="text-white font-extrabold text-sm uppercase tracking-wider">
-                        Start Custom Study
+                    <Text className="text-white font-bold text-base">
+                        {t("browse.start_custom_study")}
                     </Text>
                 </TouchableOpacity>
             )}
 
             {results.cards.length > 0 && (
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-4">
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-black uppercase tracking-wider mb-3">
-                        Cards ({results.cards.length})
+                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-4">
+                    <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
+                        {t("browse.cards")} ({results.cards.length})
                     </Text>
                     {results.cards.map((card) => (
                         <TouchableOpacity
                             key={card.id}
                             activeOpacity={0.7}
                             onPress={() => onOpenCard(card)}
-                            className="py-3 border-b border-gray-50 dark:border-gray-800 last:border-b-0"
+                            accessibilityRole="button"
+                            className="py-3.5 border-b border-gray-200 dark:border-gray-700 last:border-b-0"
                         >
                             <Text
-                                className="text-gray-900 dark:text-white font-bold text-sm leading-snug"
+                                className="text-gray-800 dark:text-gray-100 font-medium text-base"
                                 numberOfLines={2}
                             >
                                 {card.frontPreview || "(no text)"}
                             </Text>
-                            <View className="flex-row items-center mt-1.5">
-                                <Ionicons name="folder-open-outline" size={12} color="#9CA3AF" />
-                                <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold ml-1" numberOfLines={1}>
+                            <View className="flex-row items-center mt-2">
+                                <Ionicons name="folder-open-outline" size={14} color={mutedIcon} />
+                                <Text className="text-gray-500 dark:text-gray-400 text-sm ml-1.5 flex-1" numberOfLines={1}>
                                     {card.deckTitle}
                                 </Text>
-                                <View className="bg-gray-100 dark:bg-gray-800 rounded-full px-2 py-0.5 ml-2">
-                                    <Text className="text-gray-500 dark:text-gray-400 text-[10px] font-bold">
-                                        {card.cardType}
-                                    </Text>
-                                </View>
+                                <Text className="text-gray-500 dark:text-gray-400 text-sm">
+                                    {card.cardType}
+                                </Text>
                             </View>
                         </TouchableOpacity>
                     ))}
@@ -670,23 +564,22 @@ function SearchResults({
             )}
 
             {results.tags.length > 0 && (
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs">
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-black uppercase tracking-wider mb-3">
-                        Tags ({results.tags.length})
+                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                    <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
+                        {t("browse.tags")} ({results.tags.length})
                     </Text>
                     {results.tags.map((tag) => (
                         <TouchableOpacity
                             key={tag.id}
-                            className="flex-row items-center justify-between py-3 border-b border-gray-50 dark:border-gray-800 last:border-b-0"
+                            className="flex-row items-center justify-between py-3.5 border-b border-gray-200 dark:border-gray-700 last:border-b-0"
                             onPress={() => onSelectTag?.(tag.id)}
                             disabled={!onSelectTag}
                             activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: !onSelectTag }}
                         >
-                            <Text className="text-gray-900 dark:text-white font-extrabold text-sm">{tag.name}</Text>
-                            <View className="bg-blue-50 dark:bg-blue-950/60 px-2.5 py-1 rounded-full flex-row items-center gap-1">
-                                <Text className="text-blue-800 dark:text-blue-300 font-bold text-xs">{tag.noteCount} cards</Text>
-                                {onSelectTag && <Ionicons name="chevron-forward" size={14} color="#3b82f6" />}
-                            </View>
+                            <Text className="text-gray-800 dark:text-gray-100 font-medium text-base">{tag.name}</Text>
+                            {onSelectTag && <Ionicons name="add-circle-outline" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />}
                         </TouchableOpacity>
                     ))}
                 </View>

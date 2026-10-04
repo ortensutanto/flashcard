@@ -9,3 +9,9 @@ mobile/~/target/output/path
 server/dist
 server/dist/card-generation.d.ts
 TODO.md
+.impeccable/
+docs/
+DESIGN.md
+PRODUCT.md
+TODO.md
+LICENSE

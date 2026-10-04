@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, ScrollView } from "react-native";
+import { useColorScheme } from "nativewind";
 import Svg, { Rect, Text as SvgText } from "react-native-svg";
 
 export interface BarChartItem {
@@ -22,6 +23,9 @@ export const BarChart: React.FC<BarChartProps> = ({
     barColor = "#3b82f6",
     highlightColor = "#f43f5e"
 }) => {
+    const { colorScheme } = useColorScheme();
+    const labelColor = colorScheme === "dark" ? "#a1a1aa" : "#71717a";
+
     const maxValue = Math.max(1, ...items.map((i) => i.value));
     const chartHeight = 120;
     const barWidth = 24;
@@ -29,8 +33,8 @@ export const BarChart: React.FC<BarChartProps> = ({
     const totalWidth = items.length * (barWidth + gap) + 20;
 
     return (
-        <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
-            <Text className="text-gray-900 dark:text-white text-xs font-black uppercase tracking-wider mb-4">
+        <View className="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 mb-6">
+            <Text className="text-gray-700 dark:text-gray-300 font-bold text-sm mb-4">
                 {title}
             </Text>
 
@@ -50,7 +54,7 @@ export const BarChart: React.FC<BarChartProps> = ({
                                         y={y - 4}
                                         fontSize="9"
                                         fontWeight="bold"
-                                        fill="#94a3b8"
+                                        fill={labelColor}
                                         textAnchor="middle"
                                     >
                                         {item.value}
@@ -72,7 +76,7 @@ export const BarChart: React.FC<BarChartProps> = ({
                                     y={chartHeight + 16}
                                     fontSize="9"
                                     fontWeight="bold"
-                                    fill="#94a3b8"
+                                    fill={labelColor}
                                     textAnchor="middle"
                                 >
                                     {item.label}
@@ -83,7 +87,7 @@ export const BarChart: React.FC<BarChartProps> = ({
                                         x={x + barWidth / 2}
                                         y={chartHeight + 28}
                                         fontSize="8"
-                                        fill="#64748b"
+                                        fill={labelColor}
                                         textAnchor="middle"
                                     >
                                         {item.subText}

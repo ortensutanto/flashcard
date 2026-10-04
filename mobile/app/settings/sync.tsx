@@ -10,12 +10,15 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useColorScheme } from "nativewind";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { useSync } from "../../hooks/useSync";
 
 export default function SyncSettingsScreen() {
     const router = useRouter();
     const { settings, updateSettings, t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
     const {
         syncState,
         pendingCounts,
@@ -48,43 +51,35 @@ export default function SyncSettingsScreen() {
                 }}
             />
 
-            <ScrollView className="flex-1 px-5 pt-4" showsVerticalScrollIndicator={false}>
+            <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
                 {!isSignedIn && (
-                    <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 rounded-2xl mb-5 flex-row items-center gap-3">
-                        <Ionicons name="information-circle-outline" size={22} color="#d97706" />
-                        <Text className="text-amber-800 dark:text-amber-300 text-xs font-semibold flex-1">
+                    <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 rounded-xl mb-5 flex-row items-center gap-3">
+                        <Ionicons name="information-circle-outline" size={20} color="#b45309" />
+                        <Text className="text-amber-900 dark:text-amber-200 text-base flex-1">
                             {t("sync.sync_disabled_hint")}
                         </Text>
                     </View>
                 )}
 
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-5 shadow-xs">
+                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
                     <View className="flex-row justify-between items-center">
                         <View className="flex-row items-center gap-3 flex-1 pr-3">
                             {!isSignedIn ? (
-                                <View className="bg-amber-100 dark:bg-amber-950/60 p-2.5 rounded-2xl border border-amber-200 dark:border-amber-900">
-                                    <Ionicons name="person-outline" size={20} color="#d97706" />
-                                </View>
+                                <Ionicons name="person-outline" size={20} color={isDark ? "#fbbf24" : "#b45309"} />
                             ) : syncState === "syncing" ? (
-                                <View className="bg-blue-100 dark:bg-blue-950/60 p-2.5 rounded-2xl border border-blue-200 dark:border-blue-900">
-                                    <ActivityIndicator size="small" color="#1e40af" />
-                                </View>
+                                <ActivityIndicator size="small" color={isDark ? "#60a5fa" : "#1e40af"} />
                             ) : syncState === "error" ? (
-                                <View className="bg-rose-100 dark:bg-rose-950/60 p-2.5 rounded-2xl border border-rose-200 dark:border-rose-900">
-                                    <Ionicons name="alert-circle-outline" size={20} color="#e11d48" />
-                                </View>
+                                <Ionicons name="alert-circle-outline" size={20} color={isDark ? "#fb7185" : "#e11d48"} />
                             ) : (
-                                <View className="bg-emerald-100 dark:bg-emerald-950/60 p-2.5 rounded-2xl border border-emerald-200 dark:border-emerald-900">
-                                    <Ionicons name="cloud-done-outline" size={20} color="#047857" />
-                                </View>
+                                <Ionicons name="cloud-done-outline" size={20} color={isDark ? "#34d399" : "#047857"} />
                             )}
 
                             <View className="flex-1">
-                                <Text className="text-gray-900 dark:text-white text-sm font-black">
+                                <Text className="text-gray-800 dark:text-gray-100 text-base font-bold">
                                     {syncState === "error" ? t("sync.status_error") : t("sync.sync_status")}
                                 </Text>
                                 <Text
-                                    className={`text-xs font-bold mt-0.5 ${
+                                    className={`text-base font-medium mt-0.5 ${
                                         !isSignedIn
                                             ? "text-amber-600 dark:text-amber-400"
                                             : syncState === "syncing"
@@ -112,23 +107,34 @@ export default function SyncSettingsScreen() {
 
                         {!isSignedIn ? (
                             <TouchableOpacity
-                                activeOpacity={0.8}
+                                activeOpacity={0.85}
                                 onPress={() => router.push("/settings/profile" as any)}
-                                className="bg-blue-800 px-3.5 py-2 rounded-xl"
+                                accessibilityRole="button"
+                                className="h-12 px-4 rounded-xl bg-blue-800 items-center justify-center"
                             >
-                                <Text className="text-white text-xs font-black">Sign In</Text>
+                                <Text className="text-white text-sm font-bold">Sign In</Text>
                             </TouchableOpacity>
                         ) : (
                             <TouchableOpacity
-                                activeOpacity={0.8}
+                                activeOpacity={0.85}
                                 onPress={() => syncNow(false)}
                                 disabled={syncState === "syncing"}
-                                className={`px-3.5 py-2 rounded-xl flex-row items-center gap-1.5 ${
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: syncState === "syncing" }}
+                                className={`h-12 px-4 rounded-xl flex-row items-center gap-1.5 justify-center ${
                                     syncState === "syncing" ? "bg-gray-100 dark:bg-gray-800" : "bg-blue-800"
                                 }`}
                             >
-                                <Ionicons name="sync" size={14} color="#ffffff" />
-                                <Text className="text-white text-xs font-black">
+                                <Ionicons
+                                    name="sync"
+                                    size={16}
+                                    color={syncState === "syncing" ? (isDark ? "#a1a1aa" : "#71717a") : "#ffffff"}
+                                />
+                                <Text
+                                    className={`text-sm font-bold ${
+                                        syncState === "syncing" ? "text-gray-500 dark:text-gray-400" : "text-white"
+                                    }`}
+                                >
                                     {t("sync.sync_now")}
                                 </Text>
                             </TouchableOpacity>
@@ -136,13 +142,13 @@ export default function SyncSettingsScreen() {
                     </View>
                 </View>
 
-                <View className={`bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-5 shadow-xs ${!isSignedIn ? "opacity-50" : ""}`}>
-                    <View className="flex-row justify-between items-center py-2 border-b border-gray-100 dark:border-gray-800 mb-2">
+                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
+                    <View className="flex-row justify-between items-center pb-4 mb-4 border-b border-gray-200 dark:border-gray-700">
                         <View className="flex-1 pr-4">
-                            <Text className="text-gray-900 dark:text-white text-base font-extrabold">
+                            <Text className={`text-base font-bold ${isSignedIn ? "text-gray-800 dark:text-gray-100" : "text-gray-500 dark:text-gray-400"}`}>
                                 {t("sync.auto_sync")}
                             </Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs">
+                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
                                 {t("sync.auto_sync_sub")}
                             </Text>
                         </View>
@@ -150,17 +156,17 @@ export default function SyncSettingsScreen() {
                             value={settings.autoSync}
                             disabled={!isSignedIn}
                             onValueChange={(val) => updateSettings({ autoSync: val })}
-                            trackColor={{ false: "#e2e8f0", true: "#1e40af" }}
+                            trackColor={{ false: "#e4e4e7", true: "#1e40af" }}
                             thumbColor="#ffffff"
                         />
                     </View>
 
-                    <View className="flex-row justify-between items-center py-2">
+                    <View className="flex-row justify-between items-center">
                         <View className="flex-1 pr-4">
-                            <Text className="text-gray-900 dark:text-white text-base font-extrabold">
+                            <Text className={`text-base font-bold ${isSignedIn ? "text-gray-800 dark:text-gray-100" : "text-gray-500 dark:text-gray-400"}`}>
                                 {t("sync.metered")}
                             </Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs">
+                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
                                 {t("sync.metered_sub")}
                             </Text>
                         </View>
@@ -168,43 +174,53 @@ export default function SyncSettingsScreen() {
                             value={settings.syncMetered}
                             disabled={!isSignedIn}
                             onValueChange={(val) => updateSettings({ syncMetered: val })}
-                            trackColor={{ false: "#e2e8f0", true: "#1e40af" }}
+                            trackColor={{ false: "#e4e4e7", true: "#1e40af" }}
                             thumbColor="#ffffff"
                         />
                     </View>
                 </View>
 
-                <View className={`bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs ${!isSignedIn ? "opacity-50" : ""}`}>
-                    <Text className="text-gray-900 dark:text-white text-base font-extrabold mb-1">
+                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-6">
+                    <Text className={`text-base font-bold ${isSignedIn ? "text-gray-800 dark:text-gray-100" : "text-gray-500 dark:text-gray-400"}`}>
                         {t("sync.network_timeout")}
                     </Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs mb-4">
+                    <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5 mb-4">
                         {t("sync.timeout_sub")}
                     </Text>
 
                     <View className="flex-row gap-2">
-                        {[120, 300, 600, 900].map((sec) => (
-                            <TouchableOpacity
-                                key={sec}
-                                disabled={!isSignedIn}
-                                onPress={() => updateSettings({ networkTimeoutSec: sec })}
-                                className={`px-4 py-2.5 rounded-xl border flex-1 items-center ${
-                                    settings.networkTimeoutSec === sec
-                                        ? "bg-blue-900 border-blue-900"
-                                        : "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
-                                }`}
-                            >
-                                <Text
-                                    className={`font-black text-xs ${
-                                        settings.networkTimeoutSec === sec
-                                            ? "text-white"
-                                            : "text-gray-700 dark:text-gray-300"
+                        {[120, 300, 600, 900].map((sec) => {
+                            const isSelected = settings.networkTimeoutSec === sec;
+                            const isDisabled = !isSignedIn;
+                            return (
+                                <TouchableOpacity
+                                    key={sec}
+                                    disabled={isDisabled}
+                                    onPress={() => updateSettings({ networkTimeoutSec: sec })}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ selected: isSelected, disabled: isDisabled }}
+                                    className={`flex-1 py-3.5 rounded-lg border items-center ${
+                                        isSelected
+                                            ? "bg-blue-800 border-blue-800"
+                                            : isDisabled
+                                            ? "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700"
+                                            : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                     }`}
                                 >
-                                    {sec >= 60 ? `${Math.round(sec / 60)}m` : `${sec}s`}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
+                                    <Text
+                                        className={`text-sm font-bold ${
+                                            isSelected
+                                                ? "text-white"
+                                                : isDisabled
+                                                ? "text-gray-400 dark:text-gray-500"
+                                                : "text-gray-700 dark:text-gray-300"
+                                        }`}
+                                    >
+                                        {sec >= 60 ? `${Math.round(sec / 60)}m` : `${sec}s`}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
                 </View>
             </ScrollView>

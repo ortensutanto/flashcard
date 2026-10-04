@@ -116,6 +116,21 @@
         "timeout_sub": "Detik sebelum permintaan dibatalkan",
         "sync_disabled_hint": "Silakan masuk untuk mengaktifkan sinkronisasi."
     },
+    "sync_panel": {
+        "cards": "Kartu",
+        "study_stats": "Statistik belajar",
+        "decks_notes": "Deck & catatan",
+        "up_to_date": "Selaras",
+        "pending": "{count} menunggu",
+        "last_sync": "Sinkron terakhir {value}",
+        "never": "belum pernah",
+        "just_now": "baru saja",
+        "minutes_ago": "{count} menit lalu",
+        "hours_ago": "{count} jam lalu",
+        "updates_available": "Pembaruan tersedia",
+        "import": "Impor",
+        "sign_in": "Masuk untuk sinkronisasi"
+    },
     "notifications": {
         "title": "Notifikasi & Target",
         "daily_goal": "Target Kartu Harian",
@@ -189,7 +204,17 @@
         "clear_all": "Hapus Semua",
         "no_results": "Tidak ada dek, kartu, atau label ditemukan.",
         "search_placeholder": "Cari dek, kartu, atau label...",
-        "decks": "Dek"
+        "decks": "Dek",
+        "cards": "Kartu",
+        "tags": "Label",
+        "recent_searches": "Pencarian terbaru",
+        "top_tags": "Label teratas",
+        "refresh": "Muat ulang",
+        "start_custom_study": "Mulai belajar khusus",
+        "no_tags_yet": "Belum ada label. Beri label pada kartu dan akan muncul di sini.",
+        "no_tags_available": "Tidak ada label tersedia.",
+        "cards_count": "{count} kartu",
+        "match_mode": "Cocokkan: {mode}"
     },
     "shared_decks": {
         "loading": "Memuat detail dek...",
@@ -230,5 +255,40 @@
         "deck_name_required_msg": "Silakan isi nama dek.",
         "deck_updated_title": "Berhasil",
         "deck_updated_msg": "Dek berhasil diperbarui!"
+    },
+    "create_card": {
+        "cloze_hint": "Pilih teks di kartu di atas, lalu ketuk Cloze untuk menyembunyikannya."
+    },
+    "stats": {
+        "calculating": "Menghitung statistik...",
+        "overview": "Ringkasan",
+        "current_streak": "Rentetan saat ini",
+        "best_streak": "Rentetan terbaik",
+        "facts_retained": "Fakta diingat",
+        "true_retention": "Retensi sebenarnya",
+        "leech_cards": "Kartu lintah",
+        "badges": "Lencana pencapaian",
+        "unlocked": "Tercapai",
+        "time_studied_today": "Waktu belajar hari ini",
+        "time_reviewed": "Waktu diulas",
+        "total": "Total",
+        "average_per_review": "Rata-rata per ulasan",
+        "answer_ratings": "Penilaian jawaban",
+        "total_count": "Total {count}",
+        "to_go": "{count} lagi",
+        "more_badges": "{count} lencana lagi",
+        "more_badge_one": "1 lencana lagi",
+        "hide_badges": "Sembunyikan lencana lainnya",
+        "review_heatmap": "Peta panas ulasan",
+        "days_active": "Aktif {count} hari",
+        "days_active_one": "Aktif 1 hari",
+        "total_reviews": "Total ulasan",
+        "days_studied": "Hari belajar",
+        "daily_average": "Rata-rata harian",
+        "streak": "Rentetan",
+        "less": "Lebih sedikit",
+        "more": "Lebih banyak",
+        "card_state_distribution": "Distribusi status kartu",
+        "total_cards": "Total kartu"
     }
 }

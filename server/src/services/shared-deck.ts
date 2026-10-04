@@ -248,6 +248,9 @@ export async function recordDeckReaction(id: string, reactionType: "like" | "dis
         throw new Error("Authentication required to rate shared decks");
     }
 
+    // Explicit maxWait/timeout: without options Prisma uses its default interactive
+    // transaction timeout (5000 ms), which surfaces as "Transaction API error: A ...
+    // cannot be executed on an expired transaction".
     return await prisma.$transaction(async (tx) => {
         const deck = await tx.publicDeck.findUnique({
             where: { id }
@@ -317,5 +320,8 @@ export async function recordDeckReaction(id: string, reactionType: "like" | "dis
 
             return { userReaction: reactionType, likes: updatedDeck.likesCount, dislikes: updatedDeck.dislikesCount };
         }
+    }, {
+        maxWait: 5000,
+        timeout: 10000
     });
 }

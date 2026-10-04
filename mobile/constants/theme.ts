@@ -56,19 +56,38 @@ export const palette = {
     }
 } as const;
 
-export const getMarkdownThemeStyle = (isDark: boolean) => ({
-    paragraph: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    h1: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    h2: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    h3: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    h4: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    h5: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    h6: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    list: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    strong: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    em: { color: isDark ? palette.text.secondary.dark : palette.text.secondary.light },
-    code: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    codeBlock: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    math: { color: isDark ? palette.text.primary.dark : palette.text.primary.light },
-    inlineMath: { color: isDark ? palette.text.primary.dark : palette.text.primary.light }
-});
+// Markdown body type. Defaults to the app body size (17px) and left alignment;
+// the study card passes a larger size and centered text because card content is
+// read at arm's length and sits mid-screen.
+export const getMarkdownThemeStyle = (isDark: boolean, bodySize = 17, align: "left" | "center" = "left") => {
+    const primary = isDark ? palette.text.primary.dark : palette.text.primary.light;
+    const secondary = isDark ? palette.text.secondary.dark : palette.text.secondary.light;
+
+    const body = {
+        fontSize: bodySize,
+        lineHeight: Math.round(bodySize * 1.55),
+        textAlign: align
+    };
+    const heading = (multiplier: number) => ({
+        ...body,
+        fontSize: Math.round(bodySize * multiplier),
+        fontWeight: "700"
+    });
+
+    return {
+        paragraph: { ...body, color: primary },
+        h1: { ...heading(1.7), color: primary },
+        h2: { ...heading(1.5), color: primary },
+        h3: { ...heading(1.35), color: primary },
+        h4: { ...heading(1.2), color: primary },
+        h5: { ...heading(1.1), color: primary },
+        h6: { ...heading(1.05), color: primary },
+        list: { ...body, color: primary },
+        strong: { color: primary },
+        em: { color: secondary },
+        code: { ...body, color: primary },
+        codeBlock: { ...body, color: primary },
+        math: { color: primary },
+        inlineMath: { color: primary }
+    };
+};

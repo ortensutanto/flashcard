@@ -36,7 +36,7 @@ export const SyncButton: React.FC = () => {
         transform: [{ rotate: `${rotation.value}deg` }]
     }));
 
-    let iconColor = "#94a3b8";
+    let iconColor = "#a1a1aa";
     if (isSignedIn) {
         if (syncState === "syncing") {
             iconColor = "#2563eb";
@@ -47,7 +47,7 @@ export const SyncButton: React.FC = () => {
         } else if (cloudUpdatesCount > 0) {
             iconColor = "#3b82f6";
         } else {
-            iconColor = "#475569";
+            iconColor = "#71717a";
         }
     }
 
@@ -56,11 +56,13 @@ export const SyncButton: React.FC = () => {
             activeOpacity={0.7}
             disabled={!isSignedIn}
             onPress={() => setIsPanelOpen(!isPanelOpen)}
-            className={`w-10 h-10 rounded-2xl bg-gray-100 dark:bg-gray-800 items-center justify-center relative shadow-xs ${
+            accessibilityRole="button"
+            accessibilityLabel={isSignedIn ? "Sync status" : "Sign in to sync"}
+            className={`w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 items-center justify-center relative ${
                 !isSignedIn ? "opacity-40" : ""
             }`}
         >
-            <Animated.View style={animatedStyle}>
+            <Animated.View style={[{ width: 24, height: 24 }, animatedStyle]} className="items-center justify-center">
                 <Ionicons
                     name={
                         !isSignedIn
@@ -73,22 +75,26 @@ export const SyncButton: React.FC = () => {
                             ? "cloud-download-outline"
                             : "sync-circle-outline"
                     }
-                    size={22}
+                    size={20}
                     color={iconColor}
                 />
             </Animated.View>
 
             {isSignedIn && (
                 pendingCounts.total > 0 ? (
-                    <View className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-amber-500 rounded-full items-center justify-center border-2 border-white dark:border-gray-900">
-                        <Text className="text-white text-[10px] font-black">
+                    <View className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 bg-amber-500 rounded-full items-center justify-center border-2 border-white dark:border-gray-900">
+                        <Text
+                            className="text-white text-xs leading-none font-bold"
+                            numberOfLines={1}
+                            allowFontScaling={false}
+                        >
                             {pendingCounts.total > 99 ? "99+" : pendingCounts.total}
                         </Text>
                     </View>
                 ) : cloudUpdatesCount > 0 ? (
-                    <View className="absolute top-0 right-0 w-3 h-3 bg-blue-500 rounded-full border-2 border-white dark:border-gray-900" />
+                    <View className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-blue-500 rounded-full border-2 border-white dark:border-gray-900" />
                 ) : syncState === "error" ? (
-                    <View className="absolute top-0 right-0 w-3 h-3 bg-rose-500 rounded-full border-2 border-white dark:border-gray-900" />
+                    <View className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-rose-500 rounded-full border-2 border-white dark:border-gray-900" />
                 ) : null
             )}
         </TouchableOpacity>

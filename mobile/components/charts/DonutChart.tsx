@@ -1,13 +1,20 @@
 import React from "react";
 import { View, Text } from "react-native";
+import { useColorScheme } from "nativewind";
 import Svg, { Path, G } from "react-native-svg";
 import { CardStateDistributionData } from "../../db/helpers/user-stats";
+import { useAppSettings } from "../../db/helpers/app-settings-context";
 
 interface DonutChartProps {
     data: CardStateDistributionData;
 }
 
 export const DonutChart: React.FC<DonutChartProps> = ({ data }) => {
+    const { colorScheme } = useColorScheme();
+    const { t } = useAppSettings();
+    const isDark = colorScheme === "dark";
+    const trackColor = isDark ? "#27272a" : "#e4e4e7";
+
     const total = data.totalCards;
     const slices = [
         { label: "New", count: data.newCount, color: "#94a3b8" },
@@ -38,9 +45,9 @@ export const DonutChart: React.FC<DonutChartProps> = ({ data }) => {
     };
 
     return (
-        <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
-            <Text className="text-gray-900 dark:text-white text-xs font-black uppercase tracking-wider mb-4">
-                Card State Distribution
+        <View className="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 mb-6">
+            <Text className="text-gray-700 dark:text-gray-300 font-bold text-sm mb-4">
+                {t("stats.card_state_distribution")}
             </Text>
 
             <View className="flex-row items-center justify-around">
@@ -51,7 +58,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({ data }) => {
                                 <Path
                                     d={createArcPath(0, 359.9)}
                                     fill="none"
-                                    stroke="#e2e8f0"
+                                    stroke={trackColor}
                                     strokeWidth={strokeWidth}
                                 />
                             ) : (
@@ -78,8 +85,8 @@ export const DonutChart: React.FC<DonutChartProps> = ({ data }) => {
                     </Svg>
 
                     <View className="absolute items-center justify-center">
-                        <Text className="text-gray-900 dark:text-white text-2xl font-black">{total}</Text>
-                        <Text className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase">Total Cards</Text>
+                        <Text className="text-gray-700 dark:text-gray-300 text-2xl font-bold">{total}</Text>
+                        <Text className="text-gray-500 dark:text-gray-400 text-[10px] font-bold uppercase">{t("stats.total_cards")}</Text>
                     </View>
                 </View>
 
@@ -90,10 +97,10 @@ export const DonutChart: React.FC<DonutChartProps> = ({ data }) => {
                             <View key={idx} className="flex-row items-center gap-2 mb-1.5">
                                 <View style={{ backgroundColor: slice.color }} className="w-3 h-3 rounded-full" />
                                 <View>
-                                    <Text className="text-gray-900 dark:text-gray-200 font-extrabold text-xs">
+                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs">
                                         {slice.label}: {slice.count}
                                     </Text>
-                                    <Text className="text-gray-400 dark:text-gray-500 text-[10px]">
+                                    <Text className="text-gray-500 dark:text-gray-400 text-[10px]">
                                         ({pct}%)
                                     </Text>
                                 </View>

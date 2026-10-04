@@ -8,6 +8,7 @@ import {
     Pressable
 } from "react-native";
 import { useRouter } from "expo-router";
+import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSync } from "../hooks/useSync";
 import { useAppSettings } from "../db/helpers/app-settings-context";
@@ -25,7 +26,9 @@ export const SyncStatusPanel: React.FC = () => {
         syncNow,
         importUpdates
     } = useSync();
-    const { settings } = useAppSettings();
+    const { settings, t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
 
     const isSignedIn = Boolean(settings.authToken);
 
@@ -34,15 +37,29 @@ export const SyncStatusPanel: React.FC = () => {
     }
 
     const formatLastSync = () => {
-        if (!lastSyncAt) return "Never";
+        if (!lastSyncAt) return t("sync_panel.never");
         const diffSec = Math.floor((Date.now() - lastSyncAt) / 1000);
-        if (diffSec < 60) return "Just now";
+        if (diffSec < 60) return t("sync_panel.just_now");
         const diffMin = Math.floor(diffSec / 60);
-        if (diffMin < 60) return `${diffMin}m ago`;
+        if (diffMin < 60) return t("sync_panel.minutes_ago").replace("{count}", String(diffMin));
         const diffHours = Math.floor(diffMin / 60);
-        if (diffHours < 24) return `${diffHours}h ago`;
+        if (diffHours < 24) return t("sync_panel.hours_ago").replace("{count}", String(diffHours));
         return new Date(lastSyncAt).toLocaleDateString();
     };
+
+    const isSyncing = syncState === "syncing";
+    const mutedIcon = isDark ? "#a1a1aa" : "#71717a";
+
+    const rows = [
+        { key: "cards", icon: "copy-outline" as const, label: t("sync_panel.cards"), pending: pendingCounts.cards },
+        { key: "reviewLogs", icon: "stats-chart-outline" as const, label: t("sync_panel.study_stats"), pending: pendingCounts.reviewLogs },
+        {
+            key: "decksNotes",
+            icon: "folder-outline" as const,
+            label: t("sync_panel.decks_notes"),
+            pending: pendingCounts.decks + pendingCounts.notes
+        }
+    ];
 
     return (
         <Modal
@@ -52,109 +69,92 @@ export const SyncStatusPanel: React.FC = () => {
             onRequestClose={() => setIsPanelOpen(false)}
         >
             <Pressable
-                className="flex-1 bg-black/30"
+                className="flex-1 bg-black/50"
                 onPress={() => setIsPanelOpen(false)}
+                accessibilityLabel={t("sync.title")}
             >
-                <View className="pt-24 px-5 items-end">
+                <View className="pt-20 px-6 items-end">
                     <Pressable
                         onPress={(e) => e.stopPropagation()}
-                        className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-5 shadow-2xl"
+                        accessibilityViewIsModal
+                        className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5"
+                        style={{
+                            shadowColor: "#000",
+                            shadowOpacity: isDark ? 0.5 : 0.16,
+                            shadowRadius: 32,
+                            shadowOffset: { width: 0, height: 12 },
+                            elevation: 16
+                        }}
                     >
-                        <View className="flex-row justify-between items-center pb-4 border-b border-gray-100 dark:border-gray-800 mb-4">
+                        <View className="pb-4 border-b border-gray-200 dark:border-gray-700 mb-4">
                             <View className="flex-row items-center gap-2">
-                                <Ionicons name="cloud-done-outline" size={20} color="#2563eb" />
-                                <Text className="text-gray-900 dark:text-white font-black text-base">
-                                    Cloud Sync
+                                <Ionicons name="cloud-done-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                <Text className="text-gray-800 dark:text-gray-100 font-bold text-lg">
+                                    {t("sync.sync_status")}
                                 </Text>
                             </View>
-                            <Text className="text-gray-400 dark:text-gray-500 font-bold text-xs">
-                                Last: {formatLastSync()}
+                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                                {t("sync_panel.last_sync").replace("{value}", formatLastSync())}
                             </Text>
                         </View>
 
-                        <View className="space-y-3 mb-5">
-                            <View className="flex-row justify-between items-center py-1">
-                                <View className="flex-row items-center gap-2.5">
-                                    <Ionicons name="copy-outline" size={16} color="#64748b" />
-                                    <Text className="text-gray-800 dark:text-gray-200 font-bold text-sm">
-                                        Cards
-                                    </Text>
-                                </View>
-                                {pendingCounts.cards > 0 ? (
-                                    <View className="bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 rounded-full border border-amber-200 dark:border-amber-900">
-                                        <Text className="text-amber-700 dark:text-amber-300 font-black text-xs">
-                                            {pendingCounts.cards} pending
+                        <View className="mb-5">
+                            {rows.map((row, idx) => (
+                                <View
+                                    key={row.key}
+                                    className={`flex-row justify-between items-center py-3 `}
+                                >
+                                    <View className="flex-row items-center gap-2.5">
+                                        <Ionicons name={row.icon} size={18} color={mutedIcon} />
+                                        <Text className="text-gray-800 dark:text-gray-100 font-medium text-base">
+                                            {row.label}
                                         </Text>
                                     </View>
-                                ) : (
-                                    <Text className="text-emerald-600 dark:text-emerald-400 font-black text-xs">
-                                        ✓ up to date
-                                    </Text>
-                                )}
-                            </View>
-
-                            <View className="flex-row justify-between items-center py-1">
-                                <View className="flex-row items-center gap-2.5">
-                                    <Ionicons name="stats-chart-outline" size={16} color="#64748b" />
-                                    <Text className="text-gray-800 dark:text-gray-200 font-bold text-sm">
-                                        Study Stats
-                                    </Text>
-                                </View>
-                                {pendingCounts.reviewLogs > 0 ? (
-                                    <View className="bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 rounded-full border border-amber-200 dark:border-amber-900">
-                                        <Text className="text-amber-700 dark:text-amber-300 font-black text-xs">
-                                            {pendingCounts.reviewLogs} pending
+                                    {row.pending > 0 ? (
+                                        <Text className="text-amber-700 dark:text-amber-300 font-bold text-base">
+                                            {t("sync_panel.pending").replace("{count}", String(row.pending))}
                                         </Text>
-                                    </View>
-                                ) : (
-                                    <Text className="text-emerald-600 dark:text-emerald-400 font-black text-xs">
-                                        ✓ up to date
-                                    </Text>
-                                )}
-                            </View>
-
-                            <View className="flex-row justify-between items-center py-1">
-                                <View className="flex-row items-center gap-2.5">
-                                    <Ionicons name="folder-outline" size={16} color="#64748b" />
-                                    <Text className="text-gray-800 dark:text-gray-200 font-bold text-sm">
-                                        Decks & Notes
-                                    </Text>
-                                </View>
-                                {pendingCounts.decks + pendingCounts.notes > 0 ? (
-                                    <View className="bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 rounded-full border border-amber-200 dark:border-amber-900">
-                                        <Text className="text-amber-700 dark:text-amber-300 font-black text-xs">
-                                            {pendingCounts.decks + pendingCounts.notes} pending
+                                    ) : (
+                                        <Text className="text-emerald-700 dark:text-emerald-400 font-medium text-base">
+                                            {t("sync_panel.up_to_date")}
                                         </Text>
-                                    </View>
-                                ) : (
-                                    <Text className="text-emerald-600 dark:text-emerald-400 font-black text-xs">
-                                        ✓ up to date
-                                    </Text>
-                                )}
-                            </View>
+                                    )}
+                                </View>
+                            ))}
                         </View>
 
                         {cloudUpdatesCount > 0 && (
-                            <View className="bg-blue-50 dark:bg-blue-950/60 p-3.5 rounded-2xl border border-blue-200 dark:border-blue-900 mb-4 flex-row justify-between items-center">
-                                <View className="flex-row items-center gap-2">
-                                    <Ionicons name="arrow-down-circle" size={18} color="#2563eb" />
-                                    <Text className="text-blue-900 dark:text-blue-300 font-black text-xs">
-                                        Updates available
+                            <View className="bg-blue-50 dark:bg-blue-950/60 p-3.5 rounded-xl border border-blue-200 dark:border-blue-900 mb-4 flex-row justify-between items-center gap-3">
+                                <View className="flex-row items-center gap-2 flex-1">
+                                    <Text className="text-blue-800 dark:text-blue-300 font-bold text-base flex-1">
+                                        {t("sync_panel.updates_available")}
                                     </Text>
                                 </View>
                                 <TouchableOpacity
+                                    activeOpacity={0.85}
                                     onPress={importUpdates}
-                                    disabled={syncState === "syncing"}
-                                    className="bg-blue-800 px-3 py-1.5 rounded-xl"
+                                    disabled={isSyncing}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ disabled: isSyncing }}
+                                    className={`h-11 px-4 rounded-lg items-center justify-center ${
+                                        isSyncing ? "bg-gray-100 dark:bg-gray-800" : "bg-blue-800"
+                                    }`}
                                 >
-                                    <Text className="text-white font-extrabold text-xs">Import</Text>
+                                    <Text
+                                        className={`text-sm font-bold ${
+                                            isSyncing ? "text-gray-500 dark:text-gray-400" : "text-white"
+                                        }`}
+                                    >
+                                        {t("sync_panel.import")}
+                                    </Text>
                                 </TouchableOpacity>
                             </View>
                         )}
 
                         {lastError && (
-                            <View className="bg-rose-50 dark:bg-rose-950/60 p-3 rounded-2xl border border-rose-200 dark:border-rose-900 mb-4">
-                                <Text className="text-rose-700 dark:text-rose-300 font-bold text-xs">
+                            <View className="bg-rose-50 dark:bg-rose-950/60 p-3.5 rounded-xl border border-rose-200 dark:border-rose-900 mb-4 flex-row items-start gap-2">
+                                <Ionicons name="alert-circle-outline" size={18} color={isDark ? "#fb7185" : "#e11d48"} />
+                                <Text className="text-rose-800 dark:text-rose-300 text-base flex-1">
                                     {lastError}
                                 </Text>
                             </View>
@@ -163,19 +163,25 @@ export const SyncStatusPanel: React.FC = () => {
                         {isSignedIn ? (
                             <TouchableOpacity
                                 onPress={() => syncNow()}
-                                disabled={syncState === "syncing"}
+                                disabled={isSyncing}
                                 activeOpacity={0.85}
-                                className="bg-blue-800 py-3.5 rounded-2xl items-center justify-center flex-row gap-2 shadow-xs"
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: isSyncing }}
+                                className={`h-14 rounded-xl items-center justify-center flex-row gap-2 ${
+                                    isSyncing ? "bg-gray-100 dark:bg-gray-800" : "bg-blue-800"
+                                }`}
                             >
-                                {syncState === "syncing" ? (
+                                {isSyncing ? (
                                     <>
-                                        <ActivityIndicator color="#ffffff" size="small" />
-                                        <Text className="text-white font-black text-sm">Syncing...</Text>
+                                        <ActivityIndicator color={mutedIcon} size="small" />
+                                        <Text className="text-gray-600 dark:text-gray-300 font-bold text-base">
+                                            {t("sync.status_syncing")}
+                                        </Text>
                                     </>
                                 ) : (
                                     <>
-                                        <Ionicons name="sync" size={16} color="#ffffff" />
-                                        <Text className="text-white font-black text-sm">Sync Now</Text>
+                                        <Ionicons name="sync" size={18} color="#ffffff" />
+                                        <Text className="text-white font-bold text-base">{t("sync.sync_now")}</Text>
                                     </>
                                 )}
                             </TouchableOpacity>
@@ -186,9 +192,10 @@ export const SyncStatusPanel: React.FC = () => {
                                     router.push("/login" as any);
                                 }}
                                 activeOpacity={0.85}
-                                className="bg-blue-800 py-3.5 rounded-2xl items-center justify-center shadow-xs"
+                                accessibilityRole="button"
+                                className="h-14 bg-blue-800 rounded-xl items-center justify-center"
                             >
-                                <Text className="text-white font-black text-sm">Sign In to Sync</Text>
+                                <Text className="text-white font-bold text-base">{t("sync_panel.sign_in")}</Text>
                             </TouchableOpacity>
                         )}
                     </Pressable>

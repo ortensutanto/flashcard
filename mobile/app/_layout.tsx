@@ -50,6 +50,7 @@ function RootStack() {
             <Stack.Screen name="review" options={{ title: "Study" }} />
             <Stack.Screen name="stats" options={{ title: "User Statistics" }} />
             <Stack.Screen name="browse" options={{ headerShown: false }} />
+            <Stack.Screen name="browse-tags" options={{ title: "Filter by Tags" }} />
             <Stack.Screen name="shared-decks/index" options={{ title: "Shared Decks" }} />
             <Stack.Screen name="shared-decks/[id]" options={{ title: "Shared Decks" }} />
             <Stack.Screen name="shared-decks/upload" options={{ title: "Upload Shared Deck" }} />

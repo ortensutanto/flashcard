@@ -116,6 +116,21 @@
         "timeout_sub": "Seconds before request aborts",
         "sync_disabled_hint": "Please sign in to enable synchronization."
     },
+    "sync_panel": {
+        "cards": "Cards",
+        "study_stats": "Study stats",
+        "decks_notes": "Decks & notes",
+        "up_to_date": "Up to date",
+        "pending": "{count} pending",
+        "last_sync": "Last sync {value}",
+        "never": "never",
+        "just_now": "just now",
+        "minutes_ago": "{count}m ago",
+        "hours_ago": "{count}h ago",
+        "updates_available": "Updates available",
+        "import": "Import",
+        "sign_in": "Sign in to sync"
+    },
     "notifications": {
         "title": "Notifications & Goals",
         "daily_goal": "Daily Review Target Goal",
@@ -189,7 +204,17 @@
         "clear_all": "Clear All",
         "no_results": "No decks, cards, or tags found.",
         "search_placeholder": "Search decks, cards, or tags...",
-        "decks": "Decks"
+        "decks": "Decks",
+        "cards": "Cards",
+        "tags": "Tags",
+        "recent_searches": "Recent searches",
+        "top_tags": "Top tags",
+        "refresh": "Refresh",
+        "start_custom_study": "Start custom study",
+        "no_tags_yet": "No tags yet. Tag a card and it will show up here.",
+        "no_tags_available": "No tags available.",
+        "cards_count": "{count} cards",
+        "match_mode": "Match: {mode}"
     },
     "shared_decks": {
         "loading": "Loading deck details...",
@@ -230,5 +255,40 @@
         "deck_name_required_msg": "Please enter a deck name.",
         "deck_updated_title": "Success",
         "deck_updated_msg": "Deck updated successfully!"
+    },
+    "create_card": {
+        "cloze_hint": "Select text in the card above, then tap Cloze to hide it."
+    },
+    "stats": {
+        "calculating": "Calculating statistics...",
+        "overview": "Overview",
+        "current_streak": "Current streak",
+        "best_streak": "Best streak",
+        "facts_retained": "Facts retained",
+        "true_retention": "True retention",
+        "leech_cards": "Leech cards",
+        "badges": "Achievement badges",
+        "unlocked": "Unlocked",
+        "time_studied_today": "Time studied today",
+        "time_reviewed": "Time reviewed",
+        "total": "Total",
+        "average_per_review": "Average per review",
+        "answer_ratings": "Answer ratings",
+        "total_count": "{count} total",
+        "to_go": "{count} to go",
+        "more_badges": "{count} more badges",
+        "more_badge_one": "1 more badge",
+        "hide_badges": "Hide remaining badges",
+        "review_heatmap": "Review heatmap",
+        "days_active": "{count} days active",
+        "days_active_one": "1 day active",
+        "total_reviews": "Total reviews",
+        "days_studied": "Days studied",
+        "daily_average": "Daily average",
+        "streak": "Streak",
+        "less": "Less",
+        "more": "More",
+        "card_state_distribution": "Card state distribution",
+        "total_cards": "Total cards"
     }
 }
