@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     View,
     Text,
@@ -12,11 +12,18 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useColorScheme } from "nativewind";
-import { fetchSharedDeckById, incrementSharedDeckDownloadCount, reactToSharedDeck, SharedDeckDetail } from "../../services/sharedDecks";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
+import {
+    fetchSharedDeckById,
+    incrementSharedDeckDownloadCount,
+    reactToSharedDeck,
+    SharedDeckDetail
+} from "../../services/sharedDecks";
 import { downloadAndImportSharedDeck } from "../../db/helpers/shared-decks-import";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
+
+const CONTENT_MAX_WIDTH = 640;
 
 export default function SharedDeckDetailScreen() {
     const db = useSQLiteContext();
@@ -37,56 +44,129 @@ export default function SharedDeckDetailScreen() {
     const [sampleQuery, setSampleQuery] = useState("");
     const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
 
-    const loadDeckDetail = useCallback(async () => {
-        if (!id) return;
-        setLoading(true);
-        const controller = new AbortController();
+    const requestIdRef = useRef(0);
 
-        try {
-            const result = await fetchSharedDeckById(id, settings.authToken, controller.signal);
-            setDeckDetail(result);
-            if (result) {
-                if (result.userReaction !== undefined) {
-                    setUserReaction(result.userReaction);
+    const loadDeckDetail = useCallback((): AbortController => {
+        const controller = new AbortController();
+        if (!id) return controller;
+
+        setLoading(true);
+        const requestId = ++requestIdRef.current;
+
+        (async () => {
+            try {
+                const result = await fetchSharedDeckById(id, settings.authToken, controller.signal);
+                if (requestId !== requestIdRef.current) return;
+
+                setDeckDetail(result);
+                if (result) {
+                    if (result.userReaction !== undefined) {
+                        setUserReaction(result.userReaction);
+                    }
+                    if (result.sampleCards.length > 0) {
+                        setExpandedCardIds({ [result.sampleCards[0].id]: true });
+                    }
                 }
-                if (result.sampleCards.length > 0) {
-                    setExpandedCardIds({ [result.sampleCards[0].id]: true });
+            } catch (e) {
+                if (!controller.signal.aborted) {
+                    console.warn("Failed to load deck details:", e);
+                }
+            } finally {
+                if (requestId === requestIdRef.current) {
+                    setLoading(false);
                 }
             }
-        } catch (e) {
-            console.warn("Failed to load deck details:", e);
-        } finally {
-            setLoading(false);
-        }
+        })();
 
-        return () => controller.abort();
+        return controller;
     }, [id, settings.authToken]);
 
     useEffect(() => {
-        loadDeckDetail();
+        const controller = loadDeckDetail();
+
+        return () => {
+            controller.abort();
+        };
     }, [loadDeckDetail]);
 
-    const toggleExpand = (cardId: string) => {
+    const toggleExpand = useCallback((cardId: string) => {
         setExpandedCardIds((prev) => ({
             ...prev,
             [cardId]: !prev[cardId]
         }));
-    };
+    }, []);
+
+    const searchableSamples = useMemo(() => {
+        return (deckDetail?.sampleCards || []).map((card) => {
+            let payload: Record<string, unknown> = {};
+            if (card.payload && typeof card.payload === "object") {
+                payload = card.payload as Record<string, unknown>;
+            } else if (typeof card.payload === "string" && card.payload.trim().length > 0) {
+                try {
+                    payload = JSON.parse(card.payload) as Record<string, unknown>;
+                } catch {
+                    payload = { front: card.payload };
+                }
+            }
+            const frontText = typeof payload.front === "string" ? payload.front : "";
+            const backText = typeof payload.back === "string" ? payload.back : "";
+            const searchBlob = JSON.stringify(payload).toLowerCase();
+
+            return { card, frontText, backText, searchBlob };
+        });
+    }, [deckDetail]);
+
+    const filteredSamples = useMemo(() => {
+        const q = sampleQuery.trim().toLowerCase();
+        if (!q) return searchableSamples;
+        return searchableSamples.filter((sample) => sample.searchBlob.includes(q));
+    }, [searchableSamples, sampleQuery]);
 
     const handleReaction = async (type: "like" | "dislike") => {
         if (!deckDetail || isReacting) return;
 
         if (!isSignedIn) {
             Alert.alert(
-                "Sign In Required",
-                "You need to sign in to like or dislike shared decks.",
+                t("shared_decks.sign_in_to_react_title"),
+                t("shared_decks.sign_in_to_react_msg"),
                 [
-                    { text: "Cancel", style: "cancel" },
-                    { text: "Sign In", onPress: () => router.push("/settings/profile" as any) }
+                    { text: t("shared_decks.cancel"), style: "cancel" },
+                    {
+                        text: t("shared_decks.sign_in"),
+                        onPress: () => router.push("/settings/profile" as any)
+                    }
                 ]
             );
             return;
         }
+
+        const prevReaction = userReaction;
+        const prevLikes = deckDetail.likes ?? 0;
+        const prevDislikes = deckDetail.dislikes ?? 0;
+
+        let nextReaction: "like" | "dislike" | null;
+        let nextLikes = prevLikes;
+        let nextDislikes = prevDislikes;
+        if (prevReaction === type) {
+            nextReaction = null;
+            if (type === "like") nextLikes = Math.max(0, prevLikes - 1);
+            else nextDislikes = Math.max(0, prevDislikes - 1);
+        } else {
+            nextReaction = type;
+            if (type === "like") {
+                nextLikes = prevLikes + 1;
+                if (prevReaction === "dislike") nextDislikes = Math.max(0, prevDislikes - 1);
+            } else {
+                nextDislikes = prevDislikes + 1;
+                if (prevReaction === "like") nextLikes = Math.max(0, prevLikes - 1);
+            }
+        }
+
+        setUserReaction(nextReaction);
+        setDeckDetail((prev) => {
+            if (!prev) return null;
+            return { ...prev, likes: nextLikes, dislikes: nextDislikes };
+        });
 
         setIsReacting(true);
 
@@ -103,11 +183,27 @@ export default function SharedDeckDetailScreen() {
                     };
                 });
             } else {
-                Alert.alert("Reaction Failed", result.error || "Could not record reaction. Please try again.");
+                setUserReaction(prevReaction);
+                setDeckDetail((prev) => {
+                    if (!prev) return null;
+                    return { ...prev, likes: prevLikes, dislikes: prevDislikes };
+                });
+                Alert.alert(
+                    t("shared_decks.reaction_failed_title"),
+                    result.error || t("shared_decks.reaction_failed_msg")
+                );
             }
         } catch (e: any) {
             console.warn("Failed to record reaction:", e);
-            Alert.alert("Error", e?.message || "Failed to record reaction");
+            setUserReaction(prevReaction);
+            setDeckDetail((prev) => {
+                if (!prev) return null;
+                return { ...prev, likes: prevLikes, dislikes: prevDislikes };
+            });
+            Alert.alert(
+                t("shared_decks.reaction_failed_title"),
+                e?.message || t("shared_decks.reaction_failed_msg")
+            );
         } finally {
             setIsReacting(false);
         }
@@ -118,7 +214,7 @@ export default function SharedDeckDetailScreen() {
         setDownloading(true);
 
         try {
-            const newDeckId = await downloadAndImportSharedDeck(db, deckDetail);
+            await downloadAndImportSharedDeck(db, deckDetail);
 
             const newCount = await incrementSharedDeckDownloadCount(deckDetail.id);
             if (newCount !== null) {
@@ -135,8 +231,6 @@ export default function SharedDeckDetailScreen() {
                     }
                 ]
             );
-
-            return newDeckId;
         } catch (e) {
             console.warn("Failed to download shared deck:", e);
             Alert.alert(t("shared_decks.download_error_title"), t("shared_decks.download_error_msg"));
@@ -145,13 +239,53 @@ export default function SharedDeckDetailScreen() {
         }
     };
 
+    const renderReactionButton = (
+        type: "like" | "dislike",
+        
+        count: number
+    ) => {
+        const isSelected = userReaction === type;
+        const activeColor = type === "like"
+            ? (isDark ? "#CBC5EA" : "#4A7080")
+            : (isDark ? "#fb7185" : "#e11d48");
+        const label = type === "like" ? t("shared_decks.like") : t("shared_decks.dislike");
+
+        return (
+            <TouchableOpacity
+                activeOpacity={0.7}
+                disabled={isReacting}
+                accessibilityRole="button"
+                accessibilityLabel={`${label}, ${count}`}
+                accessibilityState={{ selected: isSelected, disabled: isReacting }}
+                onPress={() => handleReaction(type)}
+                className="items-center min-w-[48px] py-1"
+            >
+                <FontAwesome
+                    name={type === "like" ? "thumbs-up" : "thumbs-down"}
+                    size={24}
+                    color={isSelected ? activeColor : "#9A90A8"}
+                />
+                <Text
+                    className={`text-xs font-bold mt-0.5 ${
+                        isSelected ? (type === "like" ? "text-primary-600 dark:text-primary-400" : "text-rose-600 dark:text-rose-400")
+                                  : "text-gray-500 dark:text-gray-400"
+                    }`}
+                >
+                    {count}
+                </Text>
+            </TouchableOpacity>
+        );
+    };
+
     if (loading) {
         return (
-            <SafeAreaView className="flex-1 bg-white dark:bg-gray-950" edges={["bottom", "left", "right"]}>
-                <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
-                <View className="flex-1 justify-center items-center">
-                    <ActivityIndicator size="large" color="#00d8f6" />
-                    <Text className="text-gray-400 dark:text-gray-500 text-sm mt-3 font-semibold">{t("shared_decks.loading")}</Text>
+            <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+                <Stack.Screen options={{ title: t("shared_decks.title"), headerShadowVisible: false }} />
+                <View className="flex-1 items-center justify-center">
+                    <ActivityIndicator size="large" color="#5F4F73" />
+                    <Text className="text-gray-500 dark:text-gray-400 text-sm mt-3">
+                        {t("shared_decks.loading")}
+                    </Text>
                 </View>
             </SafeAreaView>
         );
@@ -159,19 +293,36 @@ export default function SharedDeckDetailScreen() {
 
     if (!deckDetail) {
         return (
-            <SafeAreaView className="flex-1 bg-white dark:bg-gray-950" edges={["bottom", "left", "right"]}>
-                <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
-                <View className="flex-1 justify-center items-center px-6">
-                    <Text className="text-gray-900 dark:text-white text-lg font-black">{t("shared_decks.not_found_title")}</Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-sm text-center mt-2 font-medium">
+            <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+                <Stack.Screen options={{ title: t("shared_decks.title"), headerShadowVisible: false }} />
+                <View className="flex-1 items-center justify-center px-6">
+                    <Ionicons name="alert-circle-outline" size={40} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                    <Text className="text-lg font-bold text-gray-800 dark:text-gray-100 mt-3 text-center">
+                        {t("shared_decks.not_found_title")}
+                    </Text>
+                    <Text className="text-base text-gray-500 dark:text-gray-400 text-center mt-1.5">
                         {t("shared_decks.not_found_msg")}
                     </Text>
-                    <View className="flex-row gap-3 mt-5">
-                        <TouchableOpacity onPress={() => router.back()} className="bg-gray-100 dark:bg-gray-800 px-6 py-2.5 rounded-xl">
-                            <Text className="text-gray-700 dark:text-gray-300 font-bold">{t("shared_decks.go_back")}</Text>
+                    <View className="flex-row gap-3 mt-6">
+                        <TouchableOpacity
+                            activeOpacity={0.85}
+                            accessibilityRole="button"
+                            onPress={() => router.back()}
+                            className="h-12 px-5 items-center justify-center rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
+                        >
+                            <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
+                                {t("shared_decks.go_back")}
+                            </Text>
                         </TouchableOpacity>
-                        <TouchableOpacity onPress={() => loadDeckDetail()} className="bg-blue-600 px-6 py-2.5 rounded-xl">
-                            <Text className="text-white font-bold">{t("shared_decks.retry")}</Text>
+                        <TouchableOpacity
+                            activeOpacity={0.85}
+                            accessibilityRole="button"
+                            onPress={() => loadDeckDetail()}
+                            className="h-12 px-5 items-center justify-center rounded-xl bg-primary-800"
+                        >
+                            <Text className="text-white font-bold text-base">
+                                {t("shared_decks.retry")}
+                            </Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -179,130 +330,171 @@ export default function SharedDeckDetailScreen() {
         );
     }
 
-    const filteredSamples = deckDetail.sampleCards.filter((card) => {
-        if (!sampleQuery.trim()) return true;
-        const q = sampleQuery.toLowerCase();
-        const payloadStr = JSON.stringify(card.payload || {}).toLowerCase();
-        return payloadStr.includes(q);
-    });
+    const cardsText = deckDetail.cardCount === 1
+        ? t("shared_decks.card_count").replace("{count}", String(deckDetail.cardCount))
+        : t("shared_decks.cards_count").replace("{count}", String(deckDetail.cardCount));
 
     return (
-        <SafeAreaView className="flex-1 bg-white dark:bg-gray-950" edges={["bottom", "left", "right"]}>
-            <Stack.Screen options={{ title: "Shared Decks", headerShadowVisible: false }} />
+        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+            <Stack.Screen options={{ title: t("shared_decks.title"), headerShadowVisible: false }} />
 
-            <ScrollView className="flex-1 px-5 pt-2" contentContainerStyle={{ paddingBottom: 80 + Math.max(insets.bottom, 16) }} showsVerticalScrollIndicator={false}>
-                <View className="flex-row justify-between items-start mb-2">
-                    <View className="flex-1 pr-3">
-                        <Text className="text-gray-900 dark:text-white text-2xl font-black">{deckDetail.title}</Text>
-                        <Text className="text-gray-500 dark:text-gray-400 text-sm font-semibold mt-0.5">
-                            {deckDetail.fileSizeMb ? `${deckDetail.fileSizeMb} MB ` : ""}
-                            {deckDetail.cardCount} Cards
+            <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ paddingBottom: 88 + Math.max(insets.bottom, 16) }}
+                showsVerticalScrollIndicator={false}
+            >
+                <View className="w-full self-center px-6" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+                    <View className="flex-row items-start mt-2 mb-4">
+                        <View className="flex-1 pr-3">
+                            <Text className="text-xl font-bold text-gray-900 dark:text-white">
+                                {deckDetail.title}
+                            </Text>
+                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                                {deckDetail.fileSizeMb
+                                    ? `${t("shared_decks.file_size").replace("{size}", String(deckDetail.fileSizeMb))} · `
+                                    : ""}
+                                {cardsText}
+                            </Text>
+                        </View>
+
+                        <View className="flex-row items-center gap-2">
+                            {renderReactionButton("like", deckDetail.likes ?? 0)}
+                            {renderReactionButton("dislike", deckDetail.dislikes ?? 0)}
+                        </View>
+                    </View>
+
+                    <View className="mb-6">
+                        <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-1">
+                            {t("shared_decks.description")}
+                        </Text>
+                        <Text className="text-base text-gray-700 dark:text-gray-300 leading-relaxed">
+                            {deckDetail.description?.trim()
+                                ? deckDetail.description
+                                : t("shared_decks.no_description")}
                         </Text>
                     </View>
 
-                    <View className="flex-row items-center gap-4 pt-1">
-                        <TouchableOpacity
-                            hitSlop={8}
-                            onPress={() => handleReaction("like")}
-                            disabled={isReacting}
-                            className="items-center"
-                        >
-                            <FontAwesome
-                                name="thumbs-up"
-                                size={24}
-                                color={userReaction === "like" ? "#16a34a" : "#9ca3af"}
-                            />
-                            <Text className={`font-black text-xs mt-0.5 ${userReaction === "like" ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400 dark:text-gray-500"}`}>
-                                {deckDetail.likes ?? 0}
-                            </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            hitSlop={8}
-                            onPress={() => handleReaction("dislike")}
-                            disabled={isReacting}
-                            className="items-center"
-                        >
-                            <FontAwesome
-                                name="thumbs-down"
-                                size={24}
-                                color={userReaction === "dislike" ? "#dc2626" : "#9ca3af"}
-                            />
-                            <Text className={`font-black text-xs mt-0.5 ${userReaction === "dislike" ? "text-red-500 dark:text-red-400" : "text-gray-400 dark:text-gray-500"}`}>
-                                {deckDetail.dislikes ?? 0}
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                <View className="mb-6">
-                    <Text className="text-gray-900 dark:text-white font-extrabold text-sm mb-1">Description</Text>
-                    <Text className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">
-                        {deckDetail.description}
+                    <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-2">
+                        {t("shared_decks.sample")}
                     </Text>
-                </View>
 
-                <View className="flex-row justify-between items-center mb-3">
-                    <Text className="text-gray-900 dark:text-white font-black text-base">Sample</Text>
-                    <Ionicons name="search-outline" size={18} color={isDark ? "#94a3b8" : "#374151"} />
-                </View>
-
-                {filteredSamples.map((sample) => {
-                    const isExpanded = Boolean(expandedCardIds[sample.id]);
-                    const payload = sample.payload || {};
-                    const frontText = payload.front || payload.question || "Sample Front Content";
-                    const backText = payload.back || payload.answer || "Sample Back Content";
-
-                    return (
-                        <View key={sample.id} className="bg-gray-200/80 dark:bg-gray-900 dark:border dark:border-gray-800 rounded-2xl p-4 mb-3">
+                    <View className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-3.5 h-12 mb-3">
+                        <Ionicons
+                            name="search-outline"
+                            size={18}
+                            color={isDark ? "#B4ACBE" : "#8E8496"}
+                            style={{ marginRight: 8 }}
+                        />
+                        <TextInput
+                            value={sampleQuery}
+                            onChangeText={setSampleQuery}
+                            placeholder={t("shared_decks.sample_search_placeholder")}
+                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                            accessibilityLabel={t("shared_decks.sample_search_label")}
+                            accessibilityHint={t("shared_decks.sample_search_hint")}
+                            returnKeyType="search"
+                            autoCorrect={false}
+                            className="flex-1 text-base text-gray-900 dark:text-white"
+                        />
+                        {sampleQuery.length > 0 ? (
                             <TouchableOpacity
-                                activeOpacity={0.8}
-                                onPress={() => toggleExpand(sample.id)}
-                                className="flex-row justify-between items-start"
+                                activeOpacity={0.7}
+                                hitSlop={12}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("browse.clear_all")}
+                                onPress={() => setSampleQuery("")}
                             >
-                                <View className="flex-1 pr-3 flex-row gap-2">
-                                    <Text className="text-gray-900 dark:text-white font-black text-sm">Front</Text>
-                                    <Text className="text-gray-800 dark:text-gray-200 text-sm flex-1 font-medium" numberOfLines={isExpanded ? undefined : 2}>
-                                        {frontText}
-                                    </Text>
-                                </View>
-                                <Ionicons
-                                    name={isExpanded ? "chevron-up" : "chevron-down"}
-                                    size={20}
-                                    color={isDark ? "#94a3b8" : "#374151"}
-                                />
+                                <Ionicons name="close-circle" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
                             </TouchableOpacity>
+                        ) : null}
+                    </View>
 
-                            {isExpanded && (
-                                <View className="mt-3 pt-3 border-t border-gray-300/60 dark:border-gray-800 flex-row gap-2">
-                                    <Text className="text-gray-900 dark:text-white font-black text-sm">Back</Text>
-                                    <Text className="text-gray-800 dark:text-gray-200 text-sm flex-1 font-medium">
-                                        {backText}
-                                    </Text>
-                                </View>
-                            )}
+                    {filteredSamples.length === 0 ? (
+                        <View className="items-center py-10">
+                            <Text className="text-base text-gray-500 dark:text-gray-400 text-center">
+                                {t("shared_decks.no_sample_match").replace("{query}", sampleQuery.trim())}
+                            </Text>
                         </View>
-                    );
-                })}
+                    ) : (
+                        filteredSamples.map(({ card, frontText, backText }) => {
+                            const isExpanded = Boolean(expandedCardIds[card.id]);
+                            const hasFront = frontText.trim().length > 0;
+                            const hasBack = backText.trim().length > 0;
+
+                            return (
+                                <View
+                                    key={card.id}
+                                    className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl mb-2 overflow-hidden"
+                                >
+                                    <TouchableOpacity
+                                        activeOpacity={0.7}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ expanded: isExpanded }}
+                                        accessibilityLabel={
+                                            hasFront
+                                                ? `${t("shared_decks.front")}: ${frontText}`
+                                                : t("shared_decks.image_card_only")
+                                        }
+                                        onPress={() => toggleExpand(card.id)}
+                                        className="flex-row items-start gap-3 px-4 py-3.5"
+                                    >
+                                        <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 w-12">
+                                            {t("shared_decks.front")}
+                                        </Text>
+                                        <Text
+                                            className="flex-1 text-base text-gray-800 dark:text-gray-200"
+                                            numberOfLines={isExpanded ? undefined : 2}
+                                        >
+                                            {hasFront ? frontText : t("shared_decks.image_card_only")}
+                                        </Text>
+                                        <Ionicons
+                                            name={isExpanded ? "chevron-up" : "chevron-down"}
+                                            size={18}
+                                            color={isDark ? "#B4ACBE" : "#8E8496"}
+                                        />
+                                    </TouchableOpacity>
+
+                                    {isExpanded ? (
+                                        <View className="flex-row items-start gap-3 px-4 py-3.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+                                            <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 w-12">
+                                                {t("shared_decks.back")}
+                                            </Text>
+                                            <Text className="flex-1 text-base text-gray-800 dark:text-gray-200">
+                                                {hasBack ? backText : t("shared_decks.image_card_only")}
+                                            </Text>
+                                        </View>
+                                    ) : null}
+                                </View>
+                            );
+                        })
+                    )}
+                </View>
             </ScrollView>
 
             <View
                 style={{ bottom: Math.max(insets.bottom, 16) }}
-                className="absolute left-6 right-6 z-50"
+                className="absolute left-0 right-0 px-6 z-50"
             >
-                <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={handleDownload}
-                    disabled={downloading}
-                    className="py-4 rounded-2xl items-center justify-center shadow-lg bg-cyan-400 border border-cyan-300"
-                >
-                    {downloading ? (
-                        <ActivityIndicator color="white" />
-                    ) : (
-                        <Text className="text-white font-black text-base">
-                            {t("shared_decks.download")}
-                        </Text>
-                    )}
-                </TouchableOpacity>
+                <View className="w-full self-center" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+                    <TouchableOpacity
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: downloading }}
+                        onPress={handleDownload}
+                        disabled={downloading}
+                        className={`h-14 rounded-xl items-center justify-center ${
+                            downloading ? "bg-gray-300 dark:bg-gray-700" : "bg-primary-800"
+                        }`}
+                    >
+                        {downloading ? (
+                            <ActivityIndicator color="#ffffff" />
+                        ) : (
+                            <Text className="text-white font-bold text-base">
+                                {t("shared_decks.download")}
+                            </Text>
+                        )}
+                    </TouchableOpacity>
+                </View>
             </View>
         </SafeAreaView>
     );

@@ -9,6 +9,7 @@ interface FormInputProps {
     placeholder?: string;
     isDropdown?: boolean;
     onPress?: () => void;
+    accessibilityLabel?: string;
 }
 
 const FormInput: React.FC<FormInputProps> = ({
@@ -17,20 +18,23 @@ const FormInput: React.FC<FormInputProps> = ({
     onChangeText,
     placeholder,
     isDropdown = false,
-    onPress
+    onPress,
+    accessibilityLabel
 }) => {
     const isDark = useColorScheme() === "dark";
     const Container = isDropdown ? TouchableOpacity : View;
 
     return (
         <View className="mb-4 w-full">
-            <Text className="text-blue-900 dark:text-blue-400 text-base font-bold mb-2">
+            <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">
                 {label}
             </Text>
             <Container
                 onPress={onPress}
                 activeOpacity={0.7}
-                className="bg-gray-100 dark:bg-gray-800 rounded-lg flex-row items-center border border-transparent focus:border-blue-500 px-4 py-3"
+                className="bg-gray-100 dark:bg-gray-800 rounded-lg flex-row items-center border border-transparent focus:border-primary-500 px-4 py-3"
+                accessibilityRole={isDropdown ? "button" : undefined}
+                accessibilityLabel={accessibilityLabel}
             >
                 {isDropdown ? (
                     <Text className={`text-xl flex-1 ${value ? "text-gray-700 dark:text-gray-300" : "text-gray-500 dark:text-gray-400"}`}>
@@ -42,11 +46,11 @@ const FormInput: React.FC<FormInputProps> = ({
                         value={value}
                         onChangeText={onChangeText}
                         placeholder={placeholder}
-                        placeholderTextColor="#9CA3AF"
+                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                     />
                 )}
                 {isDropdown && (
-                    <Entypo name="chevron-down" size={24} color={isDark ? "#94a3b8" : "#1e293b"} className="ml-2" />
+                    <Entypo name="chevron-down" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} className="ml-2" />
                 )}
             </Container>
         </View>

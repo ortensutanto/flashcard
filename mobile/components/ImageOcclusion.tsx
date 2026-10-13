@@ -43,25 +43,25 @@ const ImageOcclusion: React.FC<Props> = ({
   const [startPoint, setStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [drawingBox, setDrawingBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
 
-  if (!imageUri || imageWidth === 0 || imageHeight === 0) {
+if (!imageUri || imageWidth === 0 || imageHeight === 0) {
     return null;
   }
 
-  const aspectRatio = imageWidth / imageHeight;
+const aspectRatio = imageWidth / imageHeight;
 
-  const onLayout = (event: LayoutChangeEvent) => {
+const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLayoutSize({ width, height });
   };
 
-  const handleTouchStart = (event: GestureResponderEvent) => {
+const handleTouchStart = (event: GestureResponderEvent) => {
     if (!isDrawingEnabled || layoutSize.width === 0) return;
     const { locationX, locationY } = event.nativeEvent;
     setStartPoint({ x: locationX, y: locationY });
     setDrawingBox({ x: locationX, y: locationY, width: 0, height: 0 });
   };
 
-  const handleTouchMove = (event: GestureResponderEvent) => {
+const handleTouchMove = (event: GestureResponderEvent) => {
     if (!isDrawingEnabled || !startPoint) return;
     const { locationX, locationY } = event.nativeEvent;
     setDrawingBox({
@@ -72,17 +72,17 @@ const ImageOcclusion: React.FC<Props> = ({
     });
   };
 
-  const handleTouchEnd = () => {
+const handleTouchEnd = () => {
     if (!isDrawingEnabled || !drawingBox || drawingBox.width < 5 || drawingBox.height < 5) {
       setStartPoint(null);
       setDrawingBox(null);
       return;
     }
 
-    const scaleX = imageWidth / layoutSize.width;
+const scaleX = imageWidth / layoutSize.width;
     const scaleY = imageHeight / layoutSize.height;
 
-    const newBox: OcclusionBox = {
+const newBox: OcclusionBox = {
       id: generateUUID(),
       x: drawingBox.x * scaleX,
       y: drawingBox.y * scaleY,
@@ -90,18 +90,18 @@ const ImageOcclusion: React.FC<Props> = ({
       height: drawingBox.height * scaleY,
     };
 
-    if (onBoxesChange) {
+if (onBoxesChange) {
       onBoxesChange([...boxes, newBox]);
     }
 
-    setStartPoint(null);
+setStartPoint(null);
     setDrawingBox(null);
   };
 
-  const layoutScaleX = layoutSize.width / imageWidth;
+const layoutScaleX = layoutSize.width / imageWidth;
   const layoutScaleY = layoutSize.height / imageHeight;
 
-  return (
+return (
     <View
       onLayout={onLayout}
       onTouchStart={handleTouchStart}
@@ -115,25 +115,25 @@ const ImageOcclusion: React.FC<Props> = ({
         resizeMode="contain"
       />
 
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+<View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg
           width="100%"
           height="100%"
           viewBox={`0 0 ${imageWidth} ${imageHeight}`}
           preserveAspectRatio="xMidYMid meet"
         >
-          {/* Render OCR Polygons from backend */}
+          {}
           {polygons.map((points, index) => (
             <Polygon
               key={`poly-${index}`}
               points={points}
               fill="rgba(30,64,175,0.72)"
-              stroke="#1e40af"
+              stroke="#5F4F73"
               strokeWidth="2"
             />
           ))}
 
-          {/* Render drawn rectangular boxes */}
+{}
           {boxes.map((box) => (
             <Rect
               key={box.id}
@@ -142,14 +142,14 @@ const ImageOcclusion: React.FC<Props> = ({
               width={box.width}
               height={box.height}
               fill="rgba(30,64,175,0.72)"
-              stroke="#1e40af"
+              stroke="#5F4F73"
               strokeWidth="2"
             />
           ))}
         </Svg>
       </View>
 
-      {/* Render active drawing box in real-time layout coordinates */}
+{}
       {isDrawingEnabled && drawingBox && (
         <View
           style={{

@@ -67,11 +67,11 @@ export default function SyncSettingsScreen() {
                             {!isSignedIn ? (
                                 <Ionicons name="person-outline" size={20} color={isDark ? "#fbbf24" : "#b45309"} />
                             ) : syncState === "syncing" ? (
-                                <ActivityIndicator size="small" color={isDark ? "#60a5fa" : "#1e40af"} />
+                                <ActivityIndicator size="small" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             ) : syncState === "error" ? (
                                 <Ionicons name="alert-circle-outline" size={20} color={isDark ? "#fb7185" : "#e11d48"} />
                             ) : (
-                                <Ionicons name="cloud-done-outline" size={20} color={isDark ? "#34d399" : "#047857"} />
+                                <Ionicons name="cloud-done-outline" size={20} color={isDark ? "#CBC5EA" : "#4A7080"} />
                             )}
 
                             <View className="flex-1">
@@ -83,12 +83,12 @@ export default function SyncSettingsScreen() {
                                         !isSignedIn
                                             ? "text-amber-600 dark:text-amber-400"
                                             : syncState === "syncing"
-                                            ? "text-blue-700 dark:text-blue-400"
+                                            ? "text-primary-700 dark:text-primary-400"
                                             : syncState === "error"
                                             ? "text-rose-600 dark:text-rose-400"
                                             : pendingCounts.total > 0
-                                            ? "text-blue-700 dark:text-blue-400"
-                                            : "text-emerald-700 dark:text-emerald-400"
+                                            ? "text-primary-700 dark:text-primary-400"
+                                            : "text-primary-700 dark:text-primary-400"
                                     }`}
                                     numberOfLines={1}
                                 >
@@ -110,7 +110,7 @@ export default function SyncSettingsScreen() {
                                 activeOpacity={0.85}
                                 onPress={() => router.push("/settings/profile" as any)}
                                 accessibilityRole="button"
-                                className="h-12 px-4 rounded-xl bg-blue-800 items-center justify-center"
+                                className="h-12 px-4 rounded-xl bg-primary-800 items-center justify-center"
                             >
                                 <Text className="text-white text-sm font-bold">Sign In</Text>
                             </TouchableOpacity>
@@ -122,13 +122,13 @@ export default function SyncSettingsScreen() {
                                 accessibilityRole="button"
                                 accessibilityState={{ disabled: syncState === "syncing" }}
                                 className={`h-12 px-4 rounded-xl flex-row items-center gap-1.5 justify-center ${
-                                    syncState === "syncing" ? "bg-gray-100 dark:bg-gray-800" : "bg-blue-800"
+                                    syncState === "syncing" ? "bg-gray-100 dark:bg-gray-800" : "bg-primary-800"
                                 }`}
                             >
                                 <Ionicons
                                     name="sync"
                                     size={16}
-                                    color={syncState === "syncing" ? (isDark ? "#a1a1aa" : "#71717a") : "#ffffff"}
+                                    color={syncState === "syncing" ? (isDark ? "#B4ACBE" : "#8E8496") : "#ffffff"}
                                 />
                                 <Text
                                     className={`text-sm font-bold ${
@@ -156,7 +156,7 @@ export default function SyncSettingsScreen() {
                             value={settings.autoSync}
                             disabled={!isSignedIn}
                             onValueChange={(val) => updateSettings({ autoSync: val })}
-                            trackColor={{ false: "#e4e4e7", true: "#1e40af" }}
+                            trackColor={{ false: "#DCD3E4", true: "#5F4F73" }}
                             thumbColor="#ffffff"
                         />
                     </View>
@@ -174,7 +174,7 @@ export default function SyncSettingsScreen() {
                             value={settings.syncMetered}
                             disabled={!isSignedIn}
                             onValueChange={(val) => updateSettings({ syncMetered: val })}
-                            trackColor={{ false: "#e4e4e7", true: "#1e40af" }}
+                            trackColor={{ false: "#DCD3E4", true: "#5F4F73" }}
                             thumbColor="#ffffff"
                         />
                     </View>
@@ -201,7 +201,7 @@ export default function SyncSettingsScreen() {
                                     accessibilityState={{ selected: isSelected, disabled: isDisabled }}
                                     className={`flex-1 py-3.5 rounded-lg border items-center ${
                                         isSelected
-                                            ? "bg-blue-800 border-blue-800"
+                                            ? "bg-primary-800 border-primary-800"
                                             : isDisabled
                                             ? "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700"
                                             : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"

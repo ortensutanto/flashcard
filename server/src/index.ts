@@ -42,19 +42,28 @@ app.use("/api/shared-decks", sharedDecksRouter);
 app.post("/generate/qna", memoryUpload.single("file"), async (req, res, next) => {
     try {
         const { prompt } = req.body;
+        const count = Math.max(1, Math.min(20, Math.floor(Number(req.body.count)) || 1));
 
         if (!prompt && !req.file) {
             return res.status(400).json({ error: "Prompt is required" });
         }
 
-        const result = await CardGeneration.generateQnA(prompt || "", req.file);
-        res.json({
-            success: true,
-            data: {
-                front: result.front,
-                back: result.back
-            }
-        });
+        const result = await CardGeneration.generateQnA(prompt || "", req.file, count);
+        if (count > 1) {
+            const cards = Array.isArray(result?.cards) ? result.cards.slice(0, count) : [];
+            res.json({
+                success: true,
+                data: { cards }
+            });
+        } else {
+            res.json({
+                success: true,
+                data: {
+                    front: result.front,
+                    back: result.back
+                }
+            });
+        }
     } catch (error: any) {
         next(error);
     }

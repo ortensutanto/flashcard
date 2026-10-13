@@ -12,10 +12,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { useColorScheme } from "nativewind";
 
 export default function LoginScreen() {
     const router = useRouter();
     const { login, t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -55,11 +58,8 @@ export default function LoginScreen() {
             />
 
             <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
-                <View className="items-center mb-8">
-                    <View className="w-20 h-20 bg-blue-100 dark:bg-blue-950/60 rounded-3xl items-center justify-center mb-4 border border-blue-200 dark:border-blue-900">
-                        <Ionicons name="lock-closed" size={40} color="#1e40af" />
-                    </View>
-                    <Text className="text-gray-900 dark:text-white text-3xl font-black text-center">
+                <View className="mb-8">
+                    <Text className="text-gray-900 dark:text-white text-3xl font-bold text-center">
                         {t("login.heading")}
                     </Text>
                     <Text className="text-gray-400 dark:text-gray-500 text-sm font-semibold text-center mt-1">
@@ -67,41 +67,39 @@ export default function LoginScreen() {
                     </Text>
                 </View>
 
-                <View className="bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-6">
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+                <View className="mb-6">
+                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
                         {t("login.email")}
                     </Text>
-                    <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
-                        <Ionicons name="mail-outline" size={20} color="#64748b" />
+                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center mb-5">
                         <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
+                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
                             value={email}
                             onChangeText={setEmail}
                             placeholder={t("login.email_placeholder")}
-                            placeholderTextColor="#9CA3AF"
+                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                             keyboardType="email-address"
                             autoCapitalize="none"
                         />
                     </View>
 
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
                         {t("login.password")}
                     </Text>
-                    <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center">
-                        <Ionicons name="key-outline" size={20} color="#64748b" />
+                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center">
                         <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
+                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
                             value={password}
                             onChangeText={setPassword}
                             placeholder={t("login.password_placeholder")}
-                            placeholderTextColor="#9CA3AF"
+                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                             secureTextEntry={!showPassword}
                         />
                         <TouchableOpacity hitSlop={8} onPress={() => setShowPassword(!showPassword)}>
                             <Ionicons
                                 name={showPassword ? "eye-off-outline" : "eye-outline"}
                                 size={20}
-                                color="#64748b"
+                                color="#8E8496"
                             />
                         </TouchableOpacity>
                     </View>
@@ -111,12 +109,12 @@ export default function LoginScreen() {
                     onPress={handleLogin}
                     disabled={submitting}
                     activeOpacity={0.85}
-                    className="bg-blue-800 py-4 rounded-2xl items-center justify-center shadow-md mb-6"
+                    className="bg-primary-800 py-4 rounded-xl items-center justify-center mb-6"
                 >
                     {submitting ? (
                         <ActivityIndicator color="white" />
                     ) : (
-                        <Text className="text-white font-black text-base">{t("login.submit_button")}</Text>
+                        <Text className="text-white font-bold text-base">{t("login.submit_button")}</Text>
                     )}
                 </TouchableOpacity>
 
@@ -125,7 +123,7 @@ export default function LoginScreen() {
                         {t("login.dont_have_account")}
                     </Text>
                     <TouchableOpacity onPress={() => router.replace("/register" as any)}>
-                        <Text className="text-blue-800 dark:text-blue-400 font-extrabold text-sm">
+                        <Text className="text-primary-800 dark:text-primary-400 font-bold text-sm">
                             {t("login.create_account_link")}
                         </Text>
                     </TouchableOpacity>

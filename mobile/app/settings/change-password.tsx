@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
+import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { changePasswordApi } from "../../services/auth";
@@ -17,6 +18,8 @@ import { changePasswordApi } from "../../services/auth";
 export default function ChangePasswordScreen() {
     const router = useRouter();
     const { settings, t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
 
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
@@ -57,6 +60,55 @@ export default function ChangePasswordScreen() {
         }
     };
 
+    const fieldClass =
+        "bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3 flex-row items-center";
+    const labelClass = "text-primary-900 dark:text-primary-400 text-base font-bold mb-2";
+    const fieldIconColor = isDark ? "#B4ACBE" : "#8E8496";
+
+    const renderField = (
+        labelKey: string,
+        placeholderKey: string,
+        value: string,
+        onChangeText: (text: string) => void,
+        options: {
+            secureTextEntry?: boolean;
+            keyboardType?: "default" | "email-address";
+            autoCapitalize?: "none" | "sentences";
+            onToggleVisible?: () => void;
+            showVisibleIcon?: boolean;
+        } = {}
+    ) => (
+        <View className="mb-5">
+            <Text className={labelClass}>{t(labelKey)}</Text>
+            <View className={fieldClass}>
+                <TextInput
+                    className="flex-1 text-base text-gray-900 dark:text-white p-0"
+                    value={value}
+                    onChangeText={onChangeText}
+                    placeholder={t(placeholderKey)}
+                    placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                    secureTextEntry={options.secureTextEntry}
+                    keyboardType={options.keyboardType}
+                    autoCapitalize={options.autoCapitalize}
+                />
+                {options.showVisibleIcon ? (
+                    <TouchableOpacity
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("profile.password")}
+                        onPress={options.onToggleVisible}
+                    >
+                        <Ionicons
+                            name={options.secureTextEntry ? "eye-outline" : "eye-off-outline"}
+                            size={20}
+                            color={fieldIconColor}
+                        />
+                    </TouchableOpacity>
+                ) : null}
+            </View>
+        </View>
+    );
+
     return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
@@ -66,90 +118,57 @@ export default function ChangePasswordScreen() {
                 }}
             />
 
-            <ScrollView className="flex-1 px-5 pt-4" showsVerticalScrollIndicator={false}>
-                <View className="items-center my-6">
-                    <View className="w-16 h-16 bg-amber-50 dark:bg-amber-950/60 rounded-3xl items-center justify-center mb-3 border border-amber-100 dark:border-amber-900 shadow-xs">
-                        <Ionicons name="key" size={30} color="#f59e0b" />
-                    </View>
-                    <Text className="text-gray-900 dark:text-white text-2xl font-black text-center">
-                        {t("profile.change_password")}
-                    </Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-sm font-semibold text-center mt-1">
-                        {t("profile.change_password_sub")}
-                    </Text>
-                </View>
+            <ScrollView
+                className="flex-1 px-6 pt-6"
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+            >
+                {renderField(
+                    "profile.current_password",
+                    "profile.current_password_placeholder",
+                                        currentPassword,
+                    setCurrentPassword,
+                    {
+                        secureTextEntry: !showCurrentPassword,
+                        showVisibleIcon: true,
+                        onToggleVisible: () => setShowCurrentPassword(!showCurrentPassword)
+                    }
+                )}
 
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-6">
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                        {t("profile.current_password")}
-                    </Text>
-                    <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
-                        <Ionicons name="lock-closed-outline" size={18} color="#64748b" />
-                        <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
-                            value={currentPassword}
-                            onChangeText={setCurrentPassword}
-                            placeholder={t("profile.current_password_placeholder")}
-                            placeholderTextColor="#9CA3AF"
-                            secureTextEntry={!showCurrentPassword}
-                        />
-                        <TouchableOpacity hitSlop={8} onPress={() => setShowCurrentPassword(!showCurrentPassword)}>
-                            <Ionicons
-                                name={showCurrentPassword ? "eye-off-outline" : "eye-outline"}
-                                size={20}
-                                color="#64748b"
-                            />
-                        </TouchableOpacity>
-                    </View>
+                {renderField(
+                    "profile.new_password",
+                    "profile.new_password_placeholder",
+                                        newPassword,
+                    setNewPassword,
+                    {
+                        secureTextEntry: !showNewPassword,
+                        showVisibleIcon: true,
+                        onToggleVisible: () => setShowNewPassword(!showNewPassword)
+                    }
+                )}
 
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                        {t("profile.new_password")}
-                    </Text>
-                    <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
-                        <Ionicons name="key-outline" size={18} color="#64748b" />
-                        <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
-                            value={newPassword}
-                            onChangeText={setNewPassword}
-                            placeholder={t("profile.new_password_placeholder")}
-                            placeholderTextColor="#9CA3AF"
-                            secureTextEntry={!showNewPassword}
-                        />
-                        <TouchableOpacity hitSlop={8} onPress={() => setShowNewPassword(!showNewPassword)}>
-                            <Ionicons
-                                name={showNewPassword ? "eye-off-outline" : "eye-outline"}
-                                size={20}
-                                color="#64748b"
-                            />
-                        </TouchableOpacity>
-                    </View>
-
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                        {t("profile.confirm_new_password")}
-                    </Text>
-                    <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center">
-                        <Ionicons name="shield-checkmark-outline" size={18} color="#64748b" />
-                        <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
-                            value={confirmNewPassword}
-                            onChangeText={setConfirmNewPassword}
-                            placeholder={t("profile.confirm_new_password_placeholder")}
-                            placeholderTextColor="#9CA3AF"
-                            secureTextEntry={!showNewPassword}
-                        />
-                    </View>
-                </View>
+                {renderField(
+                    "profile.confirm_new_password",
+                    "profile.confirm_new_password_placeholder",
+                                        confirmNewPassword,
+                    setConfirmNewPassword,
+                    { secureTextEntry: !showNewPassword }
+                )}
 
                 <TouchableOpacity
                     onPress={handleChangePassword}
                     disabled={submitting}
                     activeOpacity={0.85}
-                    className="bg-blue-800 py-4 rounded-2xl items-center justify-center shadow-md mb-4"
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: submitting }}
+                    className={`h-12 rounded-xl items-center justify-center mb-3 ${
+                        submitting ? "bg-gray-300 dark:bg-gray-700" : "bg-primary-800"
+                    }`}
                 >
                     {submitting ? (
                         <ActivityIndicator color="#ffffff" size="small" />
                     ) : (
-                        <Text className="text-white font-extrabold text-base">
+                        <Text className="text-white font-bold text-base">
                             {t("profile.update_password_button")}
                         </Text>
                     )}
@@ -158,9 +177,10 @@ export default function ChangePasswordScreen() {
                 <TouchableOpacity
                     onPress={() => router.back()}
                     disabled={submitting}
-                    className="py-3 items-center mb-8"
+                    accessibilityRole="button"
+                    className="h-12 items-center justify-center mb-6"
                 >
-                    <Text className="text-gray-400 dark:text-gray-500 font-bold text-sm">
+                    <Text className="text-gray-500 dark:text-gray-400 font-bold text-base">
                         {t("profile.cancel")}
                     </Text>
                 </TouchableOpacity>

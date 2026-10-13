@@ -12,10 +12,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { useColorScheme } from "nativewind";
 
 export default function RegisterScreen() {
     const router = useRouter();
     const { register, t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
 
     const [displayName, setDisplayName] = useState("");
     const [email, setEmail] = useState("");
@@ -65,11 +68,8 @@ export default function RegisterScreen() {
             />
 
             <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
-                <View className="items-center mb-8">
-                    <View className="w-20 h-20 bg-emerald-100 dark:bg-emerald-950/60 rounded-3xl items-center justify-center mb-4 border border-emerald-200 dark:border-emerald-900">
-                        <Ionicons name="person-add" size={38} color="#047857" />
-                    </View>
-                    <Text className="text-gray-900 dark:text-white text-3xl font-black text-center">
+                <View className="mb-8">
+                    <Text className="text-gray-900 dark:text-white text-3xl font-bold text-center">
                         {t("register.heading")}
                     </Text>
                     <Text className="text-gray-400 dark:text-gray-500 text-sm font-semibold text-center mt-1">
@@ -77,70 +77,66 @@ export default function RegisterScreen() {
                     </Text>
                 </View>
 
-                <View className="bg-white dark:bg-gray-900 p-6 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xs mb-6">
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+                <View className="mb-6">
+                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
                         {t("register.display_name")}
                     </Text>
-                    <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
-                        <Ionicons name="person-outline" size={20} color="#64748b" />
+                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center mb-5">
                         <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
+                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
                             value={displayName}
                             onChangeText={setDisplayName}
                             placeholder={t("register.display_name_placeholder")}
-                            placeholderTextColor="#9CA3AF"
+                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                         />
                     </View>
 
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
                         {t("register.email")}
                     </Text>
-                    <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
-                        <Ionicons name="mail-outline" size={20} color="#64748b" />
+                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center mb-5">
                         <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
+                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
                             value={email}
                             onChangeText={setEmail}
                             placeholder={t("register.email_placeholder")}
-                            placeholderTextColor="#9CA3AF"
+                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                             keyboardType="email-address"
                             autoCapitalize="none"
                         />
                     </View>
 
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
                         {t("register.password")}
                     </Text>
-                    <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center mb-5">
-                        <Ionicons name="key-outline" size={20} color="#64748b" />
+                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center mb-5">
                         <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
+                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
                             value={password}
                             onChangeText={setPassword}
                             placeholder={t("register.password_placeholder")}
-                            placeholderTextColor="#9CA3AF"
+                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                             secureTextEntry={!showPassword}
                         />
                         <TouchableOpacity hitSlop={8} onPress={() => setShowPassword(!showPassword)}>
                             <Ionicons
                                 name={showPassword ? "eye-off-outline" : "eye-outline"}
                                 size={20}
-                                color="#64748b"
+                                color="#8E8496"
                             />
                         </TouchableOpacity>
                     </View>
 
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
+                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
                         {t("register.confirm_password")}
                     </Text>
-                    <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3.5 flex-row items-center">
-                        <Ionicons name="shield-checkmark-outline" size={20} color="#64748b" />
+                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center">
                         <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white ml-3 p-0"
+                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
                             value={confirmPassword}
                             onChangeText={setConfirmPassword}
                             placeholder={t("register.confirm_password_placeholder")}
-                            placeholderTextColor="#9CA3AF"
+                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                             secureTextEntry={!showPassword}
                         />
                     </View>
@@ -150,12 +146,12 @@ export default function RegisterScreen() {
                     onPress={handleRegister}
                     disabled={submitting}
                     activeOpacity={0.85}
-                    className="bg-blue-800 py-4 rounded-2xl items-center justify-center shadow-md mb-6"
+                    className="bg-primary-800 py-4 rounded-xl items-center justify-center mb-6"
                 >
                     {submitting ? (
                         <ActivityIndicator color="white" />
                     ) : (
-                        <Text className="text-white font-black text-base">{t("register.submit_button")}</Text>
+                        <Text className="text-white font-bold text-base">{t("register.submit_button")}</Text>
                     )}
                 </TouchableOpacity>
 
@@ -164,7 +160,7 @@ export default function RegisterScreen() {
                         {t("register.already_have_account")}
                     </Text>
                     <TouchableOpacity onPress={() => router.replace("/login" as any)}>
-                        <Text className="text-blue-800 dark:text-blue-400 font-extrabold text-sm">
+                        <Text className="text-primary-800 dark:text-primary-400 font-bold text-sm">
                             {t("register.sign_in_link")}
                         </Text>
                     </TouchableOpacity>

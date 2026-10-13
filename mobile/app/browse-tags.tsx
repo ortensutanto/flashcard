@@ -62,12 +62,12 @@ export default function BrowseTagsScreen() {
                     title: t("browse.filter_by_tags"),
                     headerShadowVisible: false,
                     headerStyle: {
-                        backgroundColor: isDark ? "#09090b" : "#fafafa"
+                        backgroundColor: isDark ? "#0B0A0C" : "#F8F0FB"
                     },
                     headerTitleStyle: {
                         fontSize: 20,
                         fontWeight: "700",
-                        color: isDark ? "#e4e4e7" : "#3f3f46"
+                        color: isDark ? "#DCD3E4" : "#544A5E"
                     }
                 }}
             />
@@ -84,7 +84,7 @@ export default function BrowseTagsScreen() {
                                 : "border border-transparent"
                         }`}
                     >
-                        <Text className={`text-base font-bold ${!matchAll ? "text-blue-800 dark:text-blue-300" : "text-gray-600 dark:text-gray-400"}`}>
+                        <Text className={`text-base font-bold ${!matchAll ? "text-primary-800 dark:text-primary-300" : "text-gray-600 dark:text-gray-400"}`}>
                             {t("browse.match_any")}
                         </Text>
                     </TouchableOpacity>
@@ -98,7 +98,7 @@ export default function BrowseTagsScreen() {
                                 : "border border-transparent"
                         }`}
                     >
-                        <Text className={`text-base font-bold ${matchAll ? "text-blue-800 dark:text-blue-300" : "text-gray-600 dark:text-gray-400"}`}>
+                        <Text className={`text-base font-bold ${matchAll ? "text-primary-800 dark:text-primary-300" : "text-gray-600 dark:text-gray-400"}`}>
                             {t("browse.match_all")}
                         </Text>
                     </TouchableOpacity>
@@ -108,7 +108,7 @@ export default function BrowseTagsScreen() {
             <ScrollView className="flex-1 px-6 pt-4" contentContainerStyle={{ paddingBottom: 24 }}>
 
                 {loading ? (
-                    <ActivityIndicator className="mt-8" color={isDark ? "#60a5fa" : "#1e40af"} />
+                    <ActivityIndicator className="mt-8" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                 ) : tags.length === 0 ? (
                     <View className="py-12 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
                         <Text className="text-gray-500 dark:text-gray-400 text-base">{t("browse.no_tags_available")}</Text>
@@ -127,21 +127,21 @@ export default function BrowseTagsScreen() {
                                     accessibilityState={{ selected: isSelected }}
                                     className={`px-4 py-4 rounded-xl mb-2 flex-row justify-between items-center border ${
                                         isSelected
-                                            ? "bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800"
+                                            ? "bg-primary-50 dark:bg-primary-950/50 border-primary-200 dark:border-primary-800"
                                             : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                     }`}
                                 >
                                     <Text
                                         className={`text-xl font-bold ${
                                             isSelected
-                                                ? "text-blue-900 dark:text-blue-200"
+                                                ? "text-primary-900 dark:text-primary-200"
                                                 : "text-gray-700 dark:text-gray-300"
                                         }`}
                                         numberOfLines={1}
                                     >
                                         {tag.name}
                                     </Text>
-                                    {isSelected && <Ionicons name="checkmark-circle" size={22} color="#1e40af" />}
+                                    {isSelected && <Ionicons name="checkmark-circle" size={22} color="#5F4F73" />}
                                 </TouchableOpacity>
                             );
                         })
@@ -162,7 +162,7 @@ export default function BrowseTagsScreen() {
                 <TouchableOpacity
                     onPress={apply}
                     accessibilityRole="button"
-                    className="flex-1 bg-blue-800 active:bg-blue-900 py-4 rounded-xl items-center"
+                    className="flex-1 bg-primary-800 active:bg-primary-900 py-4 rounded-xl items-center"
                     activeOpacity={0.85}
                 >
                     <Text className="text-white font-bold text-base">{t("browse.done")}</Text>

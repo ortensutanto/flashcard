@@ -20,11 +20,11 @@ async function uriToBase64(uri: string): Promise<string> {
   console.log('[Step 1] uriToBase64 start, uri:', uri.substring(0, 50));
   if (uri.startsWith('data:')) return uri.split(',')[1];
 
-  const response = await fetch(uri);
+const response = await fetch(uri);
   const blob = await response.blob();
   console.log('[Step 1] blob size:', blob.size);
 
-  return new Promise((resolve, reject) => {
+return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => {
       const dataUrl = reader.result as string;
@@ -52,7 +52,7 @@ export function useImageOcclusion() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const generateBoxes = useCallback(async (
+const generateBoxes = useCallback(async (
     imageUri: string,
     prompt: string,
     imageWidth: number,
@@ -61,50 +61,48 @@ export function useImageOcclusion() {
     setIsGenerating(true);
     setError(null);
 
-    try {
-      // Step 1: konversi gambar
-      console.log('[Step 1] Converting image to base64...');
+try {
+
+console.log('[Step 1] Converting image to base64...');
       const imageBase64 = await uriToBase64(imageUri);
       const mediaType = getMediaType(imageUri);
       console.log('[Step 1] Done. mediaType:', mediaType);
 
-      // Step 2: test koneksi ke server dulu
-      console.log('[Step 2] Testing server connection:', BACKEND_URL);
+console.log('[Step 2] Testing server connection:', BACKEND_URL);
       try {
         const healthCheck = await fetch(`${BACKEND_URL}/health`, { method: 'GET' });
         const healthData = await healthCheck.json();
         console.log('[Step 2] Health check:', JSON.stringify(healthData));
       } catch (hErr: any) {
         console.log('[Step 2] Health check FAILED:', hErr.message);
-        // Tampilkan alert detail
-        Alert.alert(
+
+Alert.alert(
           'Koneksi Gagal',
           `Tidak bisa reach server di:\n${BACKEND_URL}\n\nError: ${hErr.message}\n\nPastikan:\n1. Server jalan (node index.js)\n2. IP sudah benar\n3. app.json sudah ada usesCleartextTraffic:true\n4. Firewall dimatikan`,
         );
         throw hErr;
       }
 
-      // Step 3: kirim ke backend
-      console.log('[Step 3] Sending request to /generate-occlusion...');
+console.log('[Step 3] Sending request to /generate-occlusion...');
       const response = await fetch(`${BACKEND_URL}/generate-occlusion`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imageBase64, mediaType, prompt, imageWidth, imageHeight }),
       });
 
-      console.log('[Step 3] Response status:', response.status);
+console.log('[Step 3] Response status:', response.status);
 
-      if (!response.ok) {
+if (!response.ok) {
         const err = await response.json();
         console.log('[Step 3] Error response:', JSON.stringify(err));
         throw new Error(err.error || `Server error ${response.status}`);
       }
 
-      const data = await response.json();
+const data = await response.json();
       console.log('[Step 3] Success! boxes count:', data.boxes?.length);
       return data.boxes as OcclusionBox[];
 
-    } catch (err: any) {
+} catch (err: any) {
       console.log('[generateBoxes] CATCH:', err.message);
       setError(err.message || 'Gagal generate dengan AI');
       throw err;
@@ -113,7 +111,7 @@ export function useImageOcclusion() {
     }
   }, []);
 
-  const saveCard = useCallback(async (
+const saveCard = useCallback(async (
     card: Omit<ImageOcclusionCard, 'id' | 'createdAt'>
   ): Promise<ImageOcclusionCard> => {
     setIsSaving(true);
@@ -135,7 +133,7 @@ export function useImageOcclusion() {
     }
   }, []);
 
-  return {
+return {
     generateBoxes,
     saveCard,
     isGenerating,

@@ -23,9 +23,6 @@ export interface CardSearchResult {
     frontPreview: string;
 }
 
-/**
- * All tags ordered by how many (non-deleted) cards use them.
- */
 export async function getTopTags(
     db: SQLite.SQLiteDatabase
 ): Promise<TagWithCount[]> {
@@ -40,17 +37,13 @@ export async function getTopTags(
     );
 }
 
-/**
- * Decks and tags whose name matches the query (simple LIKE search).
- * Swap for FTS5 later if search needs to reach into note payloads.
- */
 export async function searchDecksAndTags(
     db: SQLite.SQLiteDatabase,
     query: string
 ): Promise<{ decks: DeckSearchResult[]; tags: TagWithCount[]; cards: CardSearchResult[] }> {
     const like = `%${query.trim()}%`;
 
-    const decks = await db.getAllAsync<DeckSearchResult>(
+const decks = await db.getAllAsync<DeckSearchResult>(
         `SELECT id, title FROM decks
          WHERE is_deleted = 0 AND title LIKE ?
          ORDER BY title ASC
@@ -58,7 +51,7 @@ export async function searchDecksAndTags(
         [like]
     );
 
-    const tags = await db.getAllAsync<TagWithCount>(
+const tags = await db.getAllAsync<TagWithCount>(
         `SELECT t.id, t.name, COUNT(nt.note_id) as noteCount
          FROM tags t
          LEFT JOIN note_tags nt ON nt.tag_id = t.id
@@ -69,15 +62,11 @@ export async function searchDecksAndTags(
         [like]
     );
 
-    const cards = await searchCards(db, query);
+const cards = await searchCards(db, query);
 
-    return { decks, tags, cards };
+return { decks, tags, cards };
 }
 
-/**
- * Cards whose note payload or tags contain the query. Payload is stored as
- * JSON text so a LIKE match on it is a substring match (case-insensitive).
- */
 export async function searchCards(
     db: SQLite.SQLiteDatabase,
     query: string
@@ -86,7 +75,7 @@ export async function searchCards(
     if (!trimmed) return [];
     const like = `%${trimmed}%`;
 
-    const rows = await db.getAllAsync<any>(
+const rows = await db.getAllAsync<any>(
         `SELECT c.id, c.note_id, n.deck_id, d.title as deckTitle,
                 n.card_type, n.payload, n.tags
          FROM cards c
@@ -98,13 +87,9 @@ export async function searchCards(
         [like, like]
     );
 
-    return rows.map(mapCardRow);
+return rows.map(mapCardRow);
 }
 
-/**
- * Cards that have at least one of the given tags (OR) or all of them (AND).
- * Returns the same CardSearchResult shape used by keyword search.
- */
 export async function searchCardsByTags(
     db: SQLite.SQLiteDatabase,
     tagIds: string[],
@@ -113,7 +98,7 @@ export async function searchCardsByTags(
     if (tagIds.length === 0) return [];
     const placeholders = tagIds.map(() => "?").join(",");
 
-    const base = `SELECT c.id, c.note_id, n.deck_id, d.title as deckTitle,
+const base = `SELECT c.id, c.note_id, n.deck_id, d.title as deckTitle,
             n.card_type, n.payload, n.tags
      FROM cards c
      JOIN notes n ON c.note_id = n.id
@@ -123,7 +108,7 @@ export async function searchCardsByTags(
      WHERE c.is_deleted = 0 AND n.is_deleted = 0 AND d.is_deleted = 0
        AND t.id IN (${placeholders})`;
 
-    let rows: any[];
+let rows: any[];
     if (matchAll) {
         rows = await db.getAllAsync<any>(
             `${base} GROUP BY c.id HAVING COUNT(DISTINCT t.id) = ? ORDER BY n.updated_at DESC;`,
@@ -136,7 +121,7 @@ export async function searchCardsByTags(
         );
     }
 
-    return rows.map(mapCardRow);
+return rows.map(mapCardRow);
 }
 
 function mapCardRow(row: any): CardSearchResult {
@@ -165,10 +150,6 @@ function frontTextFor(cardType: string, payload: CardPayload): string {
     return p.front || "";
 }
 
-/**
- * Decks that contain at least one note tagged with the given tag.
- * Used when the user taps a category card.
- */
 export async function getDecksForTag(
     db: SQLite.SQLiteDatabase,
     tagId: string
@@ -184,10 +165,6 @@ export async function getDecksForTag(
     );
 }
 
-/**
- * Decks that have at least one card tagged with any (OR) of the given tags,
- * or with all (AND) of them across the deck's cards.
- */
 export async function getDecksForTags(
     db: SQLite.SQLiteDatabase,
     tagIds: string[],
@@ -196,7 +173,7 @@ export async function getDecksForTags(
     if (tagIds.length === 0) return [];
     const placeholders = tagIds.map(() => "?").join(",");
 
-    if (matchAll) {
+if (matchAll) {
         return db.getAllAsync<DeckSearchResult>(
             `SELECT d.id, d.title
              FROM decks d
@@ -211,7 +188,7 @@ export async function getDecksForTags(
         );
     }
 
-    return db.getAllAsync<DeckSearchResult>(
+return db.getAllAsync<DeckSearchResult>(
         `SELECT DISTINCT d.id, d.title
          FROM decks d
          JOIN notes n ON n.deck_id = d.id AND n.is_deleted = 0
@@ -239,18 +216,18 @@ export async function search(
     const hasQuery = trimmed.length > 0;
     const hasTags = tagIds.length > 0;
 
-    if (!hasQuery && !hasTags) {
+if (!hasQuery && !hasTags) {
         return { decks: [], tags: [], cards: [] };
     }
 
-    if (!hasTags) {
+if (!hasTags) {
         return searchDecksAndTags(db, trimmed);
     }
 
-    const like = `%${trimmed.toLowerCase()}%`;
+const like = `%${trimmed.toLowerCase()}%`;
     const tagPlaceholders = tagIds.map(() => "?").join(",");
 
-    let decks: DeckSearchResult[] = [];
+let decks: DeckSearchResult[] = [];
     if (matchAll) {
         decks = await db.getAllAsync<DeckSearchResult>(
             `SELECT d.id, d.title
@@ -279,7 +256,7 @@ export async function search(
         );
     }
 
-    let cards: CardSearchResult[] = [];
+let cards: CardSearchResult[] = [];
     const cardBase = `SELECT c.id, c.note_id, n.deck_id, d.title as deckTitle,
             n.card_type, n.payload, n.tags
      FROM cards c
@@ -291,7 +268,7 @@ export async function search(
        AND t.id IN (${tagPlaceholders})
        ${hasQuery ? "AND (LOWER(n.payload) LIKE ? OR LOWER(n.tags) LIKE ?)" : ""}`;
 
-    let cardRows: any[];
+let cardRows: any[];
     if (matchAll) {
         cardRows = await db.getAllAsync<any>(
             `${cardBase} GROUP BY c.id HAVING COUNT(DISTINCT t.id) = ? ORDER BY n.updated_at DESC;`,
@@ -305,7 +282,7 @@ export async function search(
     }
     cards = cardRows.map(mapCardRow);
 
-    const existingDeckIds = new Set(decks.map((d) => d.id));
+const existingDeckIds = new Set(decks.map((d) => d.id));
     for (const card of cards) {
         if (!existingDeckIds.has(card.deckId)) {
             existingDeckIds.add(card.deckId);
@@ -313,7 +290,7 @@ export async function search(
         }
     }
 
-    let tags: TagWithCount[] = [];
+let tags: TagWithCount[] = [];
     if (hasQuery) {
         tags = await db.getAllAsync<TagWithCount>(
             `SELECT t.id, t.name, COUNT(nt.note_id) as noteCount
@@ -327,6 +304,6 @@ export async function search(
         );
     }
 
-    return { decks, tags, cards };
+return { decks, tags, cards };
 }
 

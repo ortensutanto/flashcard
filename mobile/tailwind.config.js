@@ -22,18 +22,70 @@ module.exports = {
         },
         colors: {
             canvas: {
-                DEFAULT: "#fafafa",
-                dark: "#09090b"
+                DEFAULT: "#F8F0FB",
+                dark: "#0B0A0C"
+            },
+            // The dark canvas is painted with `dark:bg-gray-950`, whose stock
+            // value (#030712) is a blue-leaning near-black (R3 G7 B18) — far
+            // colder than the violet palette it sits under. Remap only gray-950
+            // to a neutral that is a touch brighter; it is used nowhere in light
+            // mode, so light mode is untouched. The other dark grays stay at
+            // their stock values because gray-900/800/700 are also light-mode
+            // text and surface classes, and remapping them would shift the
+            // light scheme too.
+            gray: {
+                950: "#0B0A0C"
             },
             surface: {
                 DEFAULT: "#ffffff",
-                dark: "#18181b",
-                subtle: "#f4f4f5",
-                "subtle-dark": "#27272a"
+                dark: "#2B272E",
+                subtle: "#EDE9F4",
+                "subtle-dark": "#332E36"
             },
             border: {
-                DEFAULT: "#e4e4e7",
-                dark: "#27272a"
+                DEFAULT: "#E0D8E8",
+                dark: "#3E3842"
+            },
+            // Brand ramp derived from primary #73628A (muted violet, hue 271°).
+            // Accents: navy #313D5A, deep teal #183642, lavender #CBC5EA,
+            // neutral #EAEAEA.
+            primary: {
+                50: "#F3F0F6",
+                100: "#E9E3EE",
+                200: "#CBC5EA",
+                300: "#B7A8C6",
+                400: "#9684AC",
+                500: "#73628A",
+                600: "#5F4F73",
+                700: "#4B3C5C",
+                800: "#382C44",
+                900: "#261D2E",
+                950: "#191220"
+            },
+            navy: {
+                DEFAULT: "#313D5A",
+                dark: "#183642"
+            },
+            lavender: {
+                DEFAULT: "#CBC5EA",
+                dark: "#73628A"
+            },
+            review: {
+                soft: "#DFF0E4",
+                softDark: "#17301F",
+                border: "#A9CDB4",
+                borderDark: "#2E5540",
+                text: "#3B6A4C",
+                textDark: "#9CC9AA"
+            },
+            // Review grades. Again/Hard/Easy come from the stock scales; Good
+            // uses the palette green so the four grades read as four distinct
+            // outcomes instead of collapsing two of them into the brand violet.
+            grade: {
+                good: "#4E7D5F",
+                "good-dark": "#3E6B50",
+                goodText: "#4E7D5F",
+                "goodText-dark": "#9CC9AA"
             }
         }
     },

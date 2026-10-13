@@ -21,8 +21,6 @@ interface Props {
     isDrawingEnabled?: boolean;
 }
 
-
-
 const SkiaImageOcclusion: React.FC<Props> = ({
     imageUri,
     imageWidth,
@@ -41,37 +39,37 @@ const SkiaImageOcclusion: React.FC<Props> = ({
     const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
     const [drawingBox, setDrawingBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
 
-    if (!imageUri || imageWidth === 0 || imageHeight === 0) {
+if (!imageUri || imageWidth === 0 || imageHeight === 0) {
         return null;
     }
 
-    const aspectRatio = imageWidth / imageHeight;
+const aspectRatio = imageWidth / imageHeight;
 
-    const onLayout = (event: LayoutChangeEvent) => {
+const onLayout = (event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;
         setLayoutSize({ width, height });
     };
 
-    if (!skiaImage) {
+if (!skiaImage) {
         return (
             <View style={[styles.loadingContainer, { aspectRatio }]}>
-                <ActivityIndicator size="large" color="#1e40af" />
+                <ActivityIndicator size="large" color="#5F4F73" />
             </View>
         );
     }
 
-    const scaleX = layoutSize.width / imageWidth;
+const scaleX = layoutSize.width / imageWidth;
     const scaleY = layoutSize.height / imageHeight;
     const invScaleX = imageWidth / layoutSize.width;
     const invScaleY = imageHeight / layoutSize.height;
 
-    const getSelectedBox = () => boxes.find((b) => b.id === selectedBoxId);
+const getSelectedBox = () => boxes.find((b) => b.id === selectedBoxId);
 
-    const handleTouchStart = (event: GestureResponderEvent) => {
+const handleTouchStart = (event: GestureResponderEvent) => {
         if (layoutSize.width === 0) return;
         const { locationX, locationY } = event.nativeEvent;
 
-        const selectedBox = getSelectedBox();
+const selectedBox = getSelectedBox();
         if (selectedBox) {
             const bx = selectedBox.x * scaleX;
             const by = selectedBox.y * scaleY;
@@ -79,14 +77,14 @@ const SkiaImageOcclusion: React.FC<Props> = ({
             const bh = selectedBox.height * scaleY;
             const handleSize = 30;
 
-            const handles = [
+const handles = [
                 { name: "top-left", x: bx, y: by },
                 { name: "top-right", x: bx + bw, y: by },
                 { name: "bottom-left", x: bx, y: by + bh },
                 { name: "bottom-right", x: bx + bw, y: by + bh },
             ];
 
-            for (const handle of handles) {
+for (const handle of handles) {
                 const dist = Math.hypot(locationX - handle.x, locationY - handle.y);
                 if (dist <= handleSize) {
                     setDragMode("resize");
@@ -97,14 +95,14 @@ const SkiaImageOcclusion: React.FC<Props> = ({
             }
         }
 
-        for (let i = boxes.length - 1; i >= 0; i--) {
+for (let i = boxes.length - 1; i >= 0; i--) {
             const box = boxes[i];
             const bx = box.x * scaleX;
             const by = box.y * scaleY;
             const bw = box.width * scaleX;
             const bh = box.height * scaleY;
 
-            if (locationX >= bx && locationX <= bx + bw && locationY >= by && locationY <= by + bh) {
+if (locationX >= bx && locationX <= bx + bw && locationY >= by && locationY <= by + bh) {
                 onSelectBox(box.id);
                 setDragMode("move");
                 setDragOffset({ x: locationX - bx, y: locationY - by });
@@ -112,7 +110,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
             }
         }
 
-        if (isDrawingEnabled) {
+if (isDrawingEnabled) {
             onSelectBox(null);
             setDragMode("draw");
             setDragStart({ x: locationX, y: locationY });
@@ -122,10 +120,10 @@ const SkiaImageOcclusion: React.FC<Props> = ({
         }
     };
 
-    const handleTouchMove = (event: GestureResponderEvent) => {
+const handleTouchMove = (event: GestureResponderEvent) => {
         const { locationX, locationY } = event.nativeEvent;
 
-        if (dragMode === "draw" && dragStart) {
+if (dragMode === "draw" && dragStart) {
             setDrawingBox({
                 x: Math.min(dragStart.x, locationX),
                 y: Math.min(dragStart.y, locationY),
@@ -152,14 +150,14 @@ const SkiaImageOcclusion: React.FC<Props> = ({
             const selBox = getSelectedBox();
             if (!selBox) return;
 
-            let bx = selBox.x * scaleX;
+let bx = selBox.x * scaleX;
             let by = selBox.y * scaleY;
             let bw = selBox.width * scaleX;
             let bh = selBox.height * scaleY;
 
-            const minSize = 15;
+const minSize = 15;
 
-            if (activeHandle === "bottom-right") {
+if (activeHandle === "bottom-right") {
                 bw = Math.max(minSize, locationX - bx);
                 bh = Math.max(minSize, locationY - by);
             } else if (activeHandle === "top-left") {
@@ -183,7 +181,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                 bh = Math.max(minSize, locationY - top);
             }
 
-            const newBoxes = boxes.map((box) => {
+const newBoxes = boxes.map((box) => {
                 if (box.id === selectedBoxId) {
                     return {
                         ...box,
@@ -201,7 +199,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
         }
     };
 
-    const handleTouchEnd = () => {
+const handleTouchEnd = () => {
         if (dragMode === "draw" && drawingBox && drawingBox.width > 5 && drawingBox.height > 5) {
             const newBox: OcclusionBox = {
                 id: Crypto.randomUUID(),
@@ -216,14 +214,14 @@ const SkiaImageOcclusion: React.FC<Props> = ({
             onSelectBox(newBox.id);
         }
 
-        setDragMode(null);
+setDragMode(null);
         setActiveHandle(null);
         setDragStart(null);
         setDragOffset(null);
         setDrawingBox(null);
     };
 
-    return (
+return (
         <View
             onLayout={onLayout}
             onTouchStart={handleTouchStart}
@@ -232,7 +230,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
             style={[styles.container, { aspectRatio }]}
         >
             <Canvas style={StyleSheet.absoluteFill}>
-                {/* Background Image */}
+                {}
                 <Image
                     image={skiaImage}
                     x={0}
@@ -242,7 +240,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                     fit="contain"
                 />
 
-                {/* Render bounding boxes */}
+{}
                 {boxes.map((box) => {
                     const isSelected = box.id === selectedBoxId;
                     return (
@@ -254,20 +252,20 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                                 height={box.height * scaleY}
                                 color={isSelected ? "rgba(239, 68, 68, 0.35)" : "rgba(30, 64, 175, 0.5)"}
                             />
-                            {/* Outline */}
+                            {}
                             <Rect
                                 x={box.x * scaleX}
                                 y={box.y * scaleY}
                                 width={box.width * scaleX}
                                 height={box.height * scaleY}
-                                color={isSelected ? "#ef4444" : "#1e40af"}
+                                color={isSelected ? "#ef4444" : "#5F4F73"}
                                 style="stroke"
                                 strokeWidth={2}
                             />
-                            {/* Handle overlays rendered under layout check */}
+                            {}
                             {isSelected && (
                                 <>
-                                    {/* Corners resize squares */}
+                                    {}
                                     <Rect x={box.x * scaleX - 6} y={box.y * scaleY - 6} width={12} height={12} color="#ef4444" />
                                     <Rect x={(box.x + box.width) * scaleX - 6} y={box.y * scaleY - 6} width={12} height={12} color="#ef4444" />
                                     <Rect x={box.x * scaleX - 6} y={(box.y + box.height) * scaleY - 6} width={12} height={12} color="#ef4444" />
@@ -278,7 +276,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                     );
                 })}
 
-                {/* Active drawing box */}
+{}
                 {dragMode === "draw" && drawingBox && (
                     <Rect
                         x={drawingBox.x}

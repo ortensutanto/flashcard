@@ -232,7 +232,7 @@ export default function EditDeckScreen() {
     if (loading) {
         return (
             <View className="flex-1 justify-center items-center bg-gray-50 dark:bg-gray-950">
-                <ActivityIndicator size="large" color={isDark ? "#60a5fa" : "#1e40af"} />
+                <ActivityIndicator size="large" color={isDark ? "#B7A8C6" : "#5F4F73"} />
             </View>
         );
     }
@@ -245,12 +245,12 @@ export default function EditDeckScreen() {
                     headerShadowVisible: false,
                     headerBackTitle: '',
                     headerStyle: {
-                        backgroundColor: isDark ? "#09090b" : "#fafafa"
+                        backgroundColor: isDark ? "#0B0A0C" : "#F8F0FB"
                     },
                     headerTitleStyle: {
                         fontSize: 20,
                         fontWeight: '700',
-                        color: isDark ? "#e4e4e7" : "#3f3f46"
+                        color: isDark ? "#DCD3E4" : "#544A5E"
                     },
                     headerRight: () => (
                         <View className="flex-row items-center gap-1">
@@ -259,7 +259,7 @@ export default function EditDeckScreen() {
                                 className="w-11 h-11 items-center justify-center"
                                 activeOpacity={0.7}
                             >
-                                <Ionicons name="search-outline" size={22} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                                <Ionicons name="search-outline" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
                             </TouchableOpacity>
                             <TouchableOpacity
                                 onPress={handleSaveDeck}
@@ -294,15 +294,15 @@ export default function EditDeckScreen() {
                 />
 
                 {deck?.publishedDeckId ? (
-                    <View className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl p-4 mb-4">
-                        <Text className="text-blue-900 dark:text-blue-300 text-base font-bold mb-1">
+                    <View className="bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-900 rounded-xl p-4 mb-4">
+                        <Text className="text-primary-900 dark:text-primary-300 text-base font-bold mb-1">
                             {t("shared_decks.edit_listing")}
                         </Text>
-                        <Text className="text-blue-800 dark:text-blue-200 text-base mb-3">
+                        <Text className="text-primary-800 dark:text-primary-200 text-base mb-3">
                             {t("shared_decks.edit_listing_sub")}
                         </Text>
                         <TouchableOpacity
-                            className="bg-blue-800 flex-row items-center justify-center py-4 rounded-xl"
+                            className="bg-primary-800 flex-row items-center justify-center py-4 rounded-xl"
                             activeOpacity={0.85}
                             onPress={handleSaveListing}
                             disabled={isSavingListing}
@@ -324,18 +324,18 @@ export default function EditDeckScreen() {
                             Search cards
                         </Text>
                         <View className="bg-gray-100 dark:bg-gray-800 rounded-lg flex-row items-center px-4 py-3">
-                            <Ionicons name="search" size={22} color={isDark ? "#a1a1aa" : "#71717a"} />
+                            <Ionicons name="search" size={22} color={isDark ? "#B4ACBE" : "#8E8496"} />
                             <TextInput
                                 className="text-xl text-gray-700 dark:text-gray-300 flex-1 ml-2 p-0"
                                 value={searchQuery}
                                 onChangeText={setSearchQuery}
                                 placeholder="Filter cards in deck..."
-                                placeholderTextColor={isDark ? "#a1a1aa" : "#71717a"}
+                                placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                 autoFocus
                             />
                             {searchQuery.length > 0 && (
                                 <TouchableOpacity onPress={() => setSearchQuery("")} className="p-1">
-                                    <Ionicons name="close-circle" size={20} color={isDark ? "#a1a1aa" : "#71717a"} />
+                                    <Ionicons name="close-circle" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -343,7 +343,7 @@ export default function EditDeckScreen() {
                 )}
 
                 <TouchableOpacity
-                    className="bg-blue-800 flex-row items-center justify-center py-4 rounded-xl mt-2 mb-6"
+                    className="bg-primary-800 flex-row items-center justify-center py-4 rounded-xl mt-2 mb-6"
                     activeOpacity={0.85}
                     onPress={() => router.push({ pathname: "/create-card", params: { deckId: deck?.id || deckId } })}
                 >
@@ -382,7 +382,7 @@ export default function EditDeckScreen() {
                                             activeOpacity={0.7}
                                             className="p-1"
                                         >
-                                            <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "#a1a1aa" : "#3f3f46"} />
+                                            <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "#B4ACBE" : "#544A5E"} />
                                         </TouchableOpacity>
                                     </View>
 
@@ -392,7 +392,7 @@ export default function EditDeckScreen() {
                                                 onPress={() => handleOpenCardInfo(card)}
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
-                                                <Ionicons name="stats-chart-outline" size={16} color={isDark ? "#a1a1aa" : "#3f3f46"} />
+                                                <Ionicons name="stats-chart-outline" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
                                                 <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Info & Stats</Text>
                                             </TouchableOpacity>
 
@@ -400,7 +400,7 @@ export default function EditDeckScreen() {
                                                 onPress={() => handlePreviewCard(card)}
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
-                                                <Fontisto name="eye" size={16} color={isDark ? "#a1a1aa" : "#3f3f46"} />
+                                                <Fontisto name="eye" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
                                                 <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Preview</Text>
                                             </TouchableOpacity>
 
@@ -408,7 +408,7 @@ export default function EditDeckScreen() {
                                                 onPress={() => handleEditCard(card)}
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
-                                                <Ionicons name="pencil" size={16} color={isDark ? "#a1a1aa" : "#3f3f46"} />
+                                                <Ionicons name="pencil" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
                                                 <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Edit</Text>
                                             </TouchableOpacity>
 
@@ -443,9 +443,9 @@ export default function EditDeckScreen() {
 
                                         <View className="flex-row items-center justify-end mt-2">
                                             {isExpanded ? (
-                                                <Entypo name="chevron-up" size={20} color={isDark ? "#a1a1aa" : "#3f3f46"} />
+                                                <Entypo name="chevron-up" size={20} color={isDark ? "#B4ACBE" : "#544A5E"} />
                                             ) : (
-                                                <Entypo name="chevron-down" size={20} color={isDark ? "#a1a1aa" : "#3f3f46"} />
+                                                <Entypo name="chevron-down" size={20} color={isDark ? "#B4ACBE" : "#544A5E"} />
                                             )}
                                         </View>
                                     </TouchableOpacity>
@@ -470,7 +470,7 @@ export default function EditDeckScreen() {
                             className="w-11 h-11 -ml-2 items-center justify-center"
                             activeOpacity={0.7}
                         >
-                            <Ionicons name="arrow-back" size={24} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                            <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
                         </TouchableOpacity>
                         <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
                             Card Preview
@@ -480,7 +480,7 @@ export default function EditDeckScreen() {
                             className="w-11 h-11 -mr-2 items-center justify-center"
                             activeOpacity={0.7}
                         >
-                            <Ionicons name="close" size={26} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                            <Ionicons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
                         </TouchableOpacity>
                     </View>
 
@@ -517,9 +517,9 @@ export default function EditDeckScreen() {
                                 <TouchableOpacity
                                     activeOpacity={0.8}
                                     onPress={() => setIsPreviewShowAnswer(true)}
-                                    className="bg-white dark:bg-gray-900 border-2 border-blue-800 dark:border-blue-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
+                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
                                 >
-                                    <Text className="text-blue-800 dark:text-blue-300 font-bold text-base">
+                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-base">
                                         Show Answer
                                     </Text>
                                 </TouchableOpacity>

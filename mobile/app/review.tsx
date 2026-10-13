@@ -47,7 +47,7 @@ export default function ReviewScreen() {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
 
-  const [cards, setCards] = useState<Card[]>([]);
+const [cards, setCards] = useState<Card[]>([]);
   const [initialTotalCards, setInitialTotalCards] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -57,7 +57,7 @@ export default function ReviewScreen() {
   const [isCardInfoVisible, setIsCardInfoVisible] = useState(false);
   const router = useRouter();
 
-  useEffect(() => {
+useEffect(() => {
     if (!loading && cards.length > 0 && currentIndex >= cards.length) {
       if (settings.autoSync && settings.authToken) {
         triggerAutoSync().catch(() => {});
@@ -65,7 +65,7 @@ export default function ReviewScreen() {
     }
   }, [loading, cards.length, currentIndex, settings.autoSync, settings.authToken, triggerAutoSync]);
 
-  useFocusEffect(
+useFocusEffect(
     useCallback(() => {
       if (settings.keepScreenOn) {
         activateKeepAwakeAsync("review-screen").catch(() => {});
@@ -76,11 +76,11 @@ export default function ReviewScreen() {
     }, [settings.keepScreenOn])
   );
 
-  useEffect(() => {
+useEffect(() => {
     setCardStartTime(Date.now());
   }, [currentIndex]);
 
-  useEffect(() => {
+useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextAppState) => {
       if (nextAppState === "active") {
         setCardStartTime(Date.now());
@@ -98,7 +98,7 @@ export default function ReviewScreen() {
     };
   }, [settings.keepScreenOn]);
 
-  useFocusEffect(
+useFocusEffect(
     useCallback(() => {
       async function loadCards() {
         try {
@@ -137,15 +137,15 @@ export default function ReviewScreen() {
     }, [db, deckId, deckTitle, settings.dayCutoffHours, settings.cardSortOrder])
   );
 
-  const uniqueCardsSeen = useMemo(() => {
+const uniqueCardsSeen = useMemo(() => {
     const slice = cards.slice(0, currentIndex + 1);
     return new Set(slice.map((c) => c.id)).size;
   }, [cards, currentIndex]);
 
-    const isCompleted = !loading && (cards.length === 0 || currentIndex >= cards.length);
+const isCompleted = !loading && (cards.length === 0 || currentIndex >= cards.length);
     const currentCard = !isCompleted && cards.length > 0 ? cards[currentIndex] : null;
 
-    const fsrsCard: FSRSCard | null = useMemo(() => {
+const fsrsCard: FSRSCard | null = useMemo(() => {
         if (!currentCard) return null;
         return {
             due: currentCard.due,
@@ -161,31 +161,31 @@ export default function ReviewScreen() {
         };
     }, [currentCard]);
 
-    const repeatResult = useMemo(() => {
+const repeatResult = useMemo(() => {
         if (!fsrsCard) return null;
         return f.repeat(fsrsCard, new Date()) as any;
     }, [f, fsrsCard]);
 
-    const handleRatingPress = async (rating: Rating) => {
+const handleRatingPress = async (rating: Rating) => {
         if (!currentCard || !repeatResult) return;
         try {
             const scheduledResult = repeatResult[rating];
 
-            if (currentCard.state === State.New || currentCard.state === State.Learning) {
+if (currentCard.state === State.New || currentCard.state === State.Learning) {
                 scheduledResult.card.lapses = currentCard.lapses;
             }
 
-            const isReschedule = noReschedule !== "true";
+const isReschedule = noReschedule !== "true";
             const rawDuration = Date.now() - cardStartTime;
             const reviewDuration = Math.min(Math.max(rawDuration, 0), 60000);
 
-            await submitReviewLocal(db, currentCard, scheduledResult.card, rating, isReschedule, reviewDuration);
+await submitReviewLocal(db, currentCard, scheduledResult.card, rating, isReschedule, reviewDuration);
 
-            const dueMs = scheduledResult.card.due ? new Date(scheduledResult.card.due).getTime() - Date.now() : 0;
+const dueMs = scheduledResult.card.due ? new Date(scheduledResult.card.due).getTime() - Date.now() : 0;
             const diffHrs = Math.round(dueMs / 1000 / 60 / 60);
             const isUnderOneDay = scheduledResult.card.scheduled_days < 1 || diffHrs < 24;
 
-            if (isUnderOneDay) {
+if (isUnderOneDay) {
                 const updatedCard: Card = {
                     ...currentCard,
                     due: new Date(scheduledResult.card.due),
@@ -200,21 +200,21 @@ export default function ReviewScreen() {
                     lastReview: scheduledResult.card.last_review ? new Date(scheduledResult.card.last_review) : undefined
                 };
 
-                setCards((prev) => [...prev, updatedCard]);
+setCards((prev) => [...prev, updatedCard]);
             }
 
-            setShowAnswer(false);
+setShowAnswer(false);
             setCurrentIndex((prev) => prev + 1);
         } catch (e: any) {
             Alert.alert("Error Saving Review", e.message);
         }
     };
 
-    const renderCardContent = () => {
+const renderCardContent = () => {
         if (!currentCard) return null;
         const activeIdx = currentCard.activeClozeIndex || 1;
 
-        if (currentCard.cardType === "Image Occlusion") {
+if (currentCard.cardType === "Image Occlusion") {
             return (
                 <ImageOcclusionCardView
                     payload={currentCard.payload as ImageOcclusionPayload}
@@ -224,7 +224,7 @@ export default function ReviewScreen() {
             );
         }
 
-        const cardRenderers: Record<string, React.ReactNode> = {
+const cardRenderers: Record<string, React.ReactNode> = {
             "Question and Answer": (
                 <QnaCardView payload={currentCard.payload as QnaPayload} showAnswer={showAnswer} />
             ),
@@ -233,10 +233,10 @@ export default function ReviewScreen() {
             )
         };
 
-        const currentView = cardRenderers[currentCard.cardType];
+const currentView = cardRenderers[currentCard.cardType];
         if (!currentView) return null;
 
-        return (
+return (
             <ScrollView
                 className="flex-1 w-full"
                 contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
@@ -247,31 +247,27 @@ export default function ReviewScreen() {
         );
     };
 
-    const currentRatings = useMemo(() => {
+const currentRatings = useMemo(() => {
         if (!repeatResult) return [];
         const now = new Date();
         return [
             { label: "Again", value: Rating.Again, color: "bg-rose-500", interval: formatInterval(repeatResult[Rating.Again].card.due, now) },
             { label: "Hard", value: Rating.Hard, color: "bg-amber-500", interval: formatInterval(repeatResult[Rating.Hard].card.due, now) },
-            { label: "Good", value: Rating.Good, color: "bg-blue-600", interval: formatInterval(repeatResult[Rating.Good].card.due, now) },
-            { label: "Easy", value: Rating.Easy, color: "bg-emerald-600", interval: formatInterval(repeatResult[Rating.Easy].card.due, now) }
+            { label: "Good", value: Rating.Good, color: "bg-grade-good dark:bg-grade-good-dark", interval: formatInterval(repeatResult[Rating.Good].card.due, now) },
+            { label: "Easy", value: Rating.Easy, color: "bg-primary-600", interval: formatInterval(repeatResult[Rating.Easy].card.due, now) }
         ];
     }, [repeatResult]);
 
-    const isLeech = Boolean(
+const isLeech = Boolean(
         currentCard && currentCard.state === State.Review && currentCard.lapses >= 8
     );
 
-    // Cards seen so far over the session queue. Clamped because learning cards
-    // re-queue and can push the index past the original queue length.
-    const sessionProgress = useMemo(() => {
+const sessionProgress = useMemo(() => {
         if (initialTotalCards <= 0) return 0;
         return Math.min(1, Math.max(0, uniqueCardsSeen / initialTotalCards));
     }, [uniqueCardsSeen, initialTotalCards]);
 
-    // Only the menu sheet floats; everything else on this screen is flat and
-    // separated by hairline borders.
-    const sheetShadow = {
+const sheetShadow = {
         shadowColor: "#000",
         shadowOpacity: isDark ? 0.5 : 0.16,
         shadowRadius: 32,
@@ -279,7 +275,7 @@ export default function ReviewScreen() {
         elevation: 16
     };
 
-    return (
+return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
@@ -287,12 +283,12 @@ export default function ReviewScreen() {
                     headerShadowVisible: false,
                     headerBackTitle: "",
                     headerStyle: {
-                        backgroundColor: isDark ? "#09090b" : "#fafafa"
+                        backgroundColor: isDark ? "#0B0A0C" : "#F8F0FB"
                     },
                     headerTitleStyle: {
                         fontSize: 20,
                         fontWeight: "700",
-                        color: isDark ? "#e4e4e7" : "#3f3f46"
+                        color: isDark ? "#DCD3E4" : "#544A5E"
                     },
                     headerRight: isCompleted
                         ? () => null
@@ -304,15 +300,15 @@ export default function ReviewScreen() {
                                 accessibilityLabel="Card options"
                                 className="w-12 h-12 -mr-2 items-center justify-center"
                             >
-                                <Ionicons name="ellipsis-vertical" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                <Ionicons name="ellipsis-vertical" size={22} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             </TouchableOpacity>
                         )
                 }}
             />
 
-            {loading ? (
+{loading ? (
                 <View className="flex-1 justify-center items-center bg-gray-50 dark:bg-gray-950">
-                    <ActivityIndicator size="large" color="#1e40af" />
+                    <ActivityIndicator size="large" color="#5F4F73" />
                 </View>
             ) : isCompleted ? (
                 <View key="deck-completed-view" className="flex-1 justify-center px-6">
@@ -326,7 +322,7 @@ export default function ReviewScreen() {
                                 : "You have finished today's scheduled study for this deck."}
                         </Text>
 
-                        <View className="mt-6">
+<View className="mt-6">
                             <View className="flex-row items-center justify-between">
                                 <Text className="text-base text-gray-500 dark:text-gray-400">Cards reviewed</Text>
                                 <Text className="text-base font-bold text-gray-700 dark:text-gray-200">
@@ -341,10 +337,10 @@ export default function ReviewScreen() {
                             </View>
                         </View>
 
-                        <TouchableOpacity
+<TouchableOpacity
                             activeOpacity={0.85}
                             onPress={() => router.replace("/")}
-                            className="bg-blue-800 active:bg-blue-900 px-6 py-4 rounded-xl mt-8 items-center"
+                            className="bg-primary-800 active:bg-primary-900 px-6 py-4 rounded-xl mt-8 items-center"
                         >
                             <Text className="text-white font-bold text-base">Back to decks</Text>
                         </TouchableOpacity>
@@ -360,13 +356,13 @@ export default function ReviewScreen() {
                         </View>
                         <View className="h-[3px] w-full bg-gray-100 dark:bg-gray-800">
                             <View
-                                className="h-full bg-blue-600 dark:bg-blue-500"
+                                className="h-full bg-primary-600 dark:bg-primary-500"
                                 style={{ width: `${sessionProgress * 100}%` }}
                             />
                         </View>
                     </View>
 
-                    <View className="flex-1 px-6 pt-6 pb-8">
+<View className="flex-1 px-6 pt-6 pb-8">
                         {isLeech && (
                             <View className="mb-6 px-4 py-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 flex-row items-center gap-2.5">
                                 <Ionicons name="warning" size={16} color={isDark ? "#fbbf24" : "#b45309"} />
@@ -376,18 +372,18 @@ export default function ReviewScreen() {
                             </View>
                         )}
 
-                        {renderCardContent()}
+{renderCardContent()}
 
-                        {!showAnswer && (
+{!showAnswer && (
                             <View className="items-center mt-8 mb-2">
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={() => setShowAnswer(true)}
                                     accessibilityRole="button"
                                     accessibilityLabel="Show answer"
-                                    className="bg-white dark:bg-gray-900 border-2 border-blue-800 dark:border-blue-400 px-10 py-4 rounded-full items-center justify-center"
+                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-4 rounded-full items-center justify-center"
                                 >
-                                    <Text className="text-blue-800 dark:text-blue-300 font-bold text-lg">
+                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-lg">
                                         Show answer
                                     </Text>
                                 </TouchableOpacity>
@@ -395,7 +391,7 @@ export default function ReviewScreen() {
                         )}
                     </View>
 
-                    {showAnswer && (
+{showAnswer && (
                         <View className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-4 pt-4 pb-6">
                             <View className="flex-row gap-2">
                                 {currentRatings.map((r) => (
@@ -419,7 +415,7 @@ export default function ReviewScreen() {
                         </View>
                     )}
 
-                    <Modal
+<Modal
                         visible={isMenuVisible}
                         transparent={true}
                         animationType="fade"
@@ -444,27 +440,27 @@ export default function ReviewScreen() {
                                     }}
                                     className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
                                 >
-                                    <Ionicons name="pencil" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                    <Ionicons name="pencil" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                                     <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Edit card</Text>
                                 </Pressable>
 
-                                <View className="h-[1px] bg-gray-200 dark:bg-gray-700 my-1" />
+<View className="h-[1px] bg-gray-200 dark:bg-gray-700 my-1" />
 
-                                <Pressable
+<Pressable
                                     onPress={() => {
                                         setIsMenuVisible(false);
                                         setIsCardInfoVisible(true);
                                     }}
                                     className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
                                 >
-                                    <Ionicons name="stats-chart" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                    <Ionicons name="stats-chart" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                                     <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Show stats</Text>
                                 </Pressable>
                             </View>
                         </TouchableOpacity>
                     </Modal>
 
-                    <CardInfoModal
+<CardInfoModal
                         visible={isCardInfoVisible}
                         cardId={currentCard ? currentCard.id : null}
                         onClose={() => setIsCardInfoVisible(false)}

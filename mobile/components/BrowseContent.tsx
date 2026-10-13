@@ -36,14 +36,14 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
-    const mutedIcon = isDark ? "#a1a1aa" : "#71717a";
+    const mutedIcon = isDark ? "#B4ACBE" : "#8E8496";
 
-    const [query, setQuery] = useState("");
+const [query, setQuery] = useState("");
     const [history, setHistory] = useState<string[]>([]);
     const [topTags, setTopTags] = useState<TagWithCount[]>([]);
     const [tagsLoading, setTagsLoading] = useState(true);
 
-    const [results, setResults] = useState<{
+const [results, setResults] = useState<{
         decks: DeckSearchResult[];
         tags: TagWithCount[];
         cards: CardSearchResult[];
@@ -53,9 +53,9 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
     const [tagMatchAll, setTagMatchAll] = useState(false);
     const [resultCardIds, setResultCardIds] = useState<string[]>([]);
 
-    const isSearchingActive = query.trim().length > 0 || selectedTagIds.length > 0;
+const isSearchingActive = query.trim().length > 0 || selectedTagIds.length > 0;
 
-    const loadTopTags = useCallback(async () => {
+const loadTopTags = useCallback(async () => {
         setTagsLoading(true);
         try {
             const rows = await getTopTags(db);
@@ -67,11 +67,11 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
         }
     }, [db]);
 
-    useEffect(() => {
+useEffect(() => {
         loadTopTags();
     }, [loadTopTags]);
 
-    const executeSearch = useCallback(
+const executeSearch = useCallback(
         async (searchQuery: string, tagIds: string[], matchAll: boolean) => {
             const trimmed = searchQuery.trim();
             if (!trimmed && tagIds.length === 0) {
@@ -93,7 +93,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
         [db]
     );
 
-    useEffect(() => {
+useEffect(() => {
         if (!query.trim() && selectedTagIds.length === 0) {
             setResults({ decks: [], tags: [], cards: [] });
             setResultCardIds([]);
@@ -105,9 +105,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
         return () => clearTimeout(handle);
     }, [query, selectedTagIds, tagMatchAll, executeSearch]);
 
-    // The tag filter page returns its selection through route params; apply it
-    // once per distinct payload so a later local clear is not undone.
-    const appliedTagFilterRef = useRef<string | null>(null);
+const appliedTagFilterRef = useRef<string | null>(null);
     useEffect(() => {
         const raw = tagFilterParams.selected;
         if (raw === undefined) return;
@@ -120,13 +118,13 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
         }
     }, [tagFilterParams.selected, tagFilterParams.matchAll]);
 
-    const commitSearch = (value: string) => {
+const commitSearch = (value: string) => {
         const trimmed = value.trim();
         if (!trimmed) return;
         setHistory((prev) => [trimmed, ...prev.filter((h) => h !== trimmed)].slice(0, MAX_HISTORY));
     };
 
-    const handleSearchPress = () => {
+const handleSearchPress = () => {
         Keyboard.dismiss();
         if (query.trim()) {
             commitSearch(query);
@@ -134,7 +132,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
         executeSearch(query, selectedTagIds, tagMatchAll);
     };
 
-    const clearTextSearch = () => {
+const clearTextSearch = () => {
         setQuery("");
         if (selectedTagIds.length === 0) {
             setResults({ decks: [], tags: [], cards: [] });
@@ -142,44 +140,44 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
         }
     };
 
-    const handleResetAllSearch = () => {
+const handleResetAllSearch = () => {
         setQuery("");
         setSelectedTagIds([]);
         setResults({ decks: [], tags: [], cards: [] });
         setResultCardIds([]);
     };
 
-    const removeHistoryItem = (index: number) => {
+const removeHistoryItem = (index: number) => {
         setHistory((prev) => prev.filter((_, i) => i !== index));
     };
 
-    const openDeck = (deck: DeckSearchResult) => {
+const openDeck = (deck: DeckSearchResult) => {
         if (query.trim()) commitSearch(query);
         router.push({ pathname: "/edit-deck", params: { deckId: deck.id } });
     };
 
-    const openCard = (card: CardSearchResult) => {
+const openCard = (card: CardSearchResult) => {
         if (query.trim()) commitSearch(query);
         router.push({ pathname: "/create-card", params: { deckId: card.deckId, cardId: card.id } });
     };
 
-    const toggleTagSelect = (tagId: string) => {
+const toggleTagSelect = (tagId: string) => {
         setSelectedTagIds((prev) =>
             prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
         );
     };
 
-    const removeSelectedTag = (tagId: string) => {
+const removeSelectedTag = (tagId: string) => {
         setSelectedTagIds((prev) => prev.filter((id) => id !== tagId));
     };
 
-    const handleSelectTagFromSearch = (tagId: string) => {
+const handleSelectTagFromSearch = (tagId: string) => {
         if (!selectedTagIds.includes(tagId)) {
             setSelectedTagIds((prev) => [...prev, tagId]);
         }
     };
 
-    const startTagStudy = async () => {
+const startTagStudy = async () => {
         if (resultCardIds.length === 0) {
             Alert.alert("No cards", "No cards match the selected tags.");
             return;
@@ -198,11 +196,11 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
         }
     };
 
-    const getTagById = (tagId: string) => {
+const getTagById = (tagId: string) => {
         return topTags.find((t) => t.id === tagId) ?? { id: tagId, name: tagId, noteCount: 0 };
     };
 
-    return (
+return (
         <ScrollView
             className="flex-1 px-6 pt-6"
             contentContainerStyle={{ paddingBottom }}
@@ -218,27 +216,27 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                         accessibilityLabel={t("browse.back_to_tags")}
                         accessibilityRole="button"
                     >
-                        <Ionicons name="arrow-back" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
+                        <Ionicons name="arrow-back" size={22} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                     </TouchableOpacity>
                 )}
 
-                <TextInput
+<TextInput
                     value={query}
                     onChangeText={setQuery}
                     onSubmitEditing={handleSearchPress}
                     placeholder={t("browse.search_placeholder")}
-                    placeholderTextColor="#71717a"
+                    placeholderTextColor="#8E8496"
                     className="flex-1 text-base text-gray-900 dark:text-white"
                     returnKeyType="search"
                 />
 
-                {query.length > 0 && (
+{query.length > 0 && (
                     <TouchableOpacity hitSlop={8} onPress={clearTextSearch} className="pl-2" accessibilityRole="button" accessibilityLabel={t("browse.clear_all")}>
                         <Ionicons name="close-circle" size={18} color={mutedIcon} />
                     </TouchableOpacity>
                 )}
 
-                <TouchableOpacity
+<TouchableOpacity
                     hitSlop={8}
                     onPress={handleSearchPress}
                     disabled={searching}
@@ -247,14 +245,14 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                     className="pl-2"
                 >
                     {searching ? (
-                        <ActivityIndicator size="small" color={isDark ? "#60a5fa" : "#1e40af"} />
+                        <ActivityIndicator size="small" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                     ) : (
                         <Ionicons name="search" size={20} color={mutedIcon} />
                     )}
                 </TouchableOpacity>
             </View>
 
-            {isSearchingActive && (
+{isSearchingActive && (
                 <View className="mb-4">
                     <ScrollView
                         horizontal
@@ -266,9 +264,9 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                             return (
                                 <View
                                     key={tagId}
-                                    className="flex-row items-center bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-900 px-3.5 py-2 rounded-lg"
+                                    className="flex-row items-center bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 px-3.5 py-2 rounded-lg"
                                 >
-                                    <Text className="text-blue-800 dark:text-blue-300 font-bold text-sm mr-1.5">
+                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-sm mr-1.5">
                                         {tag.name}
                                     </Text>
                                     <TouchableOpacity
@@ -277,13 +275,13 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                         accessibilityRole="button"
                                         accessibilityLabel={`${t("browse.clear_all")} ${tag.name}`}
                                     >
-                                        <Ionicons name="close-circle" size={16} color={isDark ? "#93c5fd" : "#3b82f6"} />
+                                        <Ionicons name="close-circle" size={16} color={isDark ? "#CBC5EA" : "#73628A"} />
                                     </TouchableOpacity>
                                 </View>
                             );
                         })}
 
-                        <TouchableOpacity
+<TouchableOpacity
                             onPress={() =>
                                 router.push({
                                     pathname: "/browse-tags",
@@ -297,13 +295,13 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                             className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 rounded-lg"
                             activeOpacity={0.7}
                         >
-                            <Ionicons name="add" size={16} color={isDark ? "#60a5fa" : "#1e40af"} style={{ marginRight: 6 }} />
+                            <Ionicons name="add" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} style={{ marginRight: 6 }} />
                             <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
                                 {t("browse.add_tag")}
                             </Text>
                         </TouchableOpacity>
 
-                        {selectedTagIds.length > 1 && (
+{selectedTagIds.length > 1 && (
                             <TouchableOpacity
                                 onPress={() => setTagMatchAll(!tagMatchAll)}
                                 accessibilityRole="button"
@@ -320,7 +318,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                 </View>
             )}
 
-            {isSearchingActive ? (
+{isSearchingActive ? (
                 <SearchResults
                     results={results}
                     searching={searching}
@@ -366,7 +364,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                         </View>
                     )}
 
-                    <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
+<View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
                         <View className="flex-row items-center justify-between mb-3">
                             <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold">
                                 {t("browse.top_tags")}
@@ -382,8 +380,8 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                             </TouchableOpacity>
                         </View>
 
-                        {tagsLoading ? (
-                            <ActivityIndicator className="my-6" color={isDark ? "#60a5fa" : "#1e40af"} />
+{tagsLoading ? (
+                            <ActivityIndicator className="my-6" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                         ) : topTags.length === 0 ? (
                             <Text className="text-gray-500 dark:text-gray-400 text-base my-4">
                                 {t("browse.no_tags_yet")}
@@ -401,14 +399,14 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                             accessibilityState={{ selected: isSelected }}
                                             className={`flex-row items-center px-4 py-2.5 mr-2 mb-2 rounded-lg border ${
                                                 isSelected
-                                                    ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900"
+                                                    ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
                                                     : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                             }`}
                                         >
                                             <Text
                                                 className={`text-sm font-bold ${
                                                     isSelected
-                                                        ? "text-blue-800 dark:text-blue-300"
+                                                        ? "text-primary-800 dark:text-primary-300"
                                                         : "text-gray-700 dark:text-gray-300"
                                                 }`}
                                             >
@@ -423,7 +421,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                 </>
             )}
 
-        </ScrollView>
+</ScrollView>
     );
 };
 
@@ -449,14 +447,14 @@ function SearchResults({
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
-    const mutedIcon = isDark ? "#a1a1aa" : "#71717a";
+    const mutedIcon = isDark ? "#B4ACBE" : "#8E8496";
     const total = results.cards.length + results.tags.length + results.decks.length;
 
-    if (searching && total === 0) {
-        return <ActivityIndicator className="my-8" color={isDark ? "#60a5fa" : "#1e40af"} />;
+if (searching && total === 0) {
+        return <ActivityIndicator className="my-8" color={isDark ? "#B7A8C6" : "#5F4F73"} />;
     }
 
-    if (total === 0) {
+if (total === 0) {
         return (
             <View className="bg-white dark:bg-gray-900 p-6 rounded-xl border border-gray-200 dark:border-gray-700">
                 <View className="flex-row items-center gap-2.5">
@@ -473,7 +471,7 @@ function SearchResults({
                         className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-4 py-3 rounded-xl flex-row items-center gap-2 mt-4 self-start"
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="arrow-back" size={16} color={isDark ? "#60a5fa" : "#1e40af"} />
+                        <Ionicons name="arrow-back" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                         <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
                             {t("browse.back_to_tags")}
                         </Text>
@@ -483,7 +481,7 @@ function SearchResults({
         );
     }
 
-    return (
+return (
         <View>
             {results.decks.length > 0 && (
                 <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-4">
@@ -510,13 +508,13 @@ function SearchResults({
                 </View>
             )}
 
-            {onStartStudy && results.cards.length > 0 && (
+{onStartStudy && results.cards.length > 0 && (
                 <TouchableOpacity
                     onPress={onStartStudy}
                     disabled={searching}
                     accessibilityRole="button"
                     accessibilityState={{ disabled: searching }}
-                    className="bg-blue-800 active:bg-blue-900 py-4 rounded-xl mb-4 items-center flex-row justify-center gap-2"
+                    className="bg-primary-800 active:bg-primary-900 py-4 rounded-xl mb-4 items-center flex-row justify-center gap-2"
                     activeOpacity={0.85}
                 >
                     {searching ? (
@@ -530,7 +528,7 @@ function SearchResults({
                 </TouchableOpacity>
             )}
 
-            {results.cards.length > 0 && (
+{results.cards.length > 0 && (
                 <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-4">
                     <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
                         {t("browse.cards")} ({results.cards.length})
@@ -563,7 +561,7 @@ function SearchResults({
                 </View>
             )}
 
-            {results.tags.length > 0 && (
+{results.tags.length > 0 && (
                 <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
                     <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
                         {t("browse.tags")} ({results.tags.length})
@@ -579,7 +577,7 @@ function SearchResults({
                             accessibilityState={{ disabled: !onSelectTag }}
                         >
                             <Text className="text-gray-800 dark:text-gray-100 font-medium text-base">{tag.name}</Text>
-                            {onSelectTag && <Ionicons name="add-circle-outline" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />}
+                            {onSelectTag && <Ionicons name="add-circle-outline" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />}
                         </TouchableOpacity>
                     ))}
                 </View>

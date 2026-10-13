@@ -66,9 +66,9 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
             case 2:
                 return { text: "Hard", textClass: "text-amber-600 dark:text-amber-400" };
             case 3:
-                return { text: "Good", textClass: "text-emerald-600 dark:text-emerald-400" };
+                return { text: "Good", textClass: "text-grade-goodText dark:text-grade-goodText-dark" };
             case 4:
-                return { text: "Easy", textClass: "text-blue-700 dark:text-blue-300" };
+                return { text: "Easy", textClass: "text-primary-700 dark:text-primary-300" };
             default:
                 return { text: "Review", textClass: "text-gray-600 dark:text-gray-300" };
         }
@@ -135,7 +135,7 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
                         className="w-11 h-11 -ml-2 items-center justify-center"
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="arrow-back" size={24} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                        <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
                     </TouchableOpacity>
                     <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
                         Card Info &amp; Stats
@@ -145,13 +145,13 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
                         className="w-11 h-11 -mr-2 items-center justify-center"
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="close" size={26} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                        <Ionicons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
                     </TouchableOpacity>
                 </View>
 
                 {loading ? (
                     <View className="flex-1 justify-center items-center">
-                        <ActivityIndicator size="large" color={isDark ? "#60a5fa" : "#1e40af"} />
+                        <ActivityIndicator size="large" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                         <Text className="text-gray-500 dark:text-gray-400 text-base mt-3">
                             Loading card metrics...
                         </Text>

@@ -1,4 +1,4 @@
-import { saveCardLocal, getCardsLocal, updateNotePayloadLocal, checkDuplicateCardLocal, DuplicateCheckResult } from "@/db/helpers/cards";
+import { saveCardLocal, getCardByIdLocal, updateNotePayloadLocal, checkDuplicateCardLocal, DuplicateCheckResult } from "@/db/helpers/cards";
 import { useAppSettings } from "@/db/helpers/app-settings-context";
 import { getDecksLocal, createDeckLocal } from "@/db/helpers/decks";
 import { getTagsLocal, createTagLocal } from "@/db/helpers/tags";
@@ -7,10 +7,11 @@ import { useSQLiteContext } from "expo-sqlite";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import {
     View, Text, TextInput, TouchableOpacity, ScrollView,
-    Modal, StyleSheet, Platform, Alert, ActivityIndicator, KeyboardAvoidingView
+    Modal, StyleSheet, Platform, Alert, ActivityIndicator, KeyboardAvoidingView, FlatList,
+    Keyboard, Dimensions
 } from "react-native";
 import { useColorScheme } from "nativewind";
 import { EnrichedMarkdownText, EnrichedMarkdownTextInput } from 'react-native-enriched-markdown';
@@ -30,6 +31,17 @@ const api_url = API_URL;
 type CardMode = "Question and Answer" | "Cloze Deletion" | "Image Occlusion";
 
 const CARD_TYPES: CardMode[] = ["Question and Answer", "Cloze Deletion", "Image Occlusion"];
+
+// Gemini and OCR can be slow; give up rather than spin forever.
+const AI_TIMEOUT_MS = 120000;
+
+class AiServerError extends Error {
+    status: number;
+    constructor(status: number) {
+        super(`Server error ${status}`);
+        this.status = status;
+    }
+}
 
 const ATTACHMENT_OPTIONS = [
     { label: "Photo / Image", icon: "image-outline" as const },
@@ -60,13 +72,13 @@ const CreateCardPage = () => {
     const [deckTitle, setDeckTitle] = useState('');
     const [selectedDeckId, setSelectedDeckId] = useState(deckId || '');
 
-    const markdownInputStyle = useMemo(() => ({
+const markdownInputStyle = useMemo(() => ({
         ...styles.textInput,
         backgroundColor: isDark ? palette.surfaceSubtle.dark : palette.surfaceSubtle.light,
         color: isDark ? palette.text.primary.dark : palette.text.primary.light,
     }), [isDark]);
 
-    React.useEffect(() => {
+React.useEffect(() => {
         if (deckId) {
             getDecksLocal(db).then((decks) => {
                 const matched = decks.find((d) => d.id === deckId);
@@ -77,13 +89,13 @@ const CreateCardPage = () => {
         }
     }, [deckId, db]);
 
-    const [cardType, setCardType] = useState<CardMode>("Question and Answer");
+const [cardType, setCardType] = useState<CardMode>("Question and Answer");
 
-    const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
 
-    // Card Data
-    const [qnaFront, setQnaFront] = useState('');
+const [qnaFront, setQnaFront] = useState('');
     const [qnaBack, setQnaBack] = useState('');
+    const [aiCardCount, setAiCardCount] = useState(1);
     const [clozeText, setClozeText] = useState('');
     const [clozeSelection, setClozeSelection] = useState({ start: 0, end: 0 });
     const [duplicateInfo, setDuplicateInfo] = useState<DuplicateCheckResult>({
@@ -92,7 +104,7 @@ const CreateCardPage = () => {
         duplicateBack: false
     });
 
-    const handleFrontChange = (val: string) => {
+const handleFrontChange = (val: string) => {
         setQnaFront(val);
         if (duplicateInfo.duplicateFront) {
             setDuplicateInfo((prev) => ({
@@ -103,7 +115,7 @@ const CreateCardPage = () => {
         }
     };
 
-    const handleClozeChange = (val: string) => {
+const handleClozeChange = (val: string) => {
         setClozeText(val);
         if (duplicateInfo.duplicateFront) {
             setDuplicateInfo((prev) => ({
@@ -114,7 +126,7 @@ const CreateCardPage = () => {
         }
     };
 
-    const handleBackChange = (val: string) => {
+const handleBackChange = (val: string) => {
         setQnaBack(val);
         if (duplicateInfo.duplicateBack) {
             setDuplicateInfo((prev) => ({
@@ -125,16 +137,17 @@ const CreateCardPage = () => {
         }
     };
 
-    const [imageUri, setImageUri] = useState<string | null>(null);
+const [imageUri, setImageUri] = useState<string | null>(null);
+    const [imageFileName, setImageFileName] = useState('');
+    const [imageFileType, setImageFileType] = useState('');
     const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
     const [polygons, setPolygons] = useState<string[]>([]);
     const [clozeCount, setClozeCount] = useState(1);
 
-    const [isFrontExpanded, setIsFrontExpanded] = useState(true);
+const [isFrontExpanded, setIsFrontExpanded] = useState(true);
     const [isBackExpanded, setIsBackExpanded] = useState(true);
 
-    
-    const [isAiModalVisible, setIsAiModalVisible] = useState(false);
+const [isAiModalVisible, setIsAiModalVisible] = useState(false);
     const [isAiGenerating, setIsAiGenerating] = useState(false);
     const [isPreviewModalVisible, setIsPreviewModalVisible] = useState(false);
     const [isPreviewShowAnswer, setIsPreviewShowAnswer] = useState(false);
@@ -142,31 +155,67 @@ const CreateCardPage = () => {
     const [aiAttachment, setAiAttachment] = useState<{ uri: string; name: string; type: string } | null>(null);
     const [isAttachmentMenuVisible, setIsAttachmentMenuVisible] = useState(false);
 
-    const [isDeckModalVisible, setIsDeckModalVisible] = useState(false);
+const [isDeckModalVisible, setIsDeckModalVisible] = useState(false);
     const [availableDecks, setAvailableDecks] = useState<any[]>([]);
     const [deckSearchQuery, setDeckSearchQuery] = useState("");
-    
-    const [newDeckInput, setNewDeckInput] = useState("");
 
-    const [selectedTags, setSelectedTags] = useState<string[]>([]);
+const [newDeckInput, setNewDeckInput] = useState("");
+
+const [selectedTags, setSelectedTags] = useState<string[]>([]);
     const [isTagsModalVisible, setIsTagsModalVisible] = useState(false);
     const [availableTags, setAvailableTags] = useState<string[]>([]);
     const [newTagInput, setNewTagInput] = useState("");
-    
 
-    // Skia Occlusion Editor States
+const aiAbortRef = useRef<AbortController | null>(null);
+    const aiCancelledRef = useRef(false);
+
     const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
     const [manualBoxes, setManualBoxes] = useState<OcclusionBox[]>([]);
     const [isDrawingMode, setIsDrawingMode] = useState(false);
     const [inputTrigger, setInputTrigger] = useState(0);
 
+    // Keyboard avoidance: keep focused input visible above the keyboard.
+    const scrollRef = useRef<ScrollView>(null);
+    const scrollOffsetRef = useRef(0);
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
+
     React.useEffect(() => {
+        const showName = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+        const hideName = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+        const show = Keyboard.addListener(showName, (e) => setKeyboardHeight(e.endCoordinates.height));
+        const hide = Keyboard.addListener(hideName, () => setKeyboardHeight(0));
+        return () => {
+            show.remove();
+            hide.remove();
+        };
+    }, []);
+
+    const scrollToInput = (ref: View | null) => {
+        if (!ref || !scrollRef.current) return;
+        ref.measureInWindow((_x, y, _width, height) => {
+            const winHeight = Dimensions.get("window").height;
+            // On Android with adjustResize the app window already excludes the keyboard;
+            // on iOS the keyboard overlays it, so subtract its height.
+            const visibleBottom = Platform.OS === "ios" ? winHeight - keyboardHeight : winHeight;
+            const inputBottom = y + height;
+            if (inputBottom > visibleBottom) {
+                scrollRef.current?.scrollTo({
+                    y: scrollOffsetRef.current + (inputBottom - visibleBottom) + 24,
+                    animated: true
+                });
+            }
+        });
+    };
+
+    const frontInputWrapRef = useRef<View>(null);
+    const backInputWrapRef = useRef<View>(null);
+
+React.useEffect(() => {
         if (!cardId) return;
         let cancelled = false;
         (async () => {
             try {
-                const cards = await getCardsLocal(db);
-                const card = cards.find((c) => c.id === cardId);
+                const card = await getCardByIdLocal(db, cardId);
                 if (!card || cancelled) return;
                 setEditingNoteId(card.noteId);
                 setCardType(card.cardType);
@@ -205,7 +254,7 @@ const CreateCardPage = () => {
         };
     }, [cardId, db]);
 
-    const handleSelectionChange = (evt: any) => {
+const handleSelectionChange = (evt: any) => {
         if (!evt) return;
         if (evt.nativeEvent && evt.nativeEvent.selection) {
             const { start, end } = evt.nativeEvent.selection;
@@ -215,7 +264,7 @@ const CreateCardPage = () => {
         }
     };
 
-    const pickImage = async () => {
+const pickImage = async () => {
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
             allowsEditing: true,
@@ -223,6 +272,8 @@ const CreateCardPage = () => {
         });
         if (!result.canceled) {
             setImageUri(result.assets[0].uri);
+            setImageFileName(result.assets[0].fileName || "image.jpg");
+            setImageFileType(result.assets[0].mimeType || "image/jpeg");
             setImageDimensions({
                 width: result.assets[0].width,
                 height: result.assets[0].height
@@ -230,18 +281,18 @@ const CreateCardPage = () => {
         }
     };
 
-    const executeSave = async () => {
+const executeSave = async () => {
         if (!deckTitle.trim()) {
-            Alert.alert("Deck Required", "Please enter or select a deck.");
+            Alert.alert(t("create_card.deck_required"), t("create_card.deck_required_msg"));
             return;
         }
 
-        const existingDecks = await getDecksLocal(db);
+const existingDecks = await getDecksLocal(db);
         const matchedDeck = existingDecks.find(
             (d) => d.title.trim().toLowerCase() === deckTitle.trim().toLowerCase()
         );
 
-        let resolvedDeckId = "";
+let resolvedDeckId = "";
         if (matchedDeck) {
             resolvedDeckId = matchedDeck.id;
         } else {
@@ -249,19 +300,19 @@ const CreateCardPage = () => {
             resolvedDeckId = newDeck.id;
         }
 
-        if (cardType === "Image Occlusion") {
+if (cardType === "Image Occlusion") {
             if (!imageUri) {
-                Alert.alert("Image Required", "Please select an image for occlusion.");
+                Alert.alert(t("create_card.image_required"), t("create_card.image_required_msg"));
                 return;
             }
             if (manualBoxes.length === 0) {
-                Alert.alert("No Boxes", "Please draw or add at least one occlusion box before saving.");
+                Alert.alert(t("create_card.no_boxes"), t("create_card.no_boxes_msg"));
                 return;
             }
 
-            const sharedNoteId = Crypto.randomUUID();
+const sharedNoteId = Crypto.randomUUID();
 
-            try {
+try {
                 if (editingNoteId) {
                     await updateNotePayloadLocal(
                         db,
@@ -275,8 +326,8 @@ const CreateCardPage = () => {
                         selectedTags.join(","),
                         resolvedDeckId
                     );
-                    Alert.alert("Success", "Card updated successfully!", [
-                        { text: "OK", onPress: () => router.back() }
+                    Alert.alert(t("create_card.success"), t("create_card.card_updated"), [
+                        { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
                 } else {
                     for (let i = 0; i < manualBoxes.length; i++) {
@@ -295,37 +346,37 @@ const CreateCardPage = () => {
                             tags: selectedTags.join(",")
                         });
                     }
-                    Alert.alert("Success", "Cards saved successfully!", [
-                        { text: "OK", onPress: () => router.back() }
+                    Alert.alert(t("create_card.success"), t("create_card.cards_saved"), [
+                        { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
                 }
             } catch (error: any) {
-                Alert.alert("Error Saving Cards", `Failed to save to database: ${error.message}`);
+                Alert.alert(t("create_card.error_save"), t("create_card.error_save_msg").replace("{message}", error.message));
             }
             return;
         }
 
-        if (cardType === "Cloze Deletion") {
+if (cardType === "Cloze Deletion") {
             if (!clozeText.trim()) {
-                Alert.alert("Input Required", "Please enter cloze deletion text.");
+                Alert.alert(t("create_card.input_required"), t("create_card.input_required_cloze"));
                 return;
             }
 
-            const clozeRegex = /\{\{c(\d+)::/g;
+const clozeRegex = /\{\{c(\d+)::/g;
             const uniqueIndices = new Set<number>();
             let match;
             while ((match = clozeRegex.exec(clozeText)) !== null) {
                 uniqueIndices.add(parseInt(match[1], 10));
             }
 
-            const indicesArray = Array.from(uniqueIndices);
+const indicesArray = Array.from(uniqueIndices);
             if (indicesArray.length === 0) {
                 indicesArray.push(1);
             }
 
-            const sharedNoteId = Crypto.randomUUID();
+const sharedNoteId = Crypto.randomUUID();
 
-            try {
+try {
                 if (editingNoteId) {
                     await updateNotePayloadLocal(
                         db,
@@ -334,8 +385,8 @@ const CreateCardPage = () => {
                         selectedTags.join(","),
                         resolvedDeckId
                     );
-                    Alert.alert("Success", "Card updated successfully!", [
-                        { text: "OK", onPress: () => router.back() }
+                    Alert.alert(t("create_card.success"), t("create_card.card_updated"), [
+                        { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
                 } else {
                     for (const idx of indicesArray) {
@@ -349,31 +400,31 @@ const CreateCardPage = () => {
                             tags: selectedTags.join(",")
                         });
                     }
-                    Alert.alert("Success", "Cards saved successfully!", [
-                        { text: "OK", onPress: () => router.back() }
+                    Alert.alert(t("create_card.success"), t("create_card.cards_saved"), [
+                        { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
                 }
             } catch (error: any) {
-                Alert.alert("Error Saving Cards", `Failed to save to database: ${error.message}`);
+                Alert.alert(t("create_card.error_save"), t("create_card.error_save_msg").replace("{message}", error.message));
             }
             return;
         }
 
-        let payload: any = {};
+let payload: any = {};
 
-        if (cardType === "Question and Answer") {
+if (cardType === "Question and Answer") {
             if (!qnaFront.trim() || !qnaBack.trim()) {
-                Alert.alert("Input Required", "Please fill both the Front and Back of the card.");
+                Alert.alert(t("create_card.input_required"), t("create_card.input_required_qna"));
                 return;
             }
             payload = { front: qnaFront.trim(), back: qnaBack.trim() };
         }
 
-        try {
+try {
             if (editingNoteId) {
                 await updateNotePayloadLocal(db, editingNoteId, payload, selectedTags.join(","), resolvedDeckId);
-                Alert.alert("Success", "Card updated successfully!", [
-                    { text: "OK", onPress: () => router.back() }
+                Alert.alert(t("create_card.success"), t("create_card.card_updated"), [
+                    { text: t("create_card.ok"), onPress: () => router.back() }
                 ]);
             } else {
                 await saveCardLocal(db, {
@@ -383,59 +434,107 @@ const CreateCardPage = () => {
                     tags: selectedTags.join(",")
                 });
 
-                Alert.alert("Success", "Card saved successfully!", [
-                    { text: "OK", onPress: () => router.back() }
+Alert.alert(t("create_card.success"), t("create_card.card_saved"), [
+                    { text: t("create_card.ok"), onPress: () => router.back() }
                 ]);
             }
         } catch (error: any) {
-            Alert.alert("Error Saving Card", `Failed to save to database: ${error.message}`);
+            Alert.alert(t("create_card.error_save_card"), t("create_card.error_save_msg").replace("{message}", error.message));
         }
     };
 
-    const handleSave = async () => {
+const saveGeneratedCards = async (cards: { front: string; back: string }[]) => {
+        // Resolve the deck exactly like executeSave does: by title match, else create.
+        // The deck picker only sets deckTitle, so selectedDeckId can be stale.
         if (!deckTitle.trim()) {
-            Alert.alert("Deck Required", "Please enter or select a deck.");
+            Alert.alert(t("create_card.deck_required"), t("create_card.deck_required_msg"));
+            return;
+        }
+        const existingDecks = await getDecksLocal(db);
+        const matchedDeck = existingDecks.find(
+            (d) => d.title.trim().toLowerCase() === deckTitle.trim().toLowerCase()
+        );
+        const resolvedDeckId = matchedDeck ? matchedDeck.id : (await createDeckLocal(db, deckTitle.trim())).id;
+        try {
+            let saved = 0;
+            let skipped = 0;
+            for (const card of cards) {
+                const dup = await checkDuplicateCardLocal(db, {
+                    cardType: "Question and Answer",
+                    front: card.front,
+                    back: card.back
+                });
+                if (dup.isDuplicate) {
+                    skipped++;
+                    continue;
+                }
+                await saveCardLocal(db, {
+                    deckId: resolvedDeckId,
+                    cardType: "Question and Answer",
+                    payload: { front: card.front, back: card.back },
+                    tags: selectedTags.join(",")
+                });
+                saved++;
+            }
+            if (saved === 0) {
+                Alert.alert(t("create_card.bulk_skipped_title"), t("create_card.bulk_all_duplicates"));
+                return;
+            }
+            const msg = skipped > 0
+                ? t("create_card.bulk_saved_skipped").replace("{count}", String(saved)).replace("{skipped}", String(skipped))
+                : t("create_card.bulk_saved").replace("{count}", String(saved));
+            Alert.alert(t("create_card.success"), msg, [
+                { text: t("create_card.ok"), onPress: () => router.back() }
+            ]);
+        } catch (error: any) {
+            Alert.alert(t("create_card.error_save"), t("create_card.error_save_msg").replace("{message}", error.message));
+        }
+    };
+
+const handleSave = async () => {
+        if (!deckTitle.trim()) {
+            Alert.alert(t("create_card.deck_required"), t("create_card.deck_required_msg"));
             return;
         }
 
-        if (cardType === "Image Occlusion") {
+if (cardType === "Image Occlusion") {
             if (!imageUri) {
-                Alert.alert("Image Required", "Please select an image for occlusion.");
+                Alert.alert(t("create_card.image_required"), t("create_card.image_required_msg"));
                 return;
             }
             if (manualBoxes.length === 0) {
-                Alert.alert("No Boxes", "Please draw or add at least one occlusion box before saving.");
+                Alert.alert(t("create_card.no_boxes"), t("create_card.no_boxes_msg"));
                 return;
             }
             await executeSave();
             return;
         }
 
-        if (cardType === "Cloze Deletion") {
+if (cardType === "Cloze Deletion") {
             if (!clozeText.trim()) {
-                Alert.alert("Input Required", "Please enter cloze deletion text.");
+                Alert.alert(t("create_card.input_required"), t("create_card.input_required_cloze"));
                 return;
             }
         }
 
-        if (cardType === "Question and Answer") {
+if (cardType === "Question and Answer") {
             if (!qnaFront.trim() || !qnaBack.trim()) {
-                Alert.alert("Input Required", "Please fill both the Front and Back of the card.");
+                Alert.alert(t("create_card.input_required"), t("create_card.input_required_qna"));
                 return;
             }
         }
 
-        const front = cardType === "Question and Answer" ? qnaFront : clozeText;
+const front = cardType === "Question and Answer" ? qnaFront : clozeText;
         const back = cardType === "Question and Answer" ? qnaBack : undefined;
 
-        const dupResult = await checkDuplicateCardLocal(db, {
+const dupResult = await checkDuplicateCardLocal(db, {
             cardType,
             front,
             back,
             excludeNoteId: editingNoteId
         });
 
-        if (dupResult.isDuplicate) {
+if (dupResult.isDuplicate) {
             setDuplicateInfo(dupResult);
             let fieldName = t("duplicate.field_content");
             if (dupResult.duplicateFront && !dupResult.duplicateBack) {
@@ -447,11 +546,11 @@ const CreateCardPage = () => {
                 .replace("{field}", fieldName)
                 .replace("{deck}", dupResult.matchingDeckTitle || "");
 
-            Alert.alert(
+Alert.alert(
                 t("duplicate.save_warning_title"),
                 warningMsg,
                 [
-                    { text: t("duplicate.cancel"), style: "cancel" },
+                    { text: t("create_card.cancel"), style: "cancel" },
                     {
                         text: t("duplicate.save_anyway"),
                         onPress: () => {
@@ -464,15 +563,45 @@ const CreateCardPage = () => {
             return;
         }
 
-        setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
+setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
         await executeSave();
     };
 
-    const generateQna = async (prompt: string, fileUri: string, fileName: string, fileType: string) => {
+const aiFetch = async (endpoint: string, formData: FormData) => {
+        const controller = new AbortController();
+        aiAbortRef.current = controller;
+        const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+        try {
+            return await fetch(api_url + endpoint, {
+                method: "POST",
+                headers: {
+                    "Accept": "application/json"
+                },
+                body: formData,
+                signal: controller.signal
+            });
+        } finally {
+            clearTimeout(timer);
+            aiAbortRef.current = null;
+        }
+    };
+
+const describeAiError = (error: any): string => {
+        if (error?.name === "AbortError") {
+            return aiCancelledRef.current ? "" : t("create_card.generation_timeout");
+        }
+        if (error instanceof AiServerError) {
+            return t("create_card.generation_failed_server").replace("{code}", String(error.status));
+        }
+        return t("create_card.generation_offline");
+    };
+
+const generateQna = async (prompt: string, fileUri: string, fileName: string, fileType: string, count = 1) => {
         const formData = new FormData();
         formData.append("prompt", prompt);
+        formData.append("count", String(count));
 
-        if (fileUri && fileUri.trim() !== "") {
+if (fileUri && fileUri.trim() !== "") {
             formData.append("file", {
                 uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
                 name: fileName,
@@ -480,39 +609,44 @@ const CreateCardPage = () => {
             } as any);
         }
 
+aiCancelledRef.current = false;
         setIsAiGenerating(true);
         try {
-            const response = await fetch(api_url + "/generate/qna", {
-                method: "POST",
-                headers: {
-                    "Accept": "application/json"
-                },
-                body: formData
-            });
+            const response = await aiFetch("/generate/qna", formData);
 
-            if (!response.ok) {
+if (!response.ok) {
                 const errText = await response.text();
-                throw new Error(`Server error ${response.status}: ${errText}`);
+                if (__DEV__) console.warn("AI generation error body:", errText);
+                throw new AiServerError(response.status);
             }
 
-            const result = await response.json();
+const result = await response.json();
             setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
-            setQnaFront(result.data.front);
-            setQnaBack(result.data.back);
-            setInputTrigger((prev) => prev + 1);
+            if (Array.isArray(result.data.cards) && result.data.cards.length > 0) {
+                setIsAiModalVisible(false);
+                await saveGeneratedCards(result.data.cards);
+            } else {
+                setQnaFront(result.data.front);
+                setQnaBack(result.data.back);
+                setInputTrigger((prev) => prev + 1);
+                setIsAiModalVisible(false);
+            }
+            setAiPrompt('');
+            setAiAttachment(null);
         } catch (error: any) {
-            console.log("Full Fetch Error:", error.message || error);
-            Alert.alert("Generation Failed", error?.message || "Could not generate the card. Please try again.");
+            if (__DEV__) console.log("Full Fetch Error:", error.message || error);
+            const msg = describeAiError(error);
+            if (msg) Alert.alert(t("create_card.generation_failed"), msg);
         } finally {
             setIsAiGenerating(false);
         }
     }
 
-    const generateCloze = async (prompt: string, fileUri: string, fileName: string, fileType: string) => {
+const generateCloze = async (prompt: string, fileUri: string, fileName: string, fileType: string) => {
         const formData = new FormData();
         formData.append("prompt", prompt);
 
-        if (fileUri && fileUri.trim() !== "") {
+if (fileUri && fileUri.trim() !== "") {
             formData.append("file", {
                 uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
                 name: fileName,
@@ -520,34 +654,34 @@ const CreateCardPage = () => {
             } as any);
         }
 
+aiCancelledRef.current = false;
         setIsAiGenerating(true);
         try {
-            const response = await fetch(api_url + "/generate/cloze", {
-                method: "POST",
-                headers: {
-                    "Accept": "application/json"
-                },
-                body: formData
-            });
+            const response = await aiFetch("/generate/cloze", formData);
 
-            if (!response.ok) {
+if (!response.ok) {
                 const errText = await response.text();
-                throw new Error(`Server error ${response.status}: ${errText}`);
+                if (__DEV__) console.warn("AI generation error body:", errText);
+                throw new AiServerError(response.status);
             }
 
-            const result = await response.json();
+const result = await response.json();
             setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
             setClozeText(result.data.front);
+            setIsAiModalVisible(false);
             setInputTrigger((prev) => prev + 1);
+            setAiPrompt('');
+            setAiAttachment(null);
         } catch (error: any) {
-            console.log("Full Fetch Error:", error.message || error);
-            Alert.alert("Generation Failed", error?.message || "Could not generate the cloze card. Please try again.");
+            if (__DEV__) console.log("Full Fetch Error:", error.message || error);
+            const msg = describeAiError(error);
+            if (msg) Alert.alert(t("create_card.generation_failed"), msg);
         } finally {
             setIsAiGenerating(false);
         }
     }
 
-    const generateImageOcclusion = async (fileUri: string, fileName: string, fileType: string) => {
+const generateImageOcclusion = async (fileUri: string, fileName: string, fileType: string) => {
         const formData = new FormData();
         if (fileUri && fileUri.trim() !== "") {
             formData.append("file", {
@@ -559,23 +693,18 @@ const CreateCardPage = () => {
             return;
         }
 
+aiCancelledRef.current = false;
         setIsAiGenerating(true);
         try {
-            const response = await fetch(api_url + "/ocr/paddle", {
-                method: "POST",
-                headers: {
-                    "Accept": "application/json"
-                },
-                body: formData
-            });
+            const response = await aiFetch("/ocr/paddle", formData);
 
-            if (!response.ok) {
+if (!response.ok) {
                 const errText = await response.text();
-                throw new Error(`Server error ${response.status}: ${errText}`);
+                if (__DEV__) console.warn("AI generation error body:", errText);
+                throw new AiServerError(response.status);
             }
 
-            const result = await response.json();
-            console.log("OCR Result data:", JSON.stringify(result, null, 2));
+const result = await response.json();
             setImageUri(fileUri);
             if (result.data && result.data.dimensions) {
                 setImageDimensions(result.data.dimensions);
@@ -583,21 +712,27 @@ const CreateCardPage = () => {
             if (result.data && result.data.boxes) {
                 setManualBoxes(result.data.boxes);
             }
+            setAiPrompt('');
+            setAiAttachment(null);
         } catch (error: any) {
-            console.log("Full Fetch Error:", error.message || error);
-            Alert.alert("Generation Failed", error?.message || "Could not generate the deck. Please try again.");
+            if (__DEV__) console.log("Full Fetch Error:", error.message || error);
+            const msg = describeAiError(error);
+            if (msg) Alert.alert(t("create_card.generation_failed"), msg);
         } finally {
             setIsAiGenerating(false);
         }
     }
 
-    const generateWithAI = async (type: CardMode, prompt: string, attachment: any) => {
+// Image Occlusion never opens the AI prompt modal; OCR runs directly from the
+// main screen once an image is picked. Only QnA and Cloze route through here.
+const generateWithAI = async (type: CardMode, prompt: string, attachment: any) => {
         if (type === 'Question and Answer') {
             await generateQna(
                 prompt,
                 attachment?.uri || '',
                 attachment?.name || 'file',
-                attachment?.type || 'application/octet-stream'
+                attachment?.type || 'application/octet-stream',
+                aiCardCount
             );
         } else if (type === 'Cloze Deletion') {
             await generateCloze(
@@ -606,26 +741,20 @@ const CreateCardPage = () => {
                 attachment?.name || 'file',
                 attachment?.type || 'application/octet-stream'
             );
-        } else if (type === 'Image Occlusion') {
-            await generateImageOcclusion(
-                attachment?.uri || imageUri || '',
-                attachment?.name || 'image.jpg',
-                attachment?.type || 'image/jpeg'
-            );
         }
     }
 
-    const handleAttachmentSelect = async (label: string) => {
+const handleAttachmentSelect = async (label: string) => {
         setIsAttachmentMenuVisible(false);
 
-        if (label === 'Photo / Image') {
+if (label === 'Photo / Image') {
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ['images'],
                 allowsEditing: true,
                 quality: 1,
             });
 
-            if (!result.canceled) {
+if (!result.canceled) {
                 setAiAttachment({
                     uri: result.assets[0].uri,
                     name: result.assets[0].fileName || 'image.jpg',
@@ -640,7 +769,7 @@ const CreateCardPage = () => {
                 copyToCacheDirectory: true
             });
 
-            if (!result.canceled && result.assets && result.assets.length > 0) {
+if (!result.canceled && result.assets && result.assets.length > 0) {
                 const file = result.assets[0];
                 setAiAttachment({
                     uri: file.uri,
@@ -651,20 +780,35 @@ const CreateCardPage = () => {
         }
     };
 
-    const handleAiOk = () => {
+const handleAiOk = () => {
+        if (isAiGenerating) return;
+        if (!aiPrompt.trim() && !aiAttachment) {
+            Alert.alert(t("create_card.input_required"), t("create_card.ai_input_required"));
+            return;
+        }
+        if (!deckTitle.trim()) {
+            Alert.alert(t("create_card.deck_required"), t("create_card.deck_required_msg"));
+            return;
+        }
         generateWithAI(cardType, aiPrompt, aiAttachment);
-        setIsAiModalVisible(false);
-        setAiPrompt('');
-        setAiAttachment(null);
     };
 
-    const handleToggleTag = (tag: string) => {
+const handleAiClose = () => {
+        if (isAiGenerating) {
+            aiCancelledRef.current = true;
+            aiAbortRef.current?.abort();
+            return;
+        }
+        setIsAiModalVisible(false);
+    };
+
+const handleToggleTag = (tag: string) => {
         setSelectedTags((prev) =>
             prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
         );
     };
 
-    const handleAddCustomTag = async () => {
+const handleAddCustomTag = async () => {
         if (!newTagInput.trim()) return;
         const cleanTag = newTagInput.trim();
         try {
@@ -676,22 +820,22 @@ const CreateCardPage = () => {
             }
             setNewTagInput("");
         } catch (error) {
-            Alert.alert("Error", "Failed to create tag.");
+            Alert.alert(t("create_card.error"), t("create_card.error_tag_create"));
         }
     };
 
-    const handleOpenTagsModal = async () => {
+const handleOpenTagsModal = async () => {
         try {
             const tagsList = await getTagsLocal(db);
             setAvailableTags(tagsList.map((t) => t.name));
             setNewTagInput("");
             setIsTagsModalVisible(true);
         } catch (error) {
-            Alert.alert("Error", "Failed to fetch tags.");
+            Alert.alert(t("create_card.error"), t("create_card.error_tags_fetch"));
         }
     };
 
-    const handleOpenDeckModal = async () => {
+const handleOpenDeckModal = async () => {
         try {
             const decksList = await getDecksLocal(db);
             setAvailableDecks(decksList);
@@ -699,13 +843,13 @@ const CreateCardPage = () => {
             setNewDeckInput("");
             setIsDeckModalVisible(true);
         } catch (error) {
-            Alert.alert("Error", "Failed to fetch decks.");
+            Alert.alert(t("create_card.error"), t("create_card.error_decks_fetch"));
         }
     };
 
-    const handleCreateNewDeckInModal = async () => {
+const handleCreateNewDeckInModal = async () => {
         if (!newDeckInput.trim()) {
-            Alert.alert("Input Required", "Please enter a deck name.");
+            Alert.alert(t("create_card.input_required"), t("create_card.deck_name_ph"));
             return;
         }
         try {
@@ -716,24 +860,24 @@ const CreateCardPage = () => {
             setNewDeckInput("");
             setIsDeckModalVisible(false);
         } catch (error) {
-            Alert.alert("Error", "Failed to create new deck.");
+            Alert.alert(t("create_card.error"), t("create_card.error_deck_create"));
         }
     };
 
-    const handleOpenPreview = () => {
+const handleOpenPreview = () => {
         if (cardType === "Question and Answer") {
             if (!qnaFront.trim()) {
-                Alert.alert("Content Required", "Please enter a question to preview.");
+                Alert.alert(t("create_card.content_required"), t("create_card.content_required_qna"));
                 return;
             }
         } else if (cardType === "Cloze Deletion") {
             if (!clozeText.trim()) {
-                Alert.alert("Content Required", "Please enter cloze text to preview.");
+                Alert.alert(t("create_card.content_required"), t("create_card.content_required_cloze"));
                 return;
             }
         } else if (cardType === "Image Occlusion") {
             if (!imageUri) {
-                Alert.alert("Image Required", "Please select an image first to preview.");
+                Alert.alert(t("create_card.image_required"), t("create_card.content_required_image"));
                 return;
             }
         }
@@ -741,46 +885,46 @@ const CreateCardPage = () => {
         setIsPreviewModalVisible(true);
     };
 
-    const getRawIndex = (raw: string, visibleTarget: number, isEnd: boolean): number => {
+const getRawIndex = (raw: string, visibleTarget: number, isEnd: boolean): number => {
         let rawIdx = 0;
         let visibleIdx = 0;
 
-        while (rawIdx < raw.length) {
+while (rawIdx < raw.length) {
             if (isEnd && visibleIdx === visibleTarget) {
                 return rawIdx;
             }
 
-            const next2 = raw.substring(rawIdx, rawIdx + 2);
+const next2 = raw.substring(rawIdx, rawIdx + 2);
             const isDoubleTag = next2 === "**" || next2 === "~~";
             const isSingleTag = !isDoubleTag && "*_`".includes(raw[rawIdx]);
 
-            if (isDoubleTag || isSingleTag) {
+if (isDoubleTag || isSingleTag) {
                 rawIdx += isDoubleTag ? 2 : 1;
                 continue;
             }
 
-            if (!isEnd && visibleIdx === visibleTarget) {
+if (!isEnd && visibleIdx === visibleTarget) {
                 return rawIdx;
             }
 
-            rawIdx++;
+rawIdx++;
             visibleIdx++;
         }
 
-        return rawIdx;
+return rawIdx;
     };
 
-    const handleClozeAction = () => {
+const handleClozeAction = () => {
         const { start, end } = clozeSelection;
         if (start === end) return;
 
-        let rawStart = getRawIndex(clozeText, start, false);
+let rawStart = getRawIndex(clozeText, start, false);
         let rawEnd = getRawIndex(clozeText, end, true);
 
-        const beforeSelection = clozeText.substring(0, rawStart);
+const beforeSelection = clozeText.substring(0, rawStart);
         const afterSelection = clozeText.substring(rawEnd);
 
-        if (beforeSelection.endsWith("**") && afterSelection.startsWith("**")) {
+if (beforeSelection.endsWith("**") && afterSelection.startsWith("**")) {
             rawStart -= 2;
             rawEnd += 2;
         } else if ((beforeSelection.endsWith("*") && afterSelection.startsWith("*")) ||
@@ -789,23 +933,23 @@ const CreateCardPage = () => {
             rawEnd += 1;
         }
 
-        const clozeRegex = /{{c(\d+)::/g;
+const clozeRegex = /{{c(\d+)::/g;
         let maxIndex = 0;
         let match;
 
-        while ((match = clozeRegex.exec(clozeText)) !== null) {
+while ((match = clozeRegex.exec(clozeText)) !== null) {
             const index = parseInt(match[1], 10);
             if (index > maxIndex) {
                 maxIndex = index;
             }
         }
 
-        const nextIndex = maxIndex + 1;
+const nextIndex = maxIndex + 1;
         const before = clozeText.substring(0, rawStart);
         const selected = clozeText.substring(rawStart, rawEnd);
         const after = clozeText.substring(rawEnd);
 
-        setClozeText(`${before}{{c${nextIndex}::${selected}}}${after}`);
+setClozeText(`${before}{{c${nextIndex}::${selected}}}${after}`);
         if (duplicateInfo.duplicateFront) {
             setDuplicateInfo((prev) => ({
                 ...prev,
@@ -816,7 +960,12 @@ const CreateCardPage = () => {
         setInputTrigger((prev) => prev + 1);
     };
 
-    const renderPreview = (text: string) => {
+const previewClozeIdx = useMemo(() => {
+        const matches = [...clozeText.matchAll(/\{\{c(\d+)::/g)].map((m) => parseInt(m[1], 10));
+        return matches.length ? Math.min(...matches) : 1;
+    }, [clozeText]);
+
+const renderPreview = (text: string) => {
         return (
             <EnrichedMarkdownText
                 flavor="github"
@@ -826,42 +975,44 @@ const CreateCardPage = () => {
         );
     };
 
-    const renderFrontContent = () => {
+const renderFrontContent = () => {
         if (cardType === "Cloze Deletion") {
             return (
-                <View>
+                <View ref={frontInputWrapRef} collapsable={false}>
                     <EnrichedMarkdownTextInput
                         key={"cloze-" + inputTrigger}
                         multiline
                         style={markdownInputStyle}
-                        placeholder="Enter text for cloze deletion..."
-                        placeholderTextColor="#9CA3AF"
+                        placeholder={t("create_card.cloze_placeholder")}
+                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                         defaultValue={clozeText}
                         onChangeMarkdown={handleClozeChange}
                         onChangeSelection={handleSelectionChange}
-                        selectionColor="#1e40af"
+                        onFocus={() => scrollToInput(frontInputWrapRef.current)}
+                        selectionColor="#5F4F73"
                     />
                     <View className="mt-6">
-                        <Text className="text-gray-500 dark:text-gray-400 text-sm mb-2">Live preview</Text>
+                        <Text className="text-gray-500 dark:text-gray-400 text-sm mb-2">{t("create_card.live_preview")}</Text>
                         {renderPreview(clozeText)}
                     </View>
                 </View>
             );
         } else if (cardType === "Question and Answer") {
             return (
-                <View>
+                <View ref={frontInputWrapRef} collapsable={false}>
                     <EnrichedMarkdownTextInput
                         key={"qna-front-" + inputTrigger}
                         multiline
                         style={markdownInputStyle}
-                        placeholder="Front of the card..."
-                        placeholderTextColor="#9CA3AF"
+                        placeholder={t("create_card.front_placeholder")}
+                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                         defaultValue={qnaFront}
                         onChangeMarkdown={handleFrontChange}
-                        selectionColor="#1e40af"
+                        onFocus={() => scrollToInput(frontInputWrapRef.current)}
+                        selectionColor="#5F4F73"
                     />
                     <View className="mt-6">
-                        <Text className="text-gray-500 dark:text-gray-400 text-sm mb-2">Front preview</Text>
+                        <Text className="text-gray-500 dark:text-gray-400 text-sm mb-2">{t("create_card.front_preview")}</Text>
                         {renderPreview(qnaFront)}
                     </View>
                 </View>
@@ -880,19 +1031,21 @@ const CreateCardPage = () => {
                             onSelectBox={setSelectedBoxId}
                             isDrawingEnabled={isDrawingMode}
                         />
-                        <View className="flex-row flex-wrap justify-between items-center mt-3 bg-gray-50 dark:bg-gray-800/80 p-2.5 rounded-2xl border border-gray-100 dark:border-gray-700 gap-2">
+                        <View className="flex-row flex-wrap justify-between items-center mt-3 bg-gray-50 dark:bg-gray-800/80 p-2.5 rounded-2xl border border-gray-200 dark:border-gray-600 gap-2">
                             <View className="flex-row flex-wrap gap-2 items-center">
                                 <TouchableOpacity
                                     onPress={() => setIsDrawingMode(!isDrawingMode)}
-                                    className={`flex-row items-center px-3 py-2 rounded-xl ${isDrawingMode ? "bg-blue-600 dark:bg-blue-500" : "bg-gray-200 dark:bg-gray-700"}`}
+                                    className={`flex-row items-center px-3 py-2 rounded-xl ${isDrawingMode ? "bg-primary-600 dark:bg-primary-500" : "bg-gray-200 dark:bg-gray-700"}`}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_card.a11y_add_box")}
                                 >
-                                    <Ionicons name="add" size={18} color={isDrawingMode ? "#fff" : "#4B5563"} />
+                                    <Ionicons name="add" size={18} color={isDrawingMode ? "#fff" : "#655C74"} />
                                     <Text className={`font-bold text-xs ml-1 ${isDrawingMode ? "text-white" : "text-gray-700 dark:text-gray-200"}`}>
-                                        Add Box
+                                        {t("create_card.add_box")}
                                     </Text>
                                 </TouchableOpacity>
 
-                                {selectedBoxId && (
+{selectedBoxId && (
                                     <TouchableOpacity
                                         onPress={() => {
                                             setManualBoxes(manualBoxes.filter((b) => b.id !== selectedBoxId));
@@ -901,12 +1054,12 @@ const CreateCardPage = () => {
                                         className="flex-row items-center px-3 py-2 bg-red-100 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-xl"
                                     >
                                         <Ionicons name="trash-outline" size={16} color="#ef4444" />
-                                        <Text className="text-red-600 dark:text-red-400 font-bold text-xs ml-1">Delete</Text>
+                                        <Text className="text-red-600 dark:text-red-400 font-bold text-xs ml-1">{t("create_card.delete_box")}</Text>
                                     </TouchableOpacity>
                                 )}
                             </View>
 
-                            <View className="flex-row flex-wrap gap-2 items-center">
+<View className="flex-row flex-wrap gap-2 items-center">
                                 <TouchableOpacity
                                     onPress={() => {
                                         setManualBoxes([]);
@@ -914,15 +1067,15 @@ const CreateCardPage = () => {
                                     }}
                                     className="flex-row items-center px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded-xl"
                                 >
-                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs">Clear All</Text>
+                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs">{t("create_card.clear_all")}</Text>
                                 </TouchableOpacity>
 
-                                <TouchableOpacity
+<TouchableOpacity
                                     onPress={pickImage}
                                     className="flex-row items-center px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded-xl"
                                 >
-                                    <Ionicons name="image-outline" size={16} color="#4B5563" />
-                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs ml-1">Change</Text>
+                                    <Ionicons name="image-outline" size={16} color="#655C74" />
+                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs ml-1">{t("create_card.change")}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -930,7 +1083,7 @@ const CreateCardPage = () => {
                 );
             }
 
-            return (
+return (
                 <TouchableOpacity
                     onPress={pickImage}
                     className="border-2 border-dashed border-gray-300 rounded-xl items-center justify-center"
@@ -938,8 +1091,8 @@ const CreateCardPage = () => {
                     activeOpacity={0.7}
                 >
                     <View className="items-center gap-2 py-10">
-                        <Ionicons name="image-outline" size={40} color="#9CA3AF" />
-                        <Text className="text-gray-400 text-base">Tap to select an image</Text>
+                        <Ionicons name="image-outline" size={40} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                        <Text className="text-gray-400 text-base">{t("create_card.tap_to_select_image")}</Text>
                     </View>
                 </TouchableOpacity>
             );
@@ -947,20 +1100,20 @@ const CreateCardPage = () => {
         return null;
     }
 
-    return (
+return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={['bottom', 'left', 'right']}>
             <Stack.Screen
                 options={{
-                    title: cardId ? 'Edit Card' : 'Create Card',
+                    title: cardId ? t("create_card.edit_title") : t("create_card.create_title"),
                     headerShadowVisible: false,
                     headerBackTitle: '',
                     headerStyle: {
-                        backgroundColor: isDark ? "#09090b" : "#fafafa"
+                        backgroundColor: isDark ? "#0B0A0C" : "#F8F0FB"
                     },
                     headerTitleStyle: {
                         fontSize: 20,
                         fontWeight: '700',
-                        color: isDark ? "#e4e4e7" : "#3f3f46"
+                        color: isDark ? "#DCD3E4" : "#544A5E"
                     },
                     headerRight: () => (
                         <View className="flex-row items-center gap-1">
@@ -968,13 +1121,18 @@ const CreateCardPage = () => {
                                 onPress={handleOpenPreview}
                                 className="w-11 h-11 items-center justify-center"
                                 activeOpacity={0.7}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("create_card.a11y_preview")}
                             >
-                                <Fontisto name="eye" size={22} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                                <Fontisto name="eye" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
                             </TouchableOpacity>
                             <TouchableOpacity
                                 onPress={handleSave}
+                                disabled={isAiGenerating}
                                 className="w-11 h-11 items-center justify-center"
                                 activeOpacity={0.7}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("create_card.a11y_save")}
                             >
                                 <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
                             </TouchableOpacity>
@@ -983,44 +1141,57 @@ const CreateCardPage = () => {
                 }}
             />
             <KeyboardAvoidingView
-                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                behavior={Platform.OS === "ios" ? "padding" : undefined}
                 className="flex-1"
                 keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
             >
-            <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false} scrollEnabled={!isDrawingMode && !selectedBoxId} keyboardShouldPersistTaps="handled">
+            <ScrollView
+                ref={scrollRef}
+                className="flex-1 px-4 pt-4"
+                showsVerticalScrollIndicator={false}
+                scrollEnabled={!isDrawingMode && !selectedBoxId}
+                keyboardShouldPersistTaps="handled"
+                scrollEventThrottle={16}
+                onScroll={(e) => { scrollOffsetRef.current = e.nativeEvent.contentOffset.y; }}
+            >
                 <FormInput
-                    label="Deck"
+                    label={t("create_card.deck")}
                     value={deckTitle}
                     isDropdown
                     onPress={handleOpenDeckModal}
-                    placeholder="Select deck"
+                    placeholder={t("create_card.select_deck_ph")}
+                    accessibilityLabel={t("create_card.a11y_select_deck")}
                 />
 
-                <View className="mb-4 w-full">
-                    <Text className="text-blue-900 dark:text-blue-400 text-base font-bold mb-2">
-                        Type
+<View className="mb-4 w-full">
+                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">
+                        {t("create_card.type")}
                     </Text>
-                    <View className="bg-gray-100 dark:bg-gray-800 p-1.5 rounded-lg flex-row border border-gray-200 dark:border-gray-700 h-[54px]">
+                    <View className="bg-gray-100 dark:bg-gray-800 p-1.5 rounded-lg flex-row border border-gray-200 dark:border-gray-700 min-h-[54px]">
                         {CARD_TYPES.map((type) => {
                             const isSelected = cardType === type;
                             const shortLabel = type === "Question and Answer"
-                                ? "Q & A"
+                                ? t("create_card.type_qa")
                                 : type === "Cloze Deletion"
-                                    ? "Cloze"
-                                    : "Image";
+                                    ? t("create_card.type_cloze")
+                                    : t("create_card.type_image");
                             return (
                                 <TouchableOpacity
                                     key={type}
                                     onPress={() => {
+                                        if (isAiGenerating) return;
                                         setCardType(type);
                                         setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
                                     }}
-                                    className={`flex-1 h-full rounded-md items-center justify-center ${
-                                        isSelected ? "bg-white dark:bg-gray-900 border border-blue-300 dark:border-blue-800" : "border border-transparent"
+                                    className={`flex-1 min-h-[46px] rounded-md items-center justify-center ${
+                                        isSelected ? "bg-white dark:bg-gray-900 border border-primary-300 dark:border-primary-800" : "border border-transparent"
                                     }`}
                                     activeOpacity={0.7}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={shortLabel}
+                                    accessibilityState={{ selected: isSelected }}
                                 >
-                                    <Text className={`text-sm font-bold ${isSelected ? "text-blue-800 dark:text-blue-300" : "text-gray-500 dark:text-gray-400"}`}>
+                                    <Text className={`text-sm font-bold ${isSelected ? "text-primary-800 dark:text-primary-300" : "text-gray-500 dark:text-gray-400"}`}>
                                         {shortLabel}
                                     </Text>
                                 </TouchableOpacity>
@@ -1029,41 +1200,63 @@ const CreateCardPage = () => {
                     </View>
                 </View>
 
-                <FormInput
-                    label="Tags"
+<FormInput
+                    label={t("create_card.tags")}
                     value={selectedTags.join(", ")}
                     isDropdown
                     onPress={handleOpenTagsModal}
-                    placeholder="Select tags"
+                    placeholder={t("create_card.select_tags_ph")}
+                    accessibilityLabel={t("create_card.a11y_select_tags")}
                 />
 
+{!editingNoteId && (
                 <TouchableOpacity
-                    className="bg-blue-800 flex-row items-center justify-center py-4 rounded-xl mt-2 mb-6"
+                    className="bg-primary-800 dark:bg-primary-600 flex-row items-center justify-center py-4 rounded-xl mt-2 mb-4"
                     activeOpacity={0.85}
                     disabled={isAiGenerating}
                     onPress={() => {
                         if (cardType === "Image Occlusion") {
                             if (!imageUri) {
-                                Alert.alert("Image Required", "Please select an image for occlusion first.");
+                                Alert.alert(t("create_card.image_required"), t("create_card.image_required_msg"));
                                 return;
                             }
-                            generateImageOcclusion(imageUri, "image.jpg", "image/jpeg");
+                            generateImageOcclusion(
+                                imageUri,
+                                imageFileName || "image.jpg",
+                                imageFileType || "image/jpeg"
+                            );
                         } else {
                             setIsAiModalVisible(true);
                         }
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel={isAiGenerating ? t("create_card.ai_generating") : t("create_card.generate_with_ai")}
                 >
                     {isAiGenerating ? (
                         <ActivityIndicator size="small" color="white" />
                     ) : (
                         <>
                             <Ionicons name="sparkles" size={22} color="white" />
-                            <Text className="text-white font-bold ml-2 text-base">Generate With AI</Text>
+                            <Text className="text-white font-bold ml-2 text-base">{t("create_card.generate_with_ai")}</Text>
                         </>
                     )}
                 </TouchableOpacity>
+                )}
 
-                {duplicateInfo.isDuplicate && (
+{cardType === "Cloze Deletion" && (
+                    <View className="items-end mb-6">
+                        <TouchableOpacity
+                            onPress={handleClozeAction}
+                            className="bg-primary-800 px-5 min-h-12 justify-center flex-row items-center rounded-lg"
+                            activeOpacity={0.85}
+                        >
+                            <MaterialCommunityIcons name="format-color-highlight" size={18} color="#ffffff" />
+                            <Text className="text-white font-bold ml-2">Cloze</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
+{duplicateInfo.isDuplicate && (
                     <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-xl p-4 mb-4 flex-row items-start gap-3">
                         <Ionicons name="warning-outline" size={22} color="#d97706" style={{ marginTop: 2 }} />
                         <View className="flex-1">
@@ -1094,10 +1287,12 @@ const CreateCardPage = () => {
                         onPress={() => setIsFrontExpanded(!isFrontExpanded)}
                         className="flex-row justify-between items-center px-5 py-3.5"
                         activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("create_card.a11y_toggle_front")}
                     >
                         <View className="flex-row items-center gap-2">
                             <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold">
-                                {cardType === "Image Occlusion" ? "Front (Image)" : "Front"}
+                                {cardType === "Image Occlusion" ? t("create_card.front_image") : t("create_card.front")}
                             </Text>
                             {duplicateInfo.duplicateFront && (
                                 <View className="bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 rounded-full flex-row items-center gap-1 border border-amber-300 dark:border-amber-700">
@@ -1112,15 +1307,17 @@ const CreateCardPage = () => {
                             {cardType === "Image Occlusion" && imageUri && (
                                 <TouchableOpacity
                                     onPress={pickImage}
-                                    className="bg-blue-100 p-2 rounded-lg"
+                                    className="bg-primary-100 p-2 rounded-lg"
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_card.a11y_change_image_small")}
                                 >
-                                    <Ionicons name="image-outline" size={18} color="#1e40af" />
+                                    <Ionicons name="image-outline" size={18} color="#5F4F73" />
                                 </TouchableOpacity>
                             )}
                             <Entypo
                                 name={isFrontExpanded ? "chevron-up" : "chevron-down"}
                                 size={22}
-                                color="#1e3a8a"
+                                color={isDark ? "#B4ACBE" : "#261D2E"}
                             />
                         </View>
                     </TouchableOpacity>
@@ -1131,7 +1328,7 @@ const CreateCardPage = () => {
                     )}
                 </View>
 
-                {cardType === "Question and Answer" && (
+{cardType === "Question and Answer" && (
                     <View
                         className={`bg-white dark:bg-gray-900 rounded-xl mb-10 overflow-hidden border ${
                             duplicateInfo.duplicateBack ? "border-amber-500" : "border-gray-200 dark:border-gray-700"
@@ -1141,9 +1338,11 @@ const CreateCardPage = () => {
                             onPress={() => setIsBackExpanded(!isBackExpanded)}
                             className="flex-row justify-between items-center px-5 py-3.5"
                             activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("create_card.a11y_toggle_back")}
                         >
                             <View className="flex-row items-center gap-2">
-                                <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold">Back</Text>
+                                <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold">{t("create_card.back")}</Text>
                                 {duplicateInfo.duplicateBack && (
                                     <View className="bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 rounded-full flex-row items-center gap-1 border border-amber-300 dark:border-amber-700">
                                         <Ionicons name="warning" size={13} color="#d97706" />
@@ -1156,23 +1355,26 @@ const CreateCardPage = () => {
                             <Entypo
                                 name={isBackExpanded ? "chevron-up" : "chevron-down"}
                                 size={22}
-                                color="#1e3a8a"
+                                color={isDark ? "#B4ACBE" : "#261D2E"}
                             />
                         </TouchableOpacity>
                         {isBackExpanded && (
                             <View className="px-5 pb-5">
-                                <EnrichedMarkdownTextInput
-                                    key={"qna-back-" + inputTrigger}
-                                    multiline
-                                    style={markdownInputStyle}
-                                    placeholder="Enter answer..."
-                                    placeholderTextColor="#9CA3AF"
-                                    defaultValue={qnaBack}
-                                    onChangeMarkdown={handleBackChange}
-                                    selectionColor="#1e40af"
-                                />
+                                <View ref={backInputWrapRef} collapsable={false}>
+                                    <EnrichedMarkdownTextInput
+                                        key={"qna-back-" + inputTrigger}
+                                        multiline
+                                        style={markdownInputStyle}
+                                        placeholder={t("create_card.back_placeholder")}
+                                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                        defaultValue={qnaBack}
+                                        onChangeMarkdown={handleBackChange}
+                                        onFocus={() => scrollToInput(backInputWrapRef.current)}
+                                        selectionColor="#5F4F73"
+                                    />
+                                </View>
                                 <View className="mt-6">
-                                    <Text className="text-gray-500 dark:text-gray-400 text-sm mb-2">Back preview</Text>
+                                    <Text className="text-gray-500 dark:text-gray-400 text-sm mb-2">{t("create_card.back_preview")}</Text>
                                     {renderPreview(qnaBack)}
                                 </View>
                             </View>
@@ -1180,95 +1382,144 @@ const CreateCardPage = () => {
                     </View>
                 )}
 
-                <View className="h-8" />
+<View className="h-16" />
             </ScrollView>
-
-            {/* Cloze action bar - pinned so it stays reachable above the keyboard while typing */}
-            {cardType === "Cloze Deletion" && (
-                <View className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-4 py-3 flex-row items-center justify-between gap-3">
-                    <Text className="text-gray-500 dark:text-gray-400 text-xs flex-1">
-                        {t("create_card.cloze_hint")}
-                    </Text>
-                    <TouchableOpacity
-                        onPress={handleClozeAction}
-                        className="bg-blue-800 px-5 py-3 rounded-lg flex-row items-center"
-                        activeOpacity={0.85}
-                    >
-                        <MaterialCommunityIcons name="format-color-highlight" size={18} color="#ffffff" />
-                        <Text className="text-white font-bold ml-2">Cloze</Text>
-                    </TouchableOpacity>
-                </View>
-            )}
             </KeyboardAvoidingView>
 
-            {/* AI Generator Modal */}
-            <Modal visible={isAiModalVisible} transparent animationType="fade">
-                <View style={styles.backdrop} className="justify-center items-center px-6">
-                    <View className="bg-white dark:bg-gray-900 w-full rounded-3xl p-6 border border-transparent dark:border-gray-800">
-                        <Text className="text-blue-900 dark:text-blue-200 text-xl font-bold mb-5">Generate With AI</Text>
+<Modal
+                visible={isAiModalVisible}
+                animationType="slide"
+                transparent={false}
+                onRequestClose={handleAiClose}
+            >
+                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
+                    <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
+                        <TouchableOpacity
+                            onPress={handleAiClose}
+                            className="w-12 h-12 -ml-2 items-center justify-center"
+                            activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel={isAiGenerating ? t("create_card.a11y_ai_cancel") : t("create_card.a11y_back")}
+                        >
+                            <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                        </TouchableOpacity>
+                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
+                            {t("create_card.ai_title")}
+                        </Text>
+                        <TouchableOpacity
+                            onPress={handleAiOk}
+                            disabled={isAiGenerating}
+                            className="bg-primary-800 dark:bg-primary-600 px-5 rounded-lg min-h-[48px] justify-center"
+                            activeOpacity={0.85}
+                            accessibilityRole="button"
+                            accessibilityLabel={isAiGenerating ? t("create_card.ai_generating") : t("create_card.ai_generate")}
+                            accessibilityState={{ disabled: isAiGenerating }}
+                        >
+                            {isAiGenerating ? (
+                                <ActivityIndicator size="small" color="#ffffff" />
+                            ) : (
+                                <Text className="text-white font-bold text-base">{t("create_card.ai_generate")}</Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
 
+<View className="flex-1 px-6 pt-4">
                         <View className="bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 flex-row items-end gap-3">
                             <TextInput
                                 className="flex-1 text-base text-gray-800 dark:text-gray-100 max-h-32"
-                                placeholder="Enter a prompt..."
-                                placeholderTextColor="#9CA3AF"
+                                placeholder={t("create_card.ai_prompt_ph")}
+                                placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                 value={aiPrompt}
                                 onChangeText={setAiPrompt}
+                                editable={!isAiGenerating}
                                 multiline
                                 textAlignVertical="top"
                             />
                             <TouchableOpacity
                                 onPress={() => setIsAttachmentMenuVisible(true)}
-                                className="pb-0.5 relative"
+                                className="w-12 h-12 items-center justify-center relative"
+                                disabled={isAiGenerating}
+                                activeOpacity={0.7}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("create_card.a11y_attachment")}
                             >
-                                <Ionicons name="attach" size={24} color={aiAttachment ? "#3b82f6" : "#6B7280"} />
+                                <Ionicons name="attach" size={24} color={aiAttachment ? "#73628A" : "#6B7280"} />
                                 {aiAttachment && (
-                                    <View className="absolute -top-1 -right-1 bg-blue-600 w-3 h-3 rounded-full border-2 border-white dark:border-gray-900" />
+                                    <View className="absolute top-1 right-1 bg-primary-600 w-3 h-3 rounded-full border-2 border-white dark:border-gray-900" />
                                 )}
                             </TouchableOpacity>
                         </View>
 
-                        {aiAttachment && (
-                            <View className="mt-2 flex-row items-center bg-blue-50 dark:bg-blue-950/50 px-3 py-2 rounded-xl border border-blue-100 dark:border-blue-900">
-                                <Ionicons
-                                    name={isPowerPointFile(aiAttachment.name, aiAttachment.type) ? "easel" : "document-outline"}
-                                    size={16}
-                                    color="#3b82f6"
-                                />
-                                <Text className="text-blue-800 dark:text-blue-300 text-xs ml-2 flex-1" numberOfLines={1}>
-                                    {aiAttachment.name}
+{isAiGenerating && (
+                            <Text
+                                className="text-gray-500 dark:text-gray-400 text-sm mt-3"
+                                accessibilityLiveRegion="polite"
+                            >
+                                {t("create_card.ai_generating")}
+                            </Text>
+                        )}
+
+{cardType === "Question and Answer" && (
+                            <View className="mt-2 flex-row items-center bg-primary-50 dark:bg-primary-950/50 px-3 py-2 rounded-xl border border-primary-100 dark:border-primary-900">
+                                <Text className="text-primary-800 dark:text-primary-200 text-sm font-semibold flex-1">
+                                    {t("create_card.ai_cards_to_generate")}
                                 </Text>
-                                <TouchableOpacity onPress={() => setAiAttachment(null)}>
-                                    <Ionicons name="close-circle" size={18} color="#3b82f6" />
+                                <TouchableOpacity
+                                    onPress={() => setAiCardCount((c) => Math.max(1, c - 1))}
+                                    disabled={isAiGenerating || aiCardCount <= 1}
+                                    className="w-12 h-12 items-center justify-center rounded-lg bg-white dark:bg-gray-800 border border-primary-200 dark:border-primary-900"
+                                    activeOpacity={0.7}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_card.a11y_ai_count_decrease")}
+                                >
+                                    <Ionicons name="remove" size={20} color={aiCardCount <= 1 ? (isDark ? "#544A5E" : "#C6BED0") : "#5F4F73"} />
+                                </TouchableOpacity>
+                                <Text className="text-primary-900 dark:text-primary-100 text-base font-bold mx-4 min-w-[24px] text-center">
+                                    {aiCardCount}
+                                </Text>
+                                <TouchableOpacity
+                                    onPress={() => setAiCardCount((c) => Math.min(20, c + 1))}
+                                    disabled={isAiGenerating || aiCardCount >= 20}
+                                    className="w-12 h-12 items-center justify-center rounded-lg bg-white dark:bg-gray-800 border border-primary-200 dark:border-primary-900"
+                                    activeOpacity={0.7}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_card.a11y_ai_count_increase")}
+                                >
+                                    <Ionicons name="add" size={20} color={aiCardCount >= 20 ? (isDark ? "#544A5E" : "#C6BED0") : "#5F4F73"} />
                                 </TouchableOpacity>
                             </View>
                         )}
 
-                        <View className="flex-row justify-end gap-3 mt-6">
-                            <TouchableOpacity
-                                onPress={() => {
-                                    setIsAiModalVisible(false);
-                                    setAiPrompt("");
-                                }}
-                                className="px-5 py-2.5 rounded-xl bg-gray-100 dark:bg-gray-800"
-                                activeOpacity={0.7}
-                            >
-                                <Text className="text-gray-700 dark:text-gray-300 font-semibold">Cancel</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                onPress={handleAiOk}
-                                className="px-6 py-2.5 rounded-xl bg-blue-800 dark:bg-blue-600"
-                                activeOpacity={0.85}
-                            >
-                                <Text className="text-white font-semibold">OK</Text>
-                            </TouchableOpacity>
-                        </View>
+{aiAttachment && (
+                            <View className="mt-2 flex-row items-center bg-primary-50 dark:bg-primary-950/50 px-3 py-2 rounded-xl border border-primary-100 dark:border-primary-900">
+                                <Ionicons
+                                    name={isPowerPointFile(aiAttachment.name, aiAttachment.type) ? "easel" : "document-outline"}
+                                    size={16}
+                                    color="#73628A"
+                                />
+                                <Text className="text-primary-800 dark:text-primary-300 text-xs ml-2 flex-1" numberOfLines={1}>
+                                    {aiAttachment.name}
+                                </Text>
+                                <TouchableOpacity
+                                    onPress={() => setAiAttachment(null)}
+                                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_card.a11y_attachment_remove")}
+                                >
+                                    <Ionicons name="close-circle" size={18} color="#73628A" />
+                                </TouchableOpacity>
+                            </View>
+                        )}
                     </View>
-                </View>
+                </SafeAreaView>
             </Modal>
 
-            {/* AI Attachment Modal */}
-            <Modal visible={isAttachmentMenuVisible} transparent animationType="slide">
+<Modal
+                visible={isAttachmentMenuVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setIsAttachmentMenuVisible(false)}
+            >
                 <TouchableOpacity
                     style={styles.backdrop}
                     activeOpacity={1}
@@ -1276,23 +1527,24 @@ const CreateCardPage = () => {
                 />
                 <View className="absolute bottom-0 left-0 right-0 bg-white dark:bg-gray-900 rounded-t-3xl px-6 pt-4 pb-10">
                     <View className="w-10 h-1 bg-gray-300 dark:bg-gray-700 rounded-full self-center mb-5" />
-                    <Text className="text-blue-900 dark:text-blue-200 text-lg font-bold mb-4">Add Attachment</Text>
-                    {ATTACHMENT_OPTIONS.map((opt) => (
+                    <Text className="text-primary-900 dark:text-primary-200 text-lg font-bold mb-4">{t("create_card.attachment_add")}</Text>
+                    {ATTACHMENT_OPTIONS.map((opt, i) => (
                         <TouchableOpacity
                             key={opt.label}
                             onPress={() => handleAttachmentSelect(opt.label)}
                             className="flex-row items-center gap-4 px-4 py-4 rounded-xl mb-2 bg-gray-50 dark:bg-gray-800"
                             activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel={[t("create_card.attachment_photo"), t("create_card.attachment_pdf"), t("create_card.attachment_ppt"), t("create_card.attachment_file")][i]}
                         >
-                            <View className="bg-blue-100 dark:bg-blue-950/60 p-2 rounded-lg">
-                                <Ionicons name={opt.icon} size={20} color={isDark ? "#60a5fa" : "#1d4ed8"} />
+                            <View className="bg-primary-100 dark:bg-primary-950/60 p-2 rounded-lg">
+                                <Ionicons name={opt.icon} size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             </View>
                             <Text className="text-base text-gray-700 dark:text-gray-200 font-medium">{opt.label}</Text>
                         </TouchableOpacity>
                     ))}
                 </View>
             </Modal>
-            {/* Card Preview Modal */}
             <Modal
                 visible={isPreviewModalVisible}
                 animationType="slide"
@@ -1300,17 +1552,22 @@ const CreateCardPage = () => {
                 onRequestClose={() => setIsPreviewModalVisible(false)}
             >
                 <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
-                    <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-                        <Text className="text-gray-900 dark:text-white text-lg font-black uppercase tracking-wider">
-                            Card Preview
+                    <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+                        <Text className="text-gray-900 dark:text-white text-lg font-bold">
+                            {t("create_card.card_preview")}
                         </Text>
-                        <TouchableOpacity onPress={() => setIsPreviewModalVisible(false)} className="p-1">
-                            <Ionicons name="close" size={26} color={isDark ? "#f8fafc" : "#1e293b"} />
+                        <TouchableOpacity
+                            onPress={() => setIsPreviewModalVisible(false)}
+                            className="w-11 h-11 items-center justify-center -mr-2"
+                            accessibilityRole="button"
+                            accessibilityLabel={t("create_card.a11y_close")}
+                        >
+                            <Ionicons name="close" size={26} color={isDark ? "#f8fafc" : "#544A5E"} />
                         </TouchableOpacity>
                     </View>
 
-                    <View className="flex-1 px-6 pt-6 pb-24 justify-center">
-                        <View className="bg-white dark:bg-gray-900 rounded-3xl p-6 border border-gray-100 dark:border-gray-800 flex-1 justify-center items-center">
+<View className="flex-1 px-6 pt-6 pb-24 justify-center">
+                        <View className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 flex-1 justify-center items-center">
                             {cardType === "Question and Answer" && (
                                 <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
                                     <QnaCardView
@@ -1320,17 +1577,17 @@ const CreateCardPage = () => {
                                 </ScrollView>
                             )}
 
-                            {cardType === "Cloze Deletion" && (
+{cardType === "Cloze Deletion" && (
                                 <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
                                     <ClozeCardView
                                         payload={{ text: clozeText }}
-                                        activeIdx={1}
+                                        activeIdx={previewClozeIdx}
                                         showAnswer={isPreviewShowAnswer}
                                     />
                                 </ScrollView>
                             )}
 
-                            {cardType === "Image Occlusion" && imageUri && (
+{cardType === "Image Occlusion" && imageUri && (
                                 <ImageOcclusionCardView
                                     payload={{
                                         imageUri: imageUri,
@@ -1343,14 +1600,16 @@ const CreateCardPage = () => {
                                 />
                             )}
 
-                            {!isPreviewShowAnswer && (
+{!isPreviewShowAnswer && (
                                 <TouchableOpacity
                                     activeOpacity={0.8}
                                     onPress={() => setIsPreviewShowAnswer(true)}
-                                    className="bg-[#98FDFF] dark:bg-cyan-500 border border-[#68e0e2] dark:border-cyan-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
+                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_card.show_answer")}
                                 >
-                                    <Text className="text-blue-950 font-black text-base uppercase tracking-wider">
-                                        Show Answer
+                                    <Text className="text-primary-800 dark:text-primary-400 font-bold text-base">
+                                        {t("create_card.show_answer")}
                                     </Text>
                                 </TouchableOpacity>
                             )}
@@ -1358,7 +1617,6 @@ const CreateCardPage = () => {
                     </View>
                 </SafeAreaView>
             </Modal>
-            {/* Deck Selection Modal */}
             <Modal
                 visible={isDeckModalVisible}
                 animationType="slide"
@@ -1371,86 +1629,104 @@ const CreateCardPage = () => {
                             onPress={() => setIsDeckModalVisible(false)}
                             className="w-11 h-11 -ml-2 items-center justify-center"
                             activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("create_card.a11y_back")}
                         >
-                            <Ionicons name="arrow-back" size={24} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                            <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
                         </TouchableOpacity>
                         <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
-                            Select Deck
+                            {t("create_card.select_deck")}
                         </Text>
                         <TouchableOpacity
                             onPress={() => setIsDeckModalVisible(false)}
                             className="w-11 h-11 -mr-2 items-center justify-center"
                             activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("create_card.a11y_close")}
                         >
-                            <Ionicons name="close" size={26} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                            <Ionicons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
                         </TouchableOpacity>
                     </View>
 
-                    <View className="flex-1 px-6 pt-4">
-                        <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-transparent focus:border-blue-500 px-4 py-3 flex-row items-center mb-4">
-                            <Ionicons name="search" size={22} color={isDark ? "#a1a1aa" : "#71717a"} />
+<View className="flex-1 px-6 pt-4">
+                        <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-transparent focus:border-primary-500 px-4 py-3 flex-row items-center mb-4">
+                            <Ionicons name="search" size={22} color={isDark ? "#B4ACBE" : "#8E8496"} />
                             <TextInput
                                 className="flex-1 ml-2 text-xl text-gray-700 dark:text-gray-300 p-0"
-                                placeholder="Search decks..."
-                                placeholderTextColor={isDark ? "#a1a1aa" : "#71717a"}
+                                placeholder={t("create_card.search_decks_ph")}
+                                placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                 value={deckSearchQuery}
                                 onChangeText={setDeckSearchQuery}
                             />
                             {deckSearchQuery.length > 0 && (
-                                <TouchableOpacity onPress={() => setDeckSearchQuery("")} className="p-1">
-                                    <Ionicons name="close-circle" size={18} color={isDark ? "#a1a1aa" : "#71717a"} />
+                                <TouchableOpacity
+                                    onPress={() => setDeckSearchQuery("")}
+                                    className="w-9 h-9 items-center justify-center"
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_card.a11y_search_clear")}
+                                >
+                                    <Ionicons name="close-circle" size={18} color={isDark ? "#B4ACBE" : "#8E8496"} />
                                 </TouchableOpacity>
                             )}
                         </View>
 
-                        <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-                            {availableDecks
-                                .filter((d) => d.title.toLowerCase().includes(deckSearchQuery.toLowerCase()))
-                                .map((item) => {
-                                    const isSelected = item.title === deckTitle;
-                                    return (
-                                        <TouchableOpacity
-                                            key={item.id}
-                                            onPress={() => {
-                                                setDeckTitle(item.title);
-                                                setIsDeckModalVisible(false);
-                                            }}
-                                            className={`px-4 py-4 rounded-xl mb-2 flex-row justify-between items-center border ${
-                                                isSelected
-                                                    ? "bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800"
-                                                    : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                            }`}
-                                        >
-                                            <Text className={`text-xl font-bold ${isSelected ? "text-blue-900 dark:text-blue-200" : "text-gray-700 dark:text-gray-300"}`}>
-                                                {item.title}
-                                            </Text>
-                                            {isSelected && (
-                                                <Ionicons name="checkmark-circle" size={22} color="#1e40af" />
-                                            )}
-                                        </TouchableOpacity>
-                                    );
-                                })}
-
-                            <View className="mt-6">
-                                <Text className="text-blue-900 dark:text-blue-400 text-base font-bold mb-2">New Deck</Text>
-                                <View className="flex-row gap-2">
-                                    <TextInput
-                                        className="flex-1 bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 text-base text-gray-700 dark:text-gray-300"
-                                        placeholder="Enter deck name..."
-                                        placeholderTextColor={isDark ? "#a1a1aa" : "#71717a"}
-                                        value={newDeckInput}
-                                        onChangeText={setNewDeckInput}
-                                    />
-                                    <TouchableOpacity onPress={handleCreateNewDeckInModal} className="bg-blue-800 px-5 rounded-lg justify-center">
-                                        <Text className="text-white font-bold text-base">Create</Text>
+<FlatList
+                            className="flex-1"
+                            data={availableDecks.filter((d) => d.title.toLowerCase().includes(deckSearchQuery.toLowerCase()))}
+                            keyExtractor={(item) => item.id}
+                            showsVerticalScrollIndicator={false}
+                            renderItem={({ item }) => {
+                                const isSelected = item.title === deckTitle;
+                                return (
+                                    <TouchableOpacity
+                                        onPress={() => {
+                                            setDeckTitle(item.title);
+                                            setIsDeckModalVisible(false);
+                                        }}
+                                        className={`px-4 py-4 rounded-xl mb-2 flex-row justify-between items-center border ${
+                                            isSelected
+                                                ? "bg-primary-50 dark:bg-primary-950/50 border-primary-200 dark:border-primary-800"
+                                                : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
+                                        }`}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${t("create_card.a11y_deck_row")}. ${item.title}`}
+                                    >
+                                        <Text className={`text-xl font-bold ${isSelected ? "text-primary-900 dark:text-primary-200" : "text-gray-700 dark:text-gray-300"}`}>
+                                            {item.title}
+                                        </Text>
+                                        {isSelected && (
+                                            <Ionicons name="checkmark-circle" size={22} color="#5F4F73" />
+                                        )}
                                     </TouchableOpacity>
+                                );
+                            }}
+                            ListFooterComponent={
+                                <View className="mt-6">
+                                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_card.new_deck")}</Text>
+                                    <View className="flex-row gap-2">
+                                        <TextInput
+                                            className="flex-1 bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 text-base text-gray-700 dark:text-gray-300"
+                                            placeholder={t("create_card.deck_name_ph")}
+                                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                            value={newDeckInput}
+                                            onChangeText={setNewDeckInput}
+                                        />
+                                        <TouchableOpacity
+                                            onPress={handleCreateNewDeckInModal}
+                                            className="bg-primary-800 px-5 rounded-lg justify-center min-h-[48px]"
+                                            accessibilityRole="button"
+                                            accessibilityLabel={t("create_card.create")}
+                                        >
+                                            <Text className="text-white font-bold text-base">{t("create_card.create")}</Text>
+                                        </TouchableOpacity>
+                                    </View>
                                 </View>
-                            </View>
-                        </ScrollView>
+                            }
+                        />
                     </View>
                 </SafeAreaView>
             </Modal>
-            {/* Tags Selection Modal */}
             <Modal
                 visible={isTagsModalVisible}
                 animationType="slide"
@@ -1463,26 +1739,30 @@ const CreateCardPage = () => {
                             onPress={() => setIsTagsModalVisible(false)}
                             className="w-11 h-11 -ml-2 items-center justify-center"
                             activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("create_card.a11y_back")}
                         >
-                            <Ionicons name="arrow-back" size={24} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                            <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
                         </TouchableOpacity>
                         <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
-                            Select Tags
+                            {t("create_card.select_tags")}
                         </Text>
                         <TouchableOpacity
                             onPress={() => setIsTagsModalVisible(false)}
                             className="w-11 h-11 -mr-2 items-center justify-center"
                             activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("create_card.a11y_close")}
                         >
-                            <Ionicons name="close" size={26} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                            <Ionicons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
                         </TouchableOpacity>
                     </View>
 
-                    <View className="flex-1 px-6 pt-4">
+<View className="flex-1 px-6 pt-4">
                         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
                             {availableTags.length === 0 ? (
                                 <View className="py-12 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
-                                    <Text className="text-gray-500 dark:text-gray-400 text-base">No tags yet. Add your first one below.</Text>
+                                    <Text className="text-gray-500 dark:text-gray-400 text-base">{t("create_card.no_tags")}</Text>
                                 </View>
                             ) : (
                                 [...availableTags]
@@ -1495,40 +1775,48 @@ const CreateCardPage = () => {
                                                 onPress={() => handleToggleTag(tag)}
                                                 className={`px-4 py-4 rounded-xl mb-2 flex-row justify-between items-center border ${
                                                     isChecked
-                                                        ? "bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800"
+                                                        ? "bg-primary-50 dark:bg-primary-950/50 border-primary-200 dark:border-primary-800"
                                                         : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                                 }`}
                                                 activeOpacity={0.7}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`${t("create_card.a11y_tag_row")}. ${tag}`}
+                                                accessibilityState={{ selected: isChecked }}
                                             >
-                                                <Text className={`text-xl font-bold ${isChecked ? "text-blue-900 dark:text-blue-200" : "text-gray-700 dark:text-gray-300"}`}>
+                                                <Text className={`text-xl font-bold ${isChecked ? "text-primary-900 dark:text-primary-200" : "text-gray-700 dark:text-gray-300"}`}>
                                                     {tag}
                                                 </Text>
                                                 {isChecked && (
-                                                    <Ionicons name="checkmark-circle" size={22} color="#1e40af" />
+                                                    <Ionicons name="checkmark-circle" size={22} color="#5F4F73" />
                                                 )}
                                             </TouchableOpacity>
                                         );
                                     })
                             )}
 
-                            <View className="mt-6">
-                                <Text className="text-blue-900 dark:text-blue-400 text-base font-bold mb-2">New Tag</Text>
+<View className="mt-6">
+                                <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_card.new_tag")}</Text>
                                 <View className="flex-row gap-2">
                                     <TextInput
                                         className="flex-1 bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 text-base text-gray-700 dark:text-gray-300"
-                                        placeholder="Enter tag name..."
-                                        placeholderTextColor={isDark ? "#a1a1aa" : "#71717a"}
+                                        placeholder={t("create_card.tag_name_ph")}
+                                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                         value={newTagInput}
                                         onChangeText={setNewTagInput}
                                     />
-                                    <TouchableOpacity onPress={handleAddCustomTag} className="bg-blue-800 px-5 rounded-lg justify-center">
-                                        <Text className="text-white font-bold text-base">Add</Text>
+                                    <TouchableOpacity
+                                        onPress={handleAddCustomTag}
+                                        className="bg-primary-800 px-5 rounded-lg justify-center min-h-[48px]"
+                                        accessibilityRole="button"
+                                        accessibilityLabel={t("create_card.add")}
+                                    >
+                                        <Text className="text-white font-bold text-base">{t("create_card.add")}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
                         </ScrollView>
 
-                        </View>
+</View>
                 </SafeAreaView>
             </Modal>
         </SafeAreaView>

@@ -8,16 +8,13 @@ import {
     Modal,
     Alert,
     ActivityIndicator,
-    Keyboard,
     RefreshControl,
-    KeyboardAvoidingView,
     Platform
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
 import * as DocumentPicker from "expo-document-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Deck, Card } from "../types";
@@ -33,6 +30,7 @@ import { DailyStreakProgressCard } from "../components/DailyStreakProgressCard";
 import { SyncButton } from "../components/SyncButton";
 import { SyncStatusPanel } from "../components/SyncStatusPanel";
 import { API_URL } from "../constants/api";
+import { useAppSettings } from "../db/helpers/app-settings-context";
 
 interface AttachmentFile {
     uri: string;
@@ -51,6 +49,7 @@ enum SortOption {
 export default function HomeScreen() {
     const db = useSQLiteContext();
     const router = useRouter();
+    const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
     const insets = useSafeAreaInsets();
@@ -161,7 +160,7 @@ export default function HomeScreen() {
                 });
             }
         } catch (e) {
-            Alert.alert("Error", "Failed to pick document.");
+            Alert.alert(t("create_deck.error_title"), t("create_deck.error_pick_doc"));
         }
     };
 
@@ -182,7 +181,11 @@ export default function HomeScreen() {
 
     const handleCreateDeck = async () => {
         if (!newDeckTitle.trim()) {
-            Alert.alert("Required", "Please enter a deck name.");
+            Alert.alert(t("create_deck.error_required_title"), t("create_deck.error_deck_name"));
+            return;
+        }
+        if (createMode === "ai" && !aiPrompt.trim() && !attachment) {
+            Alert.alert(t("create_deck.error_required_title"), t("create_deck.error_prompt"));
             return;
         }
 
@@ -252,7 +255,7 @@ export default function HomeScreen() {
             setIsModalVisible(false);
             await fetchData();
         } catch (e: any) {
-            Alert.alert("Error", e.message || "Failed to create deck.");
+            Alert.alert(t("create_deck.error_title"), e.message || t("create_deck.error_create"));
         } finally {
             setCreating(false);
             setCreatingStatus("");
@@ -335,7 +338,7 @@ export default function HomeScreen() {
                 <SettingsContent paddingBottom={bottomPadding} />
             ) : loading ? (
                 <View className="flex-1 justify-center items-center">
-                    <ActivityIndicator size="large" color="#1e40af" />
+                    <ActivityIndicator size="large" color="#5F4F73" />
                     <Text className="text-gray-500 dark:text-gray-400 text-sm mt-3 font-medium">
                         Loading your database...
                     </Text>
@@ -349,8 +352,8 @@ export default function HomeScreen() {
                         <RefreshControl
                             refreshing={refreshing}
                             onRefresh={onRefresh}
-                            colors={["#1e40af"]}
-                            tintColor={isDark ? "#60a5fa" : "#1e40af"}
+                            colors={["#5F4F73"]}
+                            tintColor={isDark ? "#B7A8C6" : "#5F4F73"}
                         />
                     }
                 >
@@ -372,7 +375,7 @@ export default function HomeScreen() {
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 onPress={() => setIsModalVisible(true)}
-                                className="bg-blue-800 active:bg-blue-900 px-6 py-4 rounded-xl mt-6 self-start flex-row items-center gap-2"
+                                className="bg-primary-800 active:bg-primary-900 px-6 py-4 rounded-xl mt-6 self-start flex-row items-center gap-2"
                             >
                                 <Ionicons name="add" size={20} color="white" />
                                 <Text className="text-white font-bold text-base">Create a deck</Text>
@@ -389,8 +392,8 @@ export default function HomeScreen() {
                         <RefreshControl
                             refreshing={refreshing}
                             onRefresh={onRefresh}
-                            colors={["#1e40af"]}
-                            tintColor={isDark ? "#60a5fa" : "#1e40af"}
+                            colors={["#5F4F73"]}
+                            tintColor={isDark ? "#B7A8C6" : "#5F4F73"}
                         />
                     }
                 >
@@ -403,8 +406,9 @@ export default function HomeScreen() {
                             className="mb-5"
                         />
                     )}
-                    {tags.length > 0 && (
+                    {decks.length > 0 && (
                         <View className="mb-4 flex-row items-center relative">
+                            {tags.length > 0 && (
                             <ScrollView
                                 horizontal
                                 showsHorizontalScrollIndicator={false}
@@ -419,7 +423,7 @@ export default function HomeScreen() {
                                         hitSlop={6}
                                         className="w-12 h-12 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 items-center justify-center mr-2.5"
                                     >
-                                        <Ionicons name="close" size={20} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                        <Ionicons name="close" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                                     </TouchableOpacity>
                                 )}
                                 {tags.map((tag) => {
@@ -431,13 +435,13 @@ export default function HomeScreen() {
                                             onPress={() => handleTagPress(tag)}
                                             className={`rounded-lg px-4 py-3.5 mr-2.5 border ${
                                                 isSelected
-                                                    ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900"
+                                                    ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
                                                     : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                             }`}
                                         >
                                             <Text
                                                 className={`text-sm font-bold ${
-                                                    isSelected ? "text-blue-800 dark:text-blue-300" : "text-gray-700 dark:text-gray-300"
+                                                    isSelected ? "text-primary-800 dark:text-primary-300" : "text-gray-700 dark:text-gray-300"
                                                 }`}
                                                 numberOfLines={1}
                                             >
@@ -447,41 +451,36 @@ export default function HomeScreen() {
                                     );
                                 })}
                             </ScrollView>
-                            <LinearGradient
-                                colors={[isDark ? "rgba(3,7,18,0)" : "rgba(249,250,251,0)", isDark ? "rgb(3,7,18)" : "rgb(249,250,251)"]}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={{ position: "absolute", right: 0, width: 36, height: 44 }}
-                                pointerEvents="none"
-                            />
+                            )}
+                            {!tags.length && <View className="flex-1" />}
                             <View className="relative ml-2">
                                 <TouchableOpacity
                                     activeOpacity={0.7}
                                     onPress={() => setIsSortModalVisible(true)}
                                     className={`w-12 h-12 rounded-lg items-center justify-center border ${
                                         sortBy
-                                            ? "bg-blue-800 border-blue-800"
+                                            ? "bg-primary-800 border-primary-800"
                                             : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                     }`}
                                 >
                                     <Ionicons
                                         name="funnel-outline"
                                         size={20}
-                                        color={sortBy ? "white" : (isDark ? "#60a5fa" : "#1e40af")}
+                                        color={sortBy ? "white" : (isDark ? "#B7A8C6" : "#5F4F73")}
                                     />
                                 </TouchableOpacity>
                                 {sortBy && (
-                                    <View className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-blue-800 border border-white dark:border-gray-900" />
+                                    <View className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-primary-800 border border-white dark:border-gray-900" />
                                 )}
                             </View>
                         </View>
                     )}
                     {selectedTags.length > 0 && (
-                        <View className="bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 rounded-xl px-4 py-3 mb-4 flex-row items-center justify-between">
-                            <Text className="text-blue-800 dark:text-blue-300 text-sm font-bold flex-1" numberOfLines={1}>
+                        <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl px-4 py-3 mb-4 flex-row items-center justify-between">
+                            <Text className="text-primary-800 dark:text-primary-300 text-sm font-bold flex-1" numberOfLines={1}>
                                 Decks with all tags: {selectedTags.map((t) => t.name).join(", ")}
                             </Text>
-                            <Text className="text-blue-800 dark:text-blue-400 text-xs font-bold ml-2">
+                            <Text className="text-primary-800 dark:text-primary-400 text-xs font-bold ml-2">
                                 {visibleDecks.length} decks
                             </Text>
                         </View>
@@ -531,7 +530,7 @@ export default function HomeScreen() {
                             }}
                             className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
                         >
-                            <Ionicons name="cloud-download-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} />
+                            <Ionicons name="cloud-download-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
                                 Shared decks
                             </Text>
@@ -545,7 +544,7 @@ export default function HomeScreen() {
                             }}
                             className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
                         >
-                            <Ionicons name="folder-open-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} />
+                            <Ionicons name="folder-open-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
                                 New deck
                             </Text>
@@ -559,7 +558,7 @@ export default function HomeScreen() {
                             }}
                             className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
                         >
-                            <Ionicons name="create-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} />
+                            <Ionicons name="create-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
                                 New card
                             </Text>
@@ -591,11 +590,11 @@ export default function HomeScreen() {
                     <Ionicons
                         name={activeTab === "home" ? "home" : "home-outline"}
                         size={22}
-                        color={activeTab === "home" ? (isDark ? "#60a5fa" : "#1e40af") : (isDark ? "#71717a" : "#a1a1aa")}
+                        color={activeTab === "home" ? (isDark ? "#B7A8C6" : "#5F4F73") : (isDark ? "#8E8496" : "#B4ACBE")}
                     />
                     <Text
                         className={`text-xs mt-1 font-bold ${
-                            activeTab === "home" ? "text-blue-800 dark:text-blue-400" : "text-gray-500 dark:text-gray-400"
+                            activeTab === "home" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
                         }`}
                     >
                         Home
@@ -613,11 +612,11 @@ export default function HomeScreen() {
                     <Ionicons
                         name={activeTab === "search" ? "search" : "search-outline"}
                         size={22}
-                        color={activeTab === "search" ? (isDark ? "#60a5fa" : "#1e40af") : (isDark ? "#71717a" : "#a1a1aa")}
+                        color={activeTab === "search" ? (isDark ? "#B7A8C6" : "#5F4F73") : (isDark ? "#8E8496" : "#B4ACBE")}
                     />
                     <Text
                         className={`text-xs mt-1 font-bold ${
-                            activeTab === "search" ? "text-blue-800 dark:text-blue-400" : "text-gray-500 dark:text-gray-400"
+                            activeTab === "search" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
                         }`}
                     >
                         Search
@@ -627,7 +626,7 @@ export default function HomeScreen() {
                 <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => setIsPlusMenuOpen(!isPlusMenuOpen)}
-                    className="w-14 h-14 bg-blue-800 rounded-full justify-center items-center border-4 border-white dark:border-gray-900 transform -translate-y-4"
+                    className="w-14 h-14 bg-primary-800 rounded-full justify-center items-center border-4 border-white dark:border-gray-900 transform -translate-y-4"
                     style={{
                         shadowColor: "#000",
                         shadowOpacity: isDark ? 0.5 : 0.12,
@@ -650,11 +649,11 @@ export default function HomeScreen() {
                     <Ionicons
                         name={activeTab === "stats" ? "stats-chart" : "stats-chart-outline"}
                         size={22}
-                        color={activeTab === "stats" ? (isDark ? "#60a5fa" : "#1e40af") : (isDark ? "#71717a" : "#a1a1aa")}
+                        color={activeTab === "stats" ? (isDark ? "#B7A8C6" : "#5F4F73") : (isDark ? "#8E8496" : "#B4ACBE")}
                     />
                     <Text
                         className={`text-xs mt-1 font-bold ${
-                            activeTab === "stats" ? "text-blue-800 dark:text-blue-400" : "text-gray-500 dark:text-gray-400"
+                            activeTab === "stats" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
                         }`}
                     >
                         Stats
@@ -672,11 +671,11 @@ export default function HomeScreen() {
                     <Ionicons
                         name={activeTab === "settings" ? "settings" : "settings-outline"}
                         size={22}
-                        color={activeTab === "settings" ? (isDark ? "#60a5fa" : "#1e40af") : (isDark ? "#71717a" : "#a1a1aa")}
+                        color={activeTab === "settings" ? (isDark ? "#B7A8C6" : "#5F4F73") : (isDark ? "#8E8496" : "#B4ACBE")}
                     />
                     <Text
                         className={`text-xs mt-1 font-bold ${
-                            activeTab === "settings" ? "text-blue-800 dark:text-blue-400" : "text-gray-500 dark:text-gray-400"
+                            activeTab === "settings" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
                         }`}
                     >
                         Settings
@@ -684,133 +683,112 @@ export default function HomeScreen() {
                 </TouchableOpacity>
             </View>
 
-            <Modal visible={isModalVisible} transparent animationType="slide" onRequestClose={() => setIsModalVisible(false)}>
-                <KeyboardAvoidingView
-                    behavior={Platform.OS === "ios" ? "padding" : "height"}
-                    className="flex-1 bg-black/50 justify-end"
-                >
-                    <View
-                        style={{
-                            paddingBottom: Math.max(insets.bottom, 16),
-                            shadowColor: "#000",
-                            shadowOpacity: isDark ? 0.5 : 0.16,
-                            shadowRadius: 32,
-                            shadowOffset: { width: 0, height: -4 },
-                            elevation: 20
-                        }}
-                        className="bg-white dark:bg-gray-900 rounded-t-[32px] p-6 border-t border-gray-200 dark:border-gray-700 max-h-[90%]"
-                    >
-                        <View className="w-12 h-1 bg-gray-200 dark:bg-gray-700 rounded-full align-self-center mb-4 mx-auto" />
-
-                        <View className="flex-row items-center justify-between mb-1">
-                            <Text className="text-gray-800 dark:text-gray-100 text-2xl font-bold">
-                                Create a deck
-                            </Text>
-                            <TouchableOpacity
-                                hitSlop={8}
-                                onPress={() => Keyboard.dismiss()}
-                                accessibilityLabel="Dismiss keyboard"
-                                className="bg-gray-100 dark:bg-gray-800 w-11 h-11 rounded-full items-center justify-center"
-                            >
-                                <Ionicons name="chevron-down" size={18} color={isDark ? "#a1a1aa" : "#71717a"} />
-                            </TouchableOpacity>
-                        </View>
-                        <Text className="text-gray-600 dark:text-gray-400 text-base mb-4">
-                            Write the deck yourself, or generate cards from a topic or a file.
-                        </Text>
-
-                        <ScrollView
-                            showsVerticalScrollIndicator={false}
-                            keyboardShouldPersistTaps="handled"
-                            className="flex-shrink"
+            <Modal visible={isModalVisible} animationType="slide" transparent={false} onRequestClose={() => setIsModalVisible(false)}>
+                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
+                    <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
+                        <TouchableOpacity
+                            onPress={() => setIsModalVisible(false)}
+                            className="w-11 h-11 -ml-2 items-center justify-center"
+                            activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("create_deck.a11y_back")}
                         >
-                            <View className="flex-row bg-gray-100 dark:bg-gray-800 p-1.5 rounded-xl mb-5 border border-gray-200/60 dark:border-gray-700">
+                            <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                        </TouchableOpacity>
+                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
+                            {t("create_deck.title")}
+                        </Text>
+                    </View>
+
+                    <ScrollView
+                        showsVerticalScrollIndicator={false}
+                        keyboardShouldPersistTaps="handled"
+                        className="flex-1 px-6 pt-2"
+                        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}
+                    >
+                            <View className="bg-gray-100 dark:bg-gray-800 p-1.5 rounded-lg flex-row border border-gray-200 dark:border-gray-700 min-h-[54px] mb-5">
                                 <TouchableOpacity
                                     onPress={() => setCreateMode("manual")}
-                                    className={`flex-1 py-3 rounded-lg items-center flex-row justify-center gap-2 ${
-                                        createMode === "manual" ? "bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600" : "border border-transparent"
+                                    className={`flex-1 min-h-[46px] rounded-md items-center flex-row justify-center gap-2 ${
+                                        createMode === "manual" ? "bg-white dark:bg-gray-900 border border-primary-300 dark:border-primary-800" : "border border-transparent"
                                     }`}
                                     activeOpacity={0.85}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_deck.a11y_mode_manual")}
+                                    accessibilityState={{ selected: createMode === "manual" }}
                                 >
                                     <Ionicons
                                         name="create-outline"
                                         size={18}
-                                        color={createMode === "manual" ? (isDark ? "#60a5fa" : "#1e40af") : "#71717a"}
+                                        color={createMode === "manual" ? (isDark ? "#B7A8C6" : "#5F4F73") : "#8E8496"}
                                     />
                                     <Text
                                         className={`font-bold text-base ${
-                                            createMode === "manual" ? "text-blue-800 dark:text-blue-300" : "text-gray-600 dark:text-gray-400"
+                                            createMode === "manual" ? "text-primary-800 dark:text-primary-300" : "text-gray-500 dark:text-gray-400"
                                         }`}
                                     >
-                                        Manual
+                                        {t("create_deck.mode_manual")}
                                     </Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
                                     onPress={() => setCreateMode("ai")}
-                                    className={`flex-1 py-3 rounded-lg items-center flex-row justify-center gap-2 ${
-                                        createMode === "ai" ? "bg-blue-800" : "border border-transparent"
+                                    className={`flex-1 min-h-[46px] rounded-md items-center flex-row justify-center gap-2 ${
+                                        createMode === "ai" ? "bg-white dark:bg-gray-900 border border-primary-300 dark:border-primary-800" : "border border-transparent"
                                     }`}
                                     activeOpacity={0.85}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_deck.a11y_mode_ai")}
+                                    accessibilityState={{ selected: createMode === "ai" }}
                                 >
                                     <Ionicons
                                         name="sparkles-outline"
                                         size={18}
-                                        color={createMode === "ai" ? "white" : "#71717a"}
+                                        color={createMode === "ai" ? (isDark ? "#B7A8C6" : "#5F4F73") : "#8E8496"}
                                     />
                                     <Text
                                         className={`font-bold text-base ${
-                                            createMode === "ai" ? "text-white" : "text-gray-600 dark:text-gray-400"
+                                            createMode === "ai" ? "text-white" : "text-gray-500 dark:text-gray-400"
                                         }`}
                                     >
-                                        Generate
+                                        {t("create_deck.mode_ai")}
                                     </Text>
                                 </TouchableOpacity>
                             </View>
 
-                            <Text className="text-blue-800 dark:text-blue-300 text-sm font-bold mb-2">Deck name</Text>
+                            <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_deck.deck_name")}</Text>
                             <TextInput
-                                className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-3 text-base text-gray-800 dark:text-white mb-4"
-                                placeholder="e.g., Anatomy, Japanese N5, Biology"
-                                placeholderTextColor="#71717a"
+                                className="bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 text-base text-gray-800 dark:text-white mb-4"
+                                placeholder={t("create_deck.deck_name_ph")}
+                                placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                 value={newDeckTitle}
                                 onChangeText={setNewDeckTitle}
+                                accessibilityLabel={t("create_deck.a11y_deck_name")}
                             />
 
                             {createMode === "ai" && (
                                 <View className="mb-2">
-                                    <View className="flex-row items-center justify-between mb-2">
-                                        <Text className="text-blue-800 dark:text-blue-300 text-sm font-bold">Instructions</Text>
-                                        <TouchableOpacity
-                                            hitSlop={6}
-                                            onPress={() => Keyboard.dismiss()}
-                                            accessibilityRole="button"
-                                            accessibilityLabel="Dismiss keyboard"
-                                            className="flex-row items-center gap-1 bg-gray-100 dark:bg-gray-800 px-2.5 py-1.5 rounded-lg min-h-[36px]"
-                                        >
-                                            <Ionicons name="checkmark-done" size={14} color={isDark ? "#60a5fa" : "#1e40af"} />
-                                            <Text className="text-xs font-bold text-blue-800 dark:text-blue-300">Done typing</Text>
-                                        </TouchableOpacity>
-                                    </View>
+                                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_deck.instructions")}</Text>
                                     <TextInput
-                                        className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-3 text-base text-gray-800 dark:text-white mb-4 min-h-[90px]"
-                                        placeholder="Enter topic or prompt to generate cards..."
-                                        placeholderTextColor="#71717a"
+                                        className="bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 text-base text-gray-800 dark:text-white mb-4 min-h-[90px]"
+                                        placeholder={t("create_deck.instructions_ph")}
+                                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                         multiline
                                         textAlignVertical="top"
                                         value={aiPrompt}
                                         onChangeText={setAiPrompt}
+                                        accessibilityLabel={t("create_deck.a11y_instructions")}
                                     />
 
-                                    <Text className="text-blue-800 dark:text-blue-300 text-sm font-bold mb-2">Number of cards (5 - 30)</Text>
-                                    <View className="flex-row items-center justify-between bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-2 mb-4">
+                                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_deck.card_count")}</Text>
+                                    <View className="flex-row items-center justify-between bg-gray-100 dark:bg-gray-800 rounded-lg p-2 mb-4">
                                         <TouchableOpacity
                                             onPress={() => updateCardCount(cardCount - 1)}
                                             accessibilityRole="button"
-                                            accessibilityLabel="Fewer cards"
+                                            accessibilityLabel={t("create_deck.a11y_fewer")}
                                             className="w-12 h-12 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg items-center justify-center"
                                         >
-                                            <Ionicons name="remove" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                            <Ionicons name="remove" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                                         </TouchableOpacity>
                                         <TextInput
                                             className="flex-1 text-center text-base font-bold text-gray-900 dark:text-white"
@@ -818,41 +796,50 @@ export default function HomeScreen() {
                                             value={cardCountInput}
                                             onChangeText={handleCardCountTextChange}
                                             onBlur={handleCardCountBlur}
+                                            accessibilityLabel={t("create_deck.a11y_card_count")}
                                         />
                                         <TouchableOpacity
                                             onPress={() => updateCardCount(cardCount + 1)}
                                             accessibilityRole="button"
-                                            accessibilityLabel="More cards"
+                                            accessibilityLabel={t("create_deck.a11y_more")}
                                             className="w-12 h-12 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg items-center justify-center"
                                         >
-                                            <Ionicons name="add" size={18} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                            <Ionicons name="add" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                                         </TouchableOpacity>
                                     </View>
 
-                                    <Text className="text-blue-800 dark:text-blue-300 text-sm font-bold mb-2">Attachment (optional)</Text>
+                                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_deck.attachment")}</Text>
                                     {attachment ? (
-                                        <View className="bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 rounded-xl p-3.5 flex-row justify-between items-center mb-4">
+                                        <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl p-3.5 flex-row justify-between items-center mb-4">
                                             <View className="flex-row items-center flex-1 pr-2">
                                                 <Ionicons
                                                     name={isPowerPointAttachment(attachment) ? "easel" : "document-text-outline"}
                                                     size={20}
-                                                    color={isDark ? "#60a5fa" : "#1e40af"}
+                                                    color={isDark ? "#B7A8C6" : "#5F4F73"}
                                                 />
-                                                <Text className="text-blue-800 dark:text-blue-300 font-bold text-base ml-2.5 flex-1" numberOfLines={1}>
+                                                <Text className="text-primary-800 dark:text-primary-300 font-bold text-base ml-2.5 flex-1" numberOfLines={1}>
                                                     {attachment.name}
                                                 </Text>
                                             </View>
-                                            <TouchableOpacity onPress={handleRemoveAttachment} className="p-1">
-                                                <Ionicons name="close-circle" size={22} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                            <TouchableOpacity
+                                                onPress={handleRemoveAttachment}
+                                                className="w-9 h-9 items-center justify-center"
+                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={t("create_deck.a11y_remove_attachment")}
+                                            >
+                                                <Ionicons name="close-circle" size={22} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                                             </TouchableOpacity>
                                         </View>
                                     ) : (
                                         <TouchableOpacity
                                             onPress={handlePickDocument}
-                                            className="bg-gray-50 dark:bg-gray-800/60 border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-3.5 flex-row items-center justify-center gap-2 mb-4"
+                                            className="bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-3.5 flex-row items-center justify-center gap-2 mb-4 min-h-[48px]"
+                                        accessibilityRole="button"
+                                        accessibilityLabel={t("create_deck.a11y_attach_file")}
                                         >
-                                            <Ionicons name="attach-outline" size={20} color="#71717a" />
-                                            <Text className="text-gray-700 dark:text-gray-300 font-bold text-base">Attach a file</Text>
+                                            <Ionicons name="attach-outline" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                            <Text className="text-gray-700 dark:text-gray-300 font-bold text-base">{t("create_deck.attach_file")}</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>
@@ -872,32 +859,31 @@ export default function HomeScreen() {
                                     disabled={creating}
                                     className="flex-1 bg-gray-100 dark:bg-gray-800 py-4 rounded-xl items-center"
                                 >
-                                    <Text className="text-gray-700 dark:text-gray-300 font-bold text-base">Cancel</Text>
+                                    <Text className="text-gray-700 dark:text-gray-300 font-bold text-base">{t("create_deck.cancel")}</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
                                     onPress={handleCreateDeck}
                                     disabled={creating}
-                                    className="flex-1 bg-blue-800 active:bg-blue-900 py-4 rounded-xl items-center flex-row justify-center gap-2"
+                                    className="flex-1 bg-primary-800 active:bg-primary-900 py-4 rounded-xl items-center flex-row justify-center gap-2"
                                     activeOpacity={0.85}
                                 >
                                     {creating ? (
                                         <View className="flex-row items-center gap-2">
                                             <ActivityIndicator color="white" size="small" />
                                             <Text className="text-white font-bold text-sm">
-                                                {creatingStatus || "Creating..."}
+                                                {creatingStatus || t("create_deck.creating")}
                                             </Text>
                                         </View>
                                     ) : (
                                         <Text className="text-white font-bold text-base">
-                                            {createMode === "ai" ? `Generate ${cardCount} cards` : "Create deck"}
+                                            {createMode === "ai" ? t("create_deck.generate_count").replace("{count}", String(cardCount)) : t("create_deck.create")}
                                         </Text>
                                     )}
                                 </TouchableOpacity>
                             </View>
                         </ScrollView>
-                    </View>
-                </KeyboardAvoidingView>
+                </SafeAreaView>
             </Modal>
 
             <Modal
@@ -928,29 +914,29 @@ export default function HomeScreen() {
                                 accessibilityLabel="Close sort options"
                                 className="w-10 h-10 -mr-2 items-center justify-center"
                             >
-                                <Ionicons name="close" size={22} color={isDark ? "#a1a1aa" : "#71717a"} />
+                                <Ionicons name="close" size={22} color={isDark ? "#B4ACBE" : "#8E8496"} />
                             </TouchableOpacity>
                         </View>
 
-                        <View className="flex-1">
-                            <ScrollView showsVerticalScrollIndicator={false} className="flex-1 mb-3" style={{ maxHeight: 320 }}>
+                        <View>
+                            <ScrollView showsVerticalScrollIndicator={false} className="mb-3" style={{ maxHeight: 320 }}>
                                 <TouchableOpacity
                                     onPress={() => selectSort(null)}
                                     className={`px-4 py-3.5 rounded-lg mb-2 flex-row justify-between items-center border ${
                                         !sortBy
-                                            ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900"
+                                            ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
                                             : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                     }`}
                                 >
                                     <Text className={`text-base font-bold ${
-                                        !sortBy ? "text-blue-800 dark:text-blue-300" : "text-gray-700 dark:text-gray-300"
+                                        !sortBy ? "text-primary-800 dark:text-primary-300" : "text-gray-700 dark:text-gray-300"
                                     }`}>
                                         No sort (default)
                                     </Text>
                                     <Ionicons
                                         name={!sortBy ? "radio-button-on" : "radio-button-off"}
                                         size={20}
-                                        color={!sortBy ? "#1e40af" : "#a1a1aa"}
+                                        color={!sortBy ? "#5F4F73" : "#B4ACBE"}
                                     />
                                 </TouchableOpacity>
                                 {Object.values(SortOption).map((option) => {
@@ -961,13 +947,13 @@ export default function HomeScreen() {
                                             onPress={() => selectSort(option)}
                                             className={`px-4 py-3.5 rounded-lg mb-2 flex-row justify-between items-center border ${
                                                 isSelected
-                                                    ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900"
+                                                    ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
                                                     : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                             }`}
                                         >
                                             <Text className={`text-base font-bold ${
                                                 isSelected
-                                                    ? "text-blue-800 dark:text-blue-300"
+                                                    ? "text-primary-800 dark:text-primary-300"
                                                     : "text-gray-700 dark:text-gray-300"
                                             }`}>
                                                 {option}
@@ -975,7 +961,7 @@ export default function HomeScreen() {
                                             <Ionicons
                                                 name={isSelected ? "radio-button-on" : "radio-button-off"}
                                                 size={20}
-                                                color={isSelected ? "#1e40af" : "#a1a1aa"}
+                                                color={isSelected ? "#5F4F73" : "#B4ACBE"}
                                             />
                                         </TouchableOpacity>
                                     );
@@ -984,7 +970,7 @@ export default function HomeScreen() {
 
                             <TouchableOpacity
                                 onPress={() => setIsSortModalVisible(false)}
-                                className="bg-blue-800 active:bg-blue-900 py-3.5 rounded-xl items-center justify-center"
+                                className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl items-center justify-center mt-1"
                                 activeOpacity={0.85}
                             >
                                 <Text className="text-white font-bold text-base">Done</Text>

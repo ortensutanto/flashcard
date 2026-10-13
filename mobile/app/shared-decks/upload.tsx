@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
     View,
     Text,
@@ -12,13 +12,24 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Deck, Card } from "../../types";
+import { useColorScheme } from "nativewind";
+import { Deck } from "../../types";
 import { getDecksLocal, setDeckPublishedDeckIdLocal } from "../../db/helpers/decks";
-import { getCardsLocal } from "../../db/helpers/cards";
+import { getCardsForDeckLocal, getDeckCardCountsLocal } from "../../db/helpers/cards";
 import { publishSharedDeck, updateSharedDeckMetadata } from "../../services/sharedDecks";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 
+const CONTENT_MAX_WIDTH = 640;
+
 interface DeckWithCardCount extends Deck {
+    cardCount: number;
+}
+
+interface PublishPayload {
+    deckId: string;
+    title: string;
+    description: string;
+    cards: { id: string; cardType: string; payload: any }[];
     cardCount: number;
 }
 
@@ -26,39 +37,46 @@ export default function UploadSharedDeckScreen() {
     const db = useSQLiteContext();
     const router = useRouter();
     const { settings, t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
 
-    const [userDecks, setUserDecks] = useState<DeckWithCardCount[]>([]);
-    const [allCards, setAllCards] = useState<Card[]>([]);
+const [userDecks, setUserDecks] = useState<DeckWithCardCount[]>([]);
     const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
     const [description, setDescription] = useState("");
     const [deckDescriptions, setDeckDescriptions] = useState<Record<string, string>>({});
     const [loadingDecks, setLoadingDecks] = useState(true);
     const [uploading, setUploading] = useState(false);
 
-    const loadUserDecks = useCallback(async () => {
+const selectedColor = isDark ? "#B7A8C6" : "#5F4F73";
+
+const loadUserDecks = useCallback(async () => {
         setLoadingDecks(true);
         try {
             const fetchedDecks = await getDecksLocal(db);
-            const fetchedCards = await getCardsLocal(db);
-            setAllCards(fetchedCards);
 
-            const decksWithCounts = fetchedDecks.map((d) => {
-                const count = fetchedCards.filter((c) => c.deckId === d.id).length;
-                return { ...d, cardCount: count };
-            });
+const counts = await getDeckCardCountsLocal(db);
 
-            setUserDecks(decksWithCounts);
-            if (decksWithCounts.length > 0) {
-                const firstDeck = decksWithCounts[0];
-                setSelectedDeckId(firstDeck.id);
-                setDescription(firstDeck.description || "");
+const decksWithCounts = fetchedDecks.map((d) => ({
+                ...d,
+                cardCount: counts[d.id] ?? 0
+            }));
 
-                const initialDescs: Record<string, string> = {};
-                for (const d of decksWithCounts) {
-                    initialDescs[d.id] = d.description || "";
-                }
-                setDeckDescriptions(initialDescs);
+setUserDecks(decksWithCounts);
+
+const initialDescs: Record<string, string> = {};
+            for (const d of decksWithCounts) {
+                initialDescs[d.id] = d.description || "";
             }
+            setDeckDescriptions(initialDescs);
+
+setSelectedDeckId((prev) => {
+                if (prev && decksWithCounts.some((d) => d.id === prev)) {
+                    return prev;
+                }
+                const firstDeck = decksWithCounts[0];
+                setDescription(firstDeck ? firstDeck.description || "" : "");
+                return firstDeck ? firstDeck.id : null;
+            });
         } catch (e) {
             console.warn("Failed to load local decks for upload:", e);
         } finally {
@@ -66,17 +84,19 @@ export default function UploadSharedDeckScreen() {
         }
     }, [db]);
 
-    useEffect(() => {
+useEffect(() => {
         loadUserDecks();
     }, [loadUserDecks]);
 
-    const handleSelectDeck = (deck: DeckWithCardCount) => {
+const selectedDeck = userDecks.find((d) => d.id === selectedDeckId) || null;
+
+const handleSelectDeck = (deck: DeckWithCardCount) => {
         setSelectedDeckId(deck.id);
         const currentDesc = deckDescriptions[deck.id] !== undefined ? deckDescriptions[deck.id] : (deck.description || "");
         setDescription(currentDesc);
     };
 
-    const handleDescriptionChange = (text: string) => {
+const handleDescriptionChange = (text: string) => {
         setDescription(text);
         if (selectedDeckId) {
             setDeckDescriptions((prev) => ({
@@ -86,30 +106,31 @@ export default function UploadSharedDeckScreen() {
         }
     };
 
-    const getPublishPayload = () => {
-        const targetDeck = userDecks.find((d) => d.id === selectedDeckId);
-        const deckCards = allCards.filter((c) => c.deckId === selectedDeckId);
+const getPublishPayload = async () => {
+        const deckCards = selectedDeckId ? await getCardsForDeckLocal(db, selectedDeckId) : [];
+        const cardCount = deckCards.length;
 
-        return {
+return {
             deckId: selectedDeckId as string,
-            title: targetDeck?.title || "",
-            description: description.trim() || `Community deck created with ${targetDeck?.cardCount ?? 0} cards.`,
+            title: selectedDeck?.title || "",
+            description: description.trim()
+                || t("shared_decks.default_description").replace("{count}", String(cardCount)),
             cards: deckCards.map((c) => ({
                 id: c.id,
                 cardType: c.cardType,
                 payload: c.payload
             })),
-            cardCount: targetDeck?.cardCount ?? 0
+            cardCount
         };
     };
 
-    const requirePublishPrerequisites = (): boolean => {
+const requirePublishPrerequisites = (): boolean => {
         if (!selectedDeckId) {
             Alert.alert(t("shared_decks.selection_required_title"), t("shared_decks.selection_required_msg"));
             return false;
         }
 
-        if (!settings.authToken) {
+if (!settings.authToken) {
             Alert.alert(
                 t("shared_decks.sign_in_required_title"),
                 t("shared_decks.sign_in_required_msg"),
@@ -121,15 +142,15 @@ export default function UploadSharedDeckScreen() {
             return false;
         }
 
-        if (getPublishPayload().cards.length === 0) {
+if ((selectedDeck?.cardCount ?? 0) === 0) {
             Alert.alert(t("shared_decks.empty_deck_title"), t("shared_decks.empty_deck_msg"));
             return false;
         }
 
-        return true;
+return true;
     };
 
-    const confirmPublished = async (deckId: string, localDeckId: string, title: string) => {
+const confirmPublished = async (deckId: string, localDeckId: string, title: string) => {
         await setDeckPublishedDeckIdLocal(db, localDeckId, deckId);
         Alert.alert(
             t("shared_decks.upload_success_title"),
@@ -138,62 +159,7 @@ export default function UploadSharedDeckScreen() {
         );
     };
 
-    const promptExistingDeck = (existingDeckId: string) => {
-        const payload = getPublishPayload();
-
-        Alert.alert(
-            t("shared_decks.duplicate_title"),
-            t("shared_decks.duplicate_msg").replace("{title}", payload.title),
-            [
-                { text: t("shared_decks.cancel"), style: "cancel" },
-                {
-                    text: t("shared_decks.duplicate_update_existing"),
-                    onPress: () => updateExistingListing(existingDeckId)
-                },
-                {
-                    text: t("shared_decks.duplicate_publish_new"),
-                    style: "destructive",
-                    onPress: () => publishListing(payload, true)
-                }
-            ]
-        );
-    };
-
-    const publishListing = async (payload: ReturnType<typeof getPublishPayload>, force: boolean) => {
-        setUploading(true);
-        try {
-            const result = await publishSharedDeck({
-                title: payload.title,
-                description: payload.description,
-                cards: payload.cards,
-                token: settings.authToken,
-                force
-            });
-
-            if (result.existingDeckId) {
-                setUploading(false);
-                promptExistingDeck(result.existingDeckId);
-                return;
-            }
-
-            if (!result.success || !result.deckId) {
-                Alert.alert(t("shared_decks.upload_failed_title"), result.error || t("shared_decks.upload_failed_msg"));
-                return;
-            }
-
-            await confirmPublished(result.deckId, payload.deckId, payload.title);
-        } catch (e: any) {
-            console.warn("Failed to publish shared deck:", e);
-            Alert.alert(t("shared_decks.upload_failed_title"), e?.message || t("shared_decks.upload_failed_msg"));
-        } finally {
-            setUploading(false);
-        }
-    };
-
-    const updateExistingListing = async (existingDeckId: string) => {
-        if (!requirePublishPrerequisites()) return;
-
-        const payload = getPublishPayload();
+const updateExistingListing = async (existingDeckId: string, payload: PublishPayload) => {
         setUploading(true);
         try {
             const result = await updateSharedDeckMetadata(
@@ -203,14 +169,14 @@ export default function UploadSharedDeckScreen() {
                 settings.authToken
             );
 
-            if (!result.success) {
+if (!result.success) {
                 Alert.alert(t("shared_decks.update_failed_title"), result.error || t("shared_decks.update_failed_msg"));
                 return;
             }
 
-            await setDeckPublishedDeckIdLocal(db, payload.deckId, existingDeckId);
+await setDeckPublishedDeckIdLocal(db, payload.deckId, existingDeckId);
 
-            Alert.alert(
+Alert.alert(
                 t("shared_decks.update_success_title"),
                 t("shared_decks.update_success_msg"),
                 [{ text: "OK", onPress: () => router.push("/shared-decks/" as any) }]
@@ -223,105 +189,178 @@ export default function UploadSharedDeckScreen() {
         }
     };
 
-    const handleUpload = () => {
-        if (!requirePublishPrerequisites()) return;
-        publishListing(getPublishPayload(), false);
+const publishListing = async (payload: PublishPayload, force: boolean) => {
+        setUploading(true);
+        try {
+            const result = await publishSharedDeck({
+                title: payload.title,
+                description: payload.description,
+                cards: payload.cards,
+                token: settings.authToken,
+                force
+            });
+
+if (result.existingDeckId) {
+                setUploading(false);
+                Alert.alert(
+                    t("shared_decks.duplicate_title"),
+                    t("shared_decks.duplicate_msg").replace("{title}", payload.title),
+                    [
+                        { text: t("shared_decks.cancel"), style: "cancel" },
+                        {
+                            text: t("shared_decks.duplicate_update_existing"),
+                            onPress: () => updateExistingListing(result.existingDeckId!, payload)
+                        },
+                        {
+                            text: t("shared_decks.duplicate_publish_new"),
+                            style: "destructive",
+                            onPress: () => publishListing(payload, true)
+                        }
+                    ]
+                );
+                return;
+            }
+
+if (!result.success || !result.deckId) {
+                Alert.alert(t("shared_decks.upload_failed_title"), result.error || t("shared_decks.upload_failed_msg"));
+                return;
+            }
+
+await confirmPublished(result.deckId, payload.deckId, payload.title);
+        } catch (e: any) {
+            console.warn("Failed to publish shared deck:", e);
+            Alert.alert(t("shared_decks.upload_failed_title"), e?.message || t("shared_decks.upload_failed_msg"));
+        } finally {
+            setUploading(false);
+        }
     };
 
-    return (
+const handleUpload = async () => {
+        if (!requirePublishPrerequisites()) return;
+
+const payload = await getPublishPayload();
+        await publishListing(payload, false);
+    };
+
+return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
-                    title: "Upload Shared Deck",
+                    title: t("shared_decks.upload_title"),
                     headerShadowVisible: false
                 }}
             />
 
-            <ScrollView className="flex-1 px-5 pt-4" contentContainerStyle={{ paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-5 shadow-xs">
-                    <Text className="text-gray-900 dark:text-white text-lg font-black mb-1">Select a Deck</Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mb-4">
-                        Choose which deck from your collection to share with the community.
+<ScrollView
+                className="flex-1"
+                contentContainerStyle={{ paddingBottom: 40 }}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+            >
+                <View className="w-full self-center px-6" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+                    <Text className="text-gray-500 dark:text-gray-400 text-base mt-4 mb-2">
+                        {t("shared_decks.select_deck")}
                     </Text>
 
-                    {loadingDecks ? (
-                        <View className="py-8 items-center">
-                            <ActivityIndicator size="large" color="#1e40af" />
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-2 font-bold">Loading your decks...</Text>
+{loadingDecks ? (
+                        <View className="items-center py-12">
+                            <ActivityIndicator size="large" color="#5F4F73" />
+                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-3">
+                                {t("shared_decks.loading_decks")}
+                            </Text>
                         </View>
                     ) : userDecks.length === 0 ? (
-                        <View className="py-8 items-center bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800">
-                            <Ionicons name="folder-open-outline" size={40} color="#94a3b8" />
-                            <Text className="text-gray-900 dark:text-white text-base font-bold mt-2">No Local Decks Found</Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-1">Create a deck first before uploading.</Text>
+                        <View className="items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl py-10 px-6">
+                            <Ionicons name="folder-open-outline" size={32} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                            <Text className="text-base font-bold text-gray-800 dark:text-gray-100 mt-3">
+                                {t("shared_decks.no_decks_title")}
+                            </Text>
+                            <Text className="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">
+                                {t("shared_decks.no_decks_msg")}
+                            </Text>
                         </View>
                     ) : (
-                        <View>
-                            {userDecks.map((deck) => {
+                        <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                            {userDecks.map((deck, index) => {
                                 const isSelected = selectedDeckId === deck.id;
-                                return (
+                                const isLast = index === userDecks.length - 1;
+
+return (
                                     <TouchableOpacity
                                         key={deck.id}
-                                        activeOpacity={0.8}
+                                        activeOpacity={0.7}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ selected: isSelected }}
+                                        accessibilityLabel={t("shared_decks.deck_row_label")
+                                            .replace("{title}", deck.title)
+                                            .replace("{cards}", String(deck.cardCount))}
                                         onPress={() => handleSelectDeck(deck)}
-                                        className={`flex-row justify-between items-center p-4 rounded-2xl border mb-2.5 ${
-                                            isSelected
-                                                ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900"
-                                                : "bg-gray-50 dark:bg-gray-950 border-gray-100 dark:border-gray-800"
+                                        className={`flex-row items-center gap-3 px-4 py-4 ${
+                                            isLast ? "" : "border-b border-gray-200 dark:border-gray-700"
                                         }`}
                                     >
-                                        <View className="flex-1 pr-3">
-                                            <Text className="text-gray-900 dark:text-white text-base font-black" numberOfLines={1}>
+                                        <View className="flex-1 pr-2">
+                                            <Text
+                                                className="text-base font-medium text-gray-800 dark:text-gray-100"
+                                                numberOfLines={2}
+                                            >
                                                 {deck.title}
                                             </Text>
-                                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mt-0.5">
-                                                {deck.cardCount} {deck.cardCount === 1 ? "card" : "cards"}
+                                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                                                {deck.cardCount === 1
+                                                    ? t("shared_decks.card_count").replace("{count}", String(deck.cardCount))
+                                                    : t("shared_decks.cards_count").replace("{count}", String(deck.cardCount))}
                                             </Text>
                                         </View>
-
                                         <Ionicons
                                             name={isSelected ? "checkmark-circle" : "ellipse-outline"}
                                             size={22}
-                                            color={isSelected ? "#1e40af" : "#cbd5e1"}
+                                            color={isSelected ? selectedColor : (isDark ? "#655C74" : "#B4ACBE")}
                                         />
                                     </TouchableOpacity>
                                 );
                             })}
                         </View>
                     )}
-                </View>
 
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
-                    <Text className="text-gray-900 dark:text-white text-lg font-black mb-1">Deck Description</Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs font-semibold mb-3">
-                        Describe what learners will gain from studying this deck.
+<Text className="text-gray-500 dark:text-gray-400 text-base mt-6 mb-2">
+                        {t("shared_decks.deck_description")}
                     </Text>
-
+                    <Text className="text-sm text-gray-500 dark:text-gray-400 mb-2">
+                        {t("shared_decks.deck_description_sub")}
+                    </Text>
                     <TextInput
                         value={description}
                         onChangeText={handleDescriptionChange}
-                        placeholder="Add deck description..."
-                        placeholderTextColor="#9CA3AF"
+                        placeholder={t("shared_decks.description_placeholder")}
+                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                        accessibilityLabel={t("shared_decks.deck_description")}
                         multiline
-                        numberOfLines={4}
-                        className="bg-gray-50 dark:bg-gray-950 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 text-sm text-gray-900 dark:text-white text-align-vertical-top min-h-[100px]"
+                        textAlignVertical="top"
+                        className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 text-base text-gray-900 dark:text-white min-h-[100px]"
                     />
-                </View>
 
-                <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={handleUpload}
-                    disabled={uploading || userDecks.length === 0}
-                    className={`py-4 rounded-2xl items-center justify-center shadow-md ${
-                        userDecks.length === 0 ? "bg-gray-300 dark:bg-gray-800" : "bg-blue-800"
-                    }`}
-                >
-                    {uploading ? (
-                        <ActivityIndicator color="white" />
-                    ) : (
-                        <Text className="text-white font-black text-base">Upload</Text>
-                    )}
-                </TouchableOpacity>
+<TouchableOpacity
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: uploading || userDecks.length === 0 }}
+                        onPress={handleUpload}
+                        disabled={uploading || userDecks.length === 0}
+                        className={`h-14 rounded-xl items-center justify-center mt-6 mb-6 ${
+                            uploading || userDecks.length === 0
+                                ? "bg-gray-300 dark:bg-gray-700"
+                                : "bg-primary-800"
+                        }`}
+                    >
+                        {uploading ? (
+                            <ActivityIndicator color="#ffffff" />
+                        ) : (
+                            <Text className="text-white font-bold text-base">
+                                {t("shared_decks.publish_button")}
+                            </Text>
+                        )}
+                    </TouchableOpacity>
+                </View>
             </ScrollView>
         </SafeAreaView>
     );

@@ -10,15 +10,13 @@ export const QnaCardView = ({ payload, showAnswer }: { payload: QnaPayload; show
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
-    // Card body is read at arm's length on a phone and sits mid-screen, so it
-    // runs larger than the app body size and centers.
-    const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark, 20, "center"), [isDark]);
+const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark, 20, "center"), [isDark]);
 
-    return (
+return (
         <View className="w-full">
             <EnrichedMarkdownText flavor="github" markdown={payload.front} markdownStyle={markdownStyle} />
 
-            {showAnswer && (
+{showAnswer && (
                 <View className="w-full mt-8">
                     <View className="h-[1px] w-full bg-gray-200 dark:bg-gray-700" />
                     <View className="mt-8">
@@ -34,9 +32,9 @@ export const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: Clo
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
-    const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark, 20, "center"), [isDark]);
+const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark, 20, "center"), [isDark]);
 
-    const displayMarkdown = useMemo(() => {
+const displayMarkdown = useMemo(() => {
         return payload.text.replace(/\{\{c(\d+)::(.*?)\}\}/g, (match, num, val) => {
             if (parseInt(num, 10) === activeIdx) {
                 return showAnswer ? `**${val}**` : "**[...]**";
@@ -45,7 +43,7 @@ export const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: Clo
         });
     }, [payload.text, activeIdx, showAnswer]);
 
-    return (
+return (
         <View className="w-full">
             <EnrichedMarkdownText flavor="github" markdown={displayMarkdown} markdownStyle={markdownStyle} />
         </View>
@@ -55,7 +53,7 @@ export const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: Clo
 export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { payload: ImageOcclusionPayload; activeIdx: number; showAnswer: boolean }) => {
     const aspectRatio = payload.imageWidth / payload.imageHeight;
 
-    return (
+return (
         <View className="flex-1 w-full justify-center items-center">
             <View style={{ width: "100%", aspectRatio }} className="bg-black rounded-xl overflow-hidden relative border border-gray-200 dark:border-gray-700">
                 <Image
@@ -73,20 +71,20 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
                         {payload.boxes.map((box, idx) => {
                             const isQuestioned = idx === activeIdx;
 
-                            let boxFill = "rgba(234, 179, 8, 1.0)";
+let boxFill = "rgba(234, 179, 8, 1.0)";
                             let boxStroke = "#eab308";
 
-                            if (isQuestioned) {
+if (isQuestioned) {
                                 if (showAnswer) {
                                     boxFill = "rgba(16, 185, 129, 0.3)";
-                                    boxStroke = "#10b981";
+                                    boxStroke = "#73628A";
                                 } else {
                                     boxFill = "rgba(239, 68, 68, 1.0)";
                                     boxStroke = "#ef4444";
                                 }
                             }
 
-                            if (box.width > 0 && box.height > 0) {
+if (box.width > 0 && box.height > 0) {
                                 return (
                                     <Rect
                                         key={box.id}
@@ -101,7 +99,7 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
                                 );
                             }
 
-                            if (box.label && box.label.includes(",")) {
+if (box.label && box.label.includes(",")) {
                                 return (
                                     <Polygon
                                         key={box.id}

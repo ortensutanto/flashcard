@@ -36,18 +36,18 @@ export const SyncButton: React.FC = () => {
         transform: [{ rotate: `${rotation.value}deg` }]
     }));
 
-    let iconColor = "#a1a1aa";
+    let iconColor = "#B4ACBE";
     if (isSignedIn) {
         if (syncState === "syncing") {
-            iconColor = "#2563eb";
+            iconColor = "#73628A";
         } else if (syncState === "error") {
             iconColor = "#f43f5e";
         } else if (pendingCounts.total > 0) {
             iconColor = "#f59e0b";
         } else if (cloudUpdatesCount > 0) {
-            iconColor = "#3b82f6";
+            iconColor = "#73628A";
         } else {
-            iconColor = "#71717a";
+            iconColor = "#8E8496";
         }
     }
 
@@ -92,7 +92,7 @@ export const SyncButton: React.FC = () => {
                         </Text>
                     </View>
                 ) : cloudUpdatesCount > 0 ? (
-                    <View className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-blue-500 rounded-full border-2 border-white dark:border-gray-900" />
+                    <View className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-primary-500 rounded-full border-2 border-white dark:border-gray-900" />
                 ) : syncState === "error" ? (
                     <View className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-rose-500 rounded-full border-2 border-white dark:border-gray-900" />
                 ) : null

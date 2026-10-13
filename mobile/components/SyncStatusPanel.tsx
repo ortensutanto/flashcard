@@ -48,7 +48,7 @@ export const SyncStatusPanel: React.FC = () => {
     };
 
     const isSyncing = syncState === "syncing";
-    const mutedIcon = isDark ? "#a1a1aa" : "#71717a";
+    const mutedIcon = isDark ? "#B4ACBE" : "#8E8496";
 
     const rows = [
         { key: "cards", icon: "copy-outline" as const, label: t("sync_panel.cards"), pending: pendingCounts.cards },
@@ -88,7 +88,7 @@ export const SyncStatusPanel: React.FC = () => {
                     >
                         <View className="pb-4 border-b border-gray-200 dark:border-gray-700 mb-4">
                             <View className="flex-row items-center gap-2">
-                                <Ionicons name="cloud-done-outline" size={20} color={isDark ? "#60a5fa" : "#1e40af"} />
+                                <Ionicons name="cloud-done-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                                 <Text className="text-gray-800 dark:text-gray-100 font-bold text-lg">
                                     {t("sync.sync_status")}
                                 </Text>
@@ -115,7 +115,7 @@ export const SyncStatusPanel: React.FC = () => {
                                             {t("sync_panel.pending").replace("{count}", String(row.pending))}
                                         </Text>
                                     ) : (
-                                        <Text className="text-emerald-700 dark:text-emerald-400 font-medium text-base">
+                                        <Text className="text-primary-700 dark:text-primary-400 font-medium text-base">
                                             {t("sync_panel.up_to_date")}
                                         </Text>
                                     )}
@@ -124,9 +124,9 @@ export const SyncStatusPanel: React.FC = () => {
                         </View>
 
                         {cloudUpdatesCount > 0 && (
-                            <View className="bg-blue-50 dark:bg-blue-950/60 p-3.5 rounded-xl border border-blue-200 dark:border-blue-900 mb-4 flex-row justify-between items-center gap-3">
+                            <View className="bg-primary-50 dark:bg-primary-950/60 p-3.5 rounded-xl border border-primary-200 dark:border-primary-900 mb-4 flex-row justify-between items-center gap-3">
                                 <View className="flex-row items-center gap-2 flex-1">
-                                    <Text className="text-blue-800 dark:text-blue-300 font-bold text-base flex-1">
+                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-base flex-1">
                                         {t("sync_panel.updates_available")}
                                     </Text>
                                 </View>
@@ -137,7 +137,7 @@ export const SyncStatusPanel: React.FC = () => {
                                     accessibilityRole="button"
                                     accessibilityState={{ disabled: isSyncing }}
                                     className={`h-11 px-4 rounded-lg items-center justify-center ${
-                                        isSyncing ? "bg-gray-100 dark:bg-gray-800" : "bg-blue-800"
+                                        isSyncing ? "bg-gray-100 dark:bg-gray-800" : "bg-primary-800"
                                     }`}
                                 >
                                     <Text
@@ -168,7 +168,7 @@ export const SyncStatusPanel: React.FC = () => {
                                 accessibilityRole="button"
                                 accessibilityState={{ disabled: isSyncing }}
                                 className={`h-14 rounded-xl items-center justify-center flex-row gap-2 ${
-                                    isSyncing ? "bg-gray-100 dark:bg-gray-800" : "bg-blue-800"
+                                    isSyncing ? "bg-gray-100 dark:bg-gray-800" : "bg-primary-800"
                                 }`}
                             >
                                 {isSyncing ? (
@@ -193,7 +193,7 @@ export const SyncStatusPanel: React.FC = () => {
                                 }}
                                 activeOpacity={0.85}
                                 accessibilityRole="button"
-                                className="h-14 bg-blue-800 rounded-xl items-center justify-center"
+                                className="h-14 bg-primary-800 rounded-xl items-center justify-center"
                             >
                                 <Text className="text-white font-bold text-base">{t("sync_panel.sign_in")}</Text>
                             </TouchableOpacity>

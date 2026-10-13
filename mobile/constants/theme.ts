@@ -1,69 +1,108 @@
 export const palette = {
-    // Canvas & Surfaces
-    canvas: {
-        light: "#fafafa", // zinc-50
-        dark: "#09090b"   // zinc-950
+
+canvas: {
+        light: "#F8F0FB",
+        dark: "#0B0A0C"
     },
     surface: {
         light: "#ffffff",
-        dark: "#18181b"   // zinc-900
+        dark: "#2B272E"
     },
     surfaceSubtle: {
-        light: "#f4f4f5", // zinc-100
-        dark: "#27272a"   // zinc-800
+        light: "#EDE9F4",
+        dark: "#332E36"
     },
     border: {
-        light: "#e4e4e7", // zinc-200
-        dark: "#27272a"   // zinc-800
+        light: "#E0D8E8",
+        dark: "#3E3842"
     },
 
-    // Typography
-    text: {
+text: {
         primary: {
-            light: "#18181b", // zinc-900
-            dark: "#fafafa"   // zinc-50
+            light: "#0F0014",
+            dark: "#F8F0FB"
         },
         secondary: {
-            light: "#52525b", // zinc-600
-            dark: "#a1a1aa"   // zinc-400
+            light: "#655C74",
+            dark: "#C6BED0"
         },
         muted: {
-            light: "#a1a1aa", // zinc-400
-            dark: "#71717a"   // zinc-500
+            light: "#9A90A8",
+            dark: "#8E8496"
         }
     },
 
-    // Brand & Interactive
-    primary: {
-        default: "#2563eb", // blue-600
-        dark: "#3b82f6",    // blue-500
-        soft: "#eff6ff",    // blue-50
-        softDark: "#172554" // blue-950
+primary: {
+        default: "#73628A",
+        dark: "#B7A8C6",
+        soft: "#E4DEF2",
+        softDark: "#261D2E"
     },
 
-    // Accents & State
-    success: {
-        light: "#16a34a", // green-600
-        dark: "#4ade80"   // green-400
+accent: {
+        light: "#313D5A",
+        dark: "#CBC5EA"
+    },
+    accentSoft: {
+        light: "#E4DEF2",
+        dark: "#382C44"
+    },
+
+teal: {
+        light: "#4A7080",
+        dark: "#5E8A99"
+    },
+    lavender: {
+        light: "#CBC5EA",
+        dark: "#73628A"
+    },
+    neutral: {
+        light: "#EAEAEA",
+        dark: "#3A3438"
+    },
+    green: {
+        light: "#4E7D5F",
+        dark: "#9CC9AA"
+    },
+
+    // Solid "Good" grade fill. It carries a white label at 700 weight, so the
+    // dark value steps down from the palette green to keep that label legible.
+    gradeGood: {
+        light: "#4E7D5F",
+        dark: "#3E6B50"
+    },
+
+heatmap: {
+        light: ["#EAEAEA", "#CBC5EA", "#9684AC", "#73628A", "#4E7D5F"],
+        dark: ["#332E36", "#3D3740", "#5F5468", "#9684AC", "#9CC9AA"]
+    },
+
+maturity: {
+        new: { light: "#73628A", dark: "#9684AC" },
+        learning: { light: "#CBC5EA", dark: "#A79BC4" },
+        young: { light: "#313D5A", dark: "#B7A8C6" },
+        mature: { light: "#4E7D5F", dark: "#9CC9AA" }
+    },
+
+success: {
+        light: "#4E7D5F",
+        dark: "#9CC9AA"
     },
     warning: {
-        light: "#ea580c", // orange-600
-        dark: "#fb923c"   // orange-400
+        light: "#ea580c",
+        dark: "#fb923c"
     },
     danger: {
-        light: "#dc2626", // red-600
-        dark: "#f87171"   // red-400
+        light: "#dc2626",
+        dark: "#f87171"
     }
 } as const;
 
-// Markdown body type. Defaults to the app body size (17px) and left alignment;
-// the study card passes a larger size and centered text because card content is
-// read at arm's length and sits mid-screen.
 export const getMarkdownThemeStyle = (isDark: boolean, bodySize = 17, align: "left" | "center" = "left") => {
     const primary = isDark ? palette.text.primary.dark : palette.text.primary.light;
     const secondary = isDark ? palette.text.secondary.dark : palette.text.secondary.light;
 
-    const body = {
+const body = {
         fontSize: bodySize,
         lineHeight: Math.round(bodySize * 1.55),
         textAlign: align
@@ -74,7 +113,7 @@ export const getMarkdownThemeStyle = (isDark: boolean, bodySize = 17, align: "le
         fontWeight: "700"
     });
 
-    return {
+return {
         paragraph: { ...body, color: primary },
         h1: { ...heading(1.7), color: primary },
         h2: { ...heading(1.5), color: primary },

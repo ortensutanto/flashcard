@@ -80,11 +80,30 @@ async function resolveFileContent(file: any): Promise<ResolvedFileContent> {
 }
 
 
-export async function generateQnA(userPrompt: string, file?: any) {
+export async function generateQnA(userPrompt: string, file?: any, count = 1) {
     try {
         const content: ContentListUnion = [];
         // const prompt = "Create a question and answer card in the format 'Front: {Question} Back: {Answer}' based on the following prompt" + userPrompt;
-        const systemPrompt = `You are a strict JSON generation API. Your task is to create a question and answer card based on the user prompt provided below.
+        const cardCount = Math.max(1, Math.min(20, Math.floor(count) || 1));
+        const systemPrompt = cardCount > 1
+            ? `You are a strict JSON generation API. Your task is to create exactly ${cardCount} distinct question and answer cards based on the user prompt provided below.
+
+    ### Output Format Rules:
+    1. Respond ONLY with a valid, raw JSON object. 
+    2. Do NOT wrap the JSON in markdown code blocks (e.g., do NOT use \`\`\`json or \`\`\`).
+    3. Once again DO NOT I repeat DO NOT surround the JSON with backticks. DO NOT wrap it in markdown. PAY ATTENTION DO NOT WRAP IN MARKDOWN
+    4. Do NOT include any conversational text, explanations, or notes.
+    5. The JSON must exactly match this schema:
+    {
+    "cards": [
+    { "front": "The question or prompt for the front of the card", "back": "The answer or explanation for the back of the card" }
+    ]
+    }
+    6. The "cards" array MUST contain exactly ${cardCount} items, each covering a different fact or concept.
+
+    ### Input Prompt:
+    `
+            : `You are a strict JSON generation API. Your task is to create a question and answer card based on the user prompt provided below.
 
     ### Output Format Rules:
     1. Respond ONLY with a valid, raw JSON object. 
@@ -98,7 +117,7 @@ export async function generateQnA(userPrompt: string, file?: any) {
     }
 
     ### Input Prompt:
-    `
+    `;
 
         const prompt = systemPrompt + userPrompt;
         content.push(prompt);

@@ -84,16 +84,8 @@ export async function saveCardLocal(db: SQLiteDatabase, input: CreateCardInput):
     };
 }
 
-export async function getCardsLocal(db: SQLiteDatabase): Promise<Card[]> {
-    const rows = await db.getAllAsync<any>(
-        "SELECT c.*, n.deck_id, n.card_type, n.payload, n.tags " +
-        "FROM cards c " +
-        "JOIN notes n ON c.note_id = n.id " +
-        "WHERE c.is_deleted = 0 AND n.is_deleted = 0 " +
-        "ORDER BY c.updated_at DESC"
-    );
-
-    return rows.map((row) => ({
+function mapCardRow(row: any): Card {
+    return {
         id: row.id,
         noteId: row.note_id,
         deckId: row.deck_id,
@@ -112,7 +104,60 @@ export async function getCardsLocal(db: SQLiteDatabase): Promise<Card[]> {
         lastReview: row.last_review ? new Date(row.last_review) : undefined,
         updatedAt: new Date(row.updated_at),
         isDeleted: row.is_deleted === 1,
-    }));
+    };
+}
+
+export async function getCardsLocal(db: SQLiteDatabase): Promise<Card[]> {
+    const rows = await db.getAllAsync<any>(
+        "SELECT c.*, n.deck_id, n.card_type, n.payload, n.tags " +
+        "FROM cards c " +
+        "JOIN notes n ON c.note_id = n.id " +
+        "WHERE c.is_deleted = 0 AND n.is_deleted = 0 " +
+        "ORDER BY c.updated_at DESC"
+    );
+
+    return rows.map(mapCardRow);
+}
+
+export async function getCardByIdLocal(db: SQLiteDatabase, cardId: string): Promise<Card | undefined> {
+    const rows = await db.getAllAsync<any>(
+        "SELECT c.*, n.deck_id, n.card_type, n.payload, n.tags " +
+        "FROM cards c " +
+        "JOIN notes n ON c.note_id = n.id " +
+        "WHERE c.id = ? AND c.is_deleted = 0 AND n.is_deleted = 0",
+        [cardId]
+    );
+
+    return rows.length ? mapCardRow(rows[0]) : undefined;
+}
+
+export async function getCardsForDeckLocal(db: SQLiteDatabase, deckId: string): Promise<Card[]> {
+    const rows = await db.getAllAsync<any>(
+        "SELECT c.*, n.deck_id, n.card_type, n.payload, n.tags " +
+        "FROM cards c " +
+        "JOIN notes n ON c.note_id = n.id " +
+        "WHERE c.is_deleted = 0 AND n.is_deleted = 0 AND n.deck_id = ? " +
+        "ORDER BY c.updated_at DESC",
+        [deckId]
+    );
+
+    return rows.map(mapCardRow);
+}
+
+export async function getDeckCardCountsLocal(db: SQLiteDatabase): Promise<Record<string, number>> {
+    const rows = await db.getAllAsync<any>(
+        "SELECT n.deck_id AS deck_id, COUNT(c.id) AS card_count " +
+        "FROM notes n " +
+        "JOIN cards c ON c.note_id = n.id " +
+        "WHERE c.is_deleted = 0 AND n.is_deleted = 0 " +
+        "GROUP BY n.deck_id"
+    );
+
+    const counts: Record<string, number> = {};
+    for (const row of rows) {
+        counts[row.deck_id] = row.card_count;
+    }
+    return counts;
 }
 
 export async function deleteCardLocal(db: SQLiteDatabase, cardId: string): Promise<void> {

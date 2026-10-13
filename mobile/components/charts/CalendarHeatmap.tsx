@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity } from "react-native";
 import Svg, { Rect, Text as SvgText, G } from "react-native-svg";
+import { Ionicons } from "@expo/vector-icons";
 import { useColorScheme } from "nativewind";
+import { palette } from "../../constants/theme";
 import { HeatmapDay } from "../../db/helpers/user-stats";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 
@@ -11,24 +13,7 @@ interface CalendarHeatmapProps {
     longestStreak?: number;
 }
 
-const HEATMAP_COLOR_TIERS_LIGHT = [
-    "#ebedf0",
-    "#9be9a8",
-    "#40c463",
-    "#30a14e",
-    "#216e39"
-];
-
-const HEATMAP_COLOR_TIERS_DARK = [
-    "#1e293b",
-    "#065f46",
-    "#059669",
-    "#10b981",
-    "#34d399"
-];
-
-const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const DAY_LABELS = ["Mon", "Wed", "Fri"];
+const SUNDAY_ANCHOR = new Date(2024, 0, 7);
 
 export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     days,
@@ -36,16 +21,19 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     longestStreak = 0
 }) => {
     const { colorScheme } = useColorScheme();
-    const { t } = useAppSettings();
+    const { t, settings } = useAppSettings();
     const isDark = colorScheme === "dark";
-    const tiers = isDark ? HEATMAP_COLOR_TIERS_DARK : HEATMAP_COLOR_TIERS_LIGHT;
+    const localeTag = settings.language === "id" ? "id-ID" : "en-US";
+    const tiers = isDark ? palette.heatmap.dark : palette.heatmap.light;
     const [selectedDay, setSelectedDay] = useState<HeatmapDay | null>(null);
+    const scrollRef = useRef<ScrollView>(null);
+    const [viewportWidth, setViewportWidth] = useState(0);
 
-    const cellSize = 11;
-    const cellGap = 3;
-    const labelOffsetX = 28;
+    const cellSize = 14;
+    const cellGap = 4;
+    const labelOffsetX = 30;
     const labelOffsetY = 18;
-    const labelColor = isDark ? "#a1a1aa" : "#71717a";
+    const labelColor = isDark ? palette.text.muted.dark : palette.text.muted.light;
     const weekCount = 53;
 
     const gridWidth = labelOffsetX + weekCount * (cellSize + cellGap);
@@ -75,12 +63,12 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             weeks[weekIdx].push(day);
         }
 
-        const [y, m, d] = day.dateStr.split("-").map(Number);
+        const [, m] = day.dateStr.split("-").map(Number);
         if (m !== lastMonth) {
             lastMonth = m;
             const posX = labelOffsetX + weekIdx * (cellSize + cellGap);
             monthHeaders.push({
-                label: MONTH_NAMES[m - 1],
+                label: new Date(2000, m - 1, 1).toLocaleDateString(localeTag, { month: "short" }),
                 x: posX
             });
         }
@@ -89,12 +77,25 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     const pctActive = ((activeDaysCount / 365) * 100).toFixed(1);
     const dailyAvg = (totalReviews / 365).toFixed(1);
 
-    const handleSelectDay = (day: HeatmapDay) => {
-        setSelectedDay(day);
+    const weekdayLabel = (row: number) =>
+        new Date(SUNDAY_ANCHOR.getTime() + row * 86400000)
+            .toLocaleDateString(localeTag, { weekday: "short" });
+
+    const dayLabel = (day: HeatmapDay) =>
+        new Date(
+            Number(day.dateStr.slice(0, 4)),
+            Number(day.dateStr.slice(5, 7)) - 1,
+            Number(day.dateStr.slice(8, 10))
+        ).toLocaleDateString(localeTag, { day: "numeric", month: "long" });
+
+    const canScroll = viewportWidth > 0 && gridWidth > viewportWidth;
+
+    const scrollToNow = () => {
+        scrollRef.current?.scrollTo({ x: gridWidth, animated: false });
     };
 
     return (
-        <View className="bg-white dark:bg-gray-900 p-5 rounded-2xl border border-gray-200 dark:border-gray-700 mb-6">
+        <View className="bg-white dark:bg-gray-900 p-5 rounded-xl border border-gray-200 dark:border-gray-600 mb-6">
             <View className="flex-row justify-between items-center mb-3">
                 <Text className="text-gray-700 dark:text-gray-300 font-bold text-sm">
                     {t("stats.review_heatmap")}
@@ -105,15 +106,18 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             </View>
 
             <View className="flex-row items-center gap-1.5 mb-4">
-                <Text className="text-[10px] text-gray-500 dark:text-gray-400 font-bold">{t("stats.less")}</Text>
+                <Text className="text-[11px] text-gray-500 dark:text-gray-400">{t("stats.less")}</Text>
                 {tiers.map((color, idx) => (
                     <View
                         key={idx}
                         style={{ backgroundColor: color }}
-                        className="w-2.5 h-2.5 rounded-xs border border-gray-200/40 dark:border-gray-700/40"
+                        className="w-3 h-3 rounded-xs"
                     />
                 ))}
-                <Text className="text-[10px] text-gray-500 dark:text-gray-400 font-bold">{t("stats.more")}</Text>
+                <Text className="text-[11px] text-gray-500 dark:text-gray-400">{t("stats.more")}</Text>
+                <Text className="text-[11px] text-gray-400 dark:text-gray-500 ml-1">
+                    {t("stats.heatmap_scale")}
+                </Text>
             </View>
 
             <View className="mb-4">
@@ -135,78 +139,106 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                 </View>
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <Svg width={gridWidth} height={gridHeight}>
-                    <G>
-                        {monthHeaders.map((m, idx) => (
-                            <SvgText
-                                key={idx}
-                                x={m.x}
-                                y={12}
-                                fontSize="9"
-                                fontWeight="bold"
-                                fill={labelColor}
-                            >
-                                {m.label}
-                            </SvgText>
-                        ))}
-                    </G>
+            {canScroll ? (
+                <Text className="text-[11px] text-gray-400 dark:text-gray-500 mb-1.5">
+                    {t("stats.heatmap_scroll_hint")}
+                </Text>
+            ) : null}
 
-                    <G>
-                        <SvgText x={4} y={labelOffsetY + 1 * (cellSize + cellGap) + 9} fontSize="8" fontWeight="bold" fill={labelColor}>
-                            Mon
-                        </SvgText>
-                        <SvgText x={4} y={labelOffsetY + 3 * (cellSize + cellGap) + 9} fontSize="8" fontWeight="bold" fill={labelColor}>
-                            Wed
-                        </SvgText>
-                        <SvgText x={4} y={labelOffsetY + 5 * (cellSize + cellGap) + 9} fontSize="8" fontWeight="bold" fill={labelColor}>
-                            Fri
-                        </SvgText>
-                    </G>
+            <View onLayout={(e) => setViewportWidth(e.nativeEvent.layout.width)}>
+                <ScrollView
+                    ref={scrollRef}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    onContentSizeChange={scrollToNow}
+                    contentContainerStyle={{ minWidth: gridWidth }}
+                >
+                    <Svg width={gridWidth} height={gridHeight}>
+                        <G>
+                            {monthHeaders.map((m, idx) => (
+                                <SvgText
+                                    key={idx}
+                                    x={m.x}
+                                    y={12}
+                                    fontSize="10"
+                                    fontWeight="bold"
+                                    fill={labelColor}
+                                >
+                                    {m.label}
+                                </SvgText>
+                            ))}
+                        </G>
 
-                    <G>
-                        {weeks.map((week, wIdx) => {
-                            const x = labelOffsetX + wIdx * (cellSize + cellGap);
-                            return week.map((day, dIdx) => {
-                                const y = labelOffsetY + dIdx * (cellSize + cellGap);
-                                const fillColor = tiers[day.intensityTier] || tiers[0];
-                                const isSelected = selectedDay?.dateStr === day.dateStr;
+                        <G>
+                            {[1, 3, 5].map((row) => (
+                                <SvgText
+                                    key={row}
+                                    x={4}
+                                    y={labelOffsetY + row * (cellSize + cellGap) + 11}
+                                    fontSize="10"
+                                    fontWeight="bold"
+                                    fill={labelColor}
+                                >
+                                    {weekdayLabel(row)}
+                                </SvgText>
+                            ))}
+                        </G>
 
-                                return (
-                                    <Rect
-                                        key={`${wIdx}-${dIdx}`}
-                                        x={x}
-                                        y={y}
-                                        width={cellSize}
-                                        height={cellSize}
-                                        rx={2.5}
-                                        ry={2.5}
-                                        fill={fillColor}
-                                        stroke={isSelected ? (isDark ? "#60a5fa" : "#2563eb") : (isDark ? "#18181b" : "#ffffff")}
-                                        strokeWidth={isSelected ? 1.5 : 0.5}
-                                        onPress={() => handleSelectDay(day)}
-                                    />
-                                );
-                            });
-                        })}
-                    </G>
-                </Svg>
-            </ScrollView>
+                        <G>
+                            {weeks.map((week, wIdx) => {
+                                const x = labelOffsetX + wIdx * (cellSize + cellGap);
+                                return week.map((day, dIdx) => {
+                                    const y = labelOffsetY + dIdx * (cellSize + cellGap);
+                                    const fillColor = tiers[day.intensityTier] || tiers[0];
+                                    const isSelected = selectedDay?.dateStr === day.dateStr;
+
+                                    return (
+                                        <Rect
+                                            key={`${wIdx}-${dIdx}`}
+                                            x={x}
+                                            y={y}
+                                            width={cellSize}
+                                            height={cellSize}
+                                            rx={3}
+                                            ry={3}
+                                            fill={fillColor}
+                                            stroke={isSelected ? (isDark ? palette.primary.dark : palette.primary.default) : "none"}
+                                            strokeWidth={isSelected ? 2 : 0}
+                                            accessibilityLabel={`${dayLabel(day)} — ${t("stats.cards_reviewed").replace("{count}", String(day.count))}`}
+                                            onPress={() => setSelectedDay(day)}
+                                        />
+                                    );
+                                });
+                            })}
+                        </G>
+                    </Svg>
+                </ScrollView>
+            </View>
 
             {selectedDay && (
-                <View className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700 flex-row justify-between items-center bg-blue-50 dark:bg-blue-950/60 p-3 rounded-2xl border-blue-100 dark:border-blue-900 border">
-                    <View>
-                        <Text className="text-blue-950 dark:text-blue-200 font-bold text-xs">
-                            {selectedDay.dateStr}
+                <View className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-600 flex-row justify-between items-center">
+                    <View className="flex-1 pr-3">
+                        <Text className="text-gray-700 dark:text-gray-300 font-bold text-base">
+                            {dayLabel(selectedDay)}
                         </Text>
-                        <Text className="text-blue-800 dark:text-blue-300 text-xs font-semibold">
+                        <Text className="text-gray-500 dark:text-gray-400 text-base mt-0.5">
                             {selectedDay.count === 0
-                                ? "No reviews recorded on this day"
-                                : `${selectedDay.count} cards reviewed`}
+                                ? t("stats.no_reviews_day")
+                                : t("stats.cards_reviewed").replace("{count}", String(selectedDay.count))}
                         </Text>
                     </View>
-                    <TouchableOpacity onPress={() => setSelectedDay(null)} className="p-1">
-                        <Text className="text-gray-500 dark:text-gray-400 font-bold text-xs">✕</Text>
+                    <TouchableOpacity
+                        onPress={() => setSelectedDay(null)}
+                        className="w-11 h-11 items-center justify-center"
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("stats.close")}
+                    >
+                        <Ionicons
+                            name="close"
+                            size={20}
+                            color={isDark ? palette.text.muted.dark : palette.text.muted.light}
+                        />
                     </TouchableOpacity>
                 </View>
             )}

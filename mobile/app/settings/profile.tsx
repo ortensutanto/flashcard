@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
+import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { updateProfileApi } from "../../services/auth";
@@ -17,6 +18,8 @@ import { updateProfileApi } from "../../services/auth";
 export default function ProfileSettingsScreen() {
     const router = useRouter();
     const { settings, updateSettings, logout, t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
 
     const isSignedIn = Boolean(settings.authToken);
 
@@ -87,6 +90,11 @@ export default function ProfileSettingsScreen() {
         ]);
     };
 
+    const fieldClass =
+        "bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3 flex-row items-center";
+    const labelClass = "text-primary-900 dark:text-primary-400 text-base font-bold mb-2";
+    const fieldIconColor = isDark ? "#B4ACBE" : "#8E8496";
+
     return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
@@ -96,28 +104,38 @@ export default function ProfileSettingsScreen() {
                 }}
             />
 
-            <ScrollView className="flex-1 px-5 pt-4" showsVerticalScrollIndicator={false}>
+            <ScrollView
+                className="flex-1 px-6 pt-6"
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+            >
                 {!isSignedIn ? (
-                    <View className="bg-blue-50 dark:bg-blue-950/60 p-6 rounded-3xl border border-blue-200 dark:border-blue-900 mb-6 items-center">
-                        <Ionicons name="person-circle" size={48} color="#1e40af" />
-                        <Text className="text-gray-900 dark:text-white text-xl font-black mt-2 text-center">
+                    <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 mb-5">
+                        <Ionicons name="person-circle-outline" size={32} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                        <Text className="text-lg font-bold text-gray-800 dark:text-gray-100 mt-3">
                             {t("profile.guest_account")}
                         </Text>
-                        <Text className="text-gray-500 dark:text-gray-400 text-xs font-semibold text-center mt-1 mb-5">
+                        <Text className="text-base text-gray-500 dark:text-gray-400 mt-1 mb-5">
                             {t("profile.guest_sub")}
                         </Text>
-                        <View className="flex-row gap-3 w-full">
+                        <View className="flex-row gap-3">
                             <TouchableOpacity
+                                activeOpacity={0.85}
+                                accessibilityRole="button"
                                 onPress={() => router.push("/login" as any)}
-                                className="flex-1 bg-blue-800 py-3 rounded-2xl items-center justify-center"
+                                className="flex-1 h-12 items-center justify-center rounded-xl bg-primary-800"
                             >
-                                <Text className="text-white font-extrabold text-sm">{t("profile.sign_in")}</Text>
+                                <Text className="text-white font-bold text-base">{t("profile.sign_in")}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
+                                activeOpacity={0.85}
+                                accessibilityRole="button"
                                 onPress={() => router.push("/register" as any)}
-                                className="flex-1 bg-white dark:bg-gray-900 border border-blue-200 dark:border-blue-800 py-3 rounded-2xl items-center justify-center"
+                                className="flex-1 h-12 items-center justify-center rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
                             >
-                                <Text className="text-blue-900 dark:text-blue-300 font-extrabold text-sm">{t("profile.register")}</Text>
+                                <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
+                                    {t("profile.register")}
+                                </Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -125,69 +143,66 @@ export default function ProfileSettingsScreen() {
 
                 {isSignedIn ? (
                     <>
-                        <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-5 shadow-xs">
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                                {t("profile.username")}
-                            </Text>
-                            <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3 flex-row items-center mb-4">
-                                <Ionicons name="person-outline" size={18} color="#64748b" />
+                        <View className="mb-4">
+                            <Text className={labelClass}>{t("profile.username")}</Text>
+                            <View className={fieldClass}>
                                 <TextInput
-                                    className="flex-1 text-base text-gray-900 dark:text-white ml-2 p-0"
+                                    className="flex-1 text-base text-gray-900 dark:text-white p-0"
                                     value={usernameInput}
                                     onChangeText={setUsernameInput}
                                     placeholder={t("profile.username_placeholder")}
-                                    placeholderTextColor="#9CA3AF"
+                                    placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                 />
                             </View>
+                        </View>
 
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs font-bold uppercase tracking-wider mb-2">
-                                {t("profile.email")}
-                            </Text>
-                            <View className="bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-100 dark:border-gray-800 px-4 py-3 flex-row items-center">
-                                <Ionicons name="mail-outline" size={18} color="#64748b" />
+                        <View className="mb-5">
+                            <Text className={labelClass}>{t("profile.email")}</Text>
+                            <View className={fieldClass}>
                                 <TextInput
-                                    className="flex-1 text-base text-gray-900 dark:text-white ml-2 p-0"
+                                    className="flex-1 text-base text-gray-900 dark:text-white p-0"
                                     value={emailInput}
                                     onChangeText={setEmailInput}
                                     keyboardType="email-address"
                                     autoCapitalize="none"
                                     placeholder={t("profile.email_placeholder")}
-                                    placeholderTextColor="#9CA3AF"
+                                    placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                 />
                             </View>
                         </View>
 
                         <TouchableOpacity
-                            activeOpacity={0.8}
+                            activeOpacity={0.7}
+                            accessibilityRole="button"
                             onPress={() => router.push("/settings/change-password" as any)}
-                            className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs flex-row justify-between items-center"
+                            className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 mb-5 flex-row items-center gap-3.5 px-4 py-4"
                         >
-                            <View className="flex-row items-center gap-3">
-                                <View className="bg-amber-50 dark:bg-amber-950/60 p-2.5 rounded-2xl border border-amber-100 dark:border-amber-900">
-                                    <Ionicons name="key-outline" size={20} color="#f59e0b" />
-                                </View>
-                                <View>
-                                    <Text className="text-gray-900 dark:text-white text-sm font-black">
-                                        {t("profile.change_password")}
-                                    </Text>
-                                    <Text className="text-gray-400 dark:text-gray-500 text-xs">
-                                        {t("profile.change_password_sub")}
-                                    </Text>
-                                </View>
+                            <Ionicons name="key-outline" size={20} color={fieldIconColor} />
+                            <View className="flex-1 pr-2">
+                                <Text className="text-base text-gray-800 dark:text-gray-100 font-medium">
+                                    {t("profile.change_password")}
+                                </Text>
+                                <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                                    {t("profile.change_password_sub")}
+                                </Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
+                            <Ionicons name="chevron-forward" size={18} color="#B4ACBE" />
                         </TouchableOpacity>
 
                         <TouchableOpacity
                             onPress={handleSave}
                             disabled={isSaving}
                             activeOpacity={0.85}
-                            className="bg-blue-800 py-4 rounded-2xl items-center justify-center shadow-md mb-4"
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: isSaving }}
+                            className={`h-12 rounded-xl items-center justify-center mb-3 ${
+                                isSaving ? "bg-gray-300 dark:bg-gray-700" : "bg-primary-800"
+                            }`}
                         >
                             {isSaving ? (
                                 <ActivityIndicator color="#ffffff" size="small" />
                             ) : (
-                                <Text className="text-white font-extrabold text-base">
+                                <Text className="text-white font-bold text-base">
                                     {t("profile.save_changes")}
                                 </Text>
                             )}
@@ -196,9 +211,10 @@ export default function ProfileSettingsScreen() {
                         <TouchableOpacity
                             onPress={handleLogout}
                             activeOpacity={0.85}
-                            className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 py-4 rounded-2xl items-center justify-center shadow-xs mb-8"
+                            accessibilityRole="button"
+                            className="h-12 rounded-xl items-center justify-center bg-white dark:bg-gray-900 border border-rose-200 dark:border-rose-900 mb-6"
                         >
-                            <Text className="text-rose-600 dark:text-rose-400 font-extrabold text-base">
+                            <Text className="text-rose-600 dark:text-rose-400 font-bold text-base">
                                 {t("profile.log_out")}
                             </Text>
                         </TouchableOpacity>

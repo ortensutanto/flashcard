@@ -15,7 +15,8 @@ import {
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { getBadgeData, evaluateBadges, BadgeItem } from "../db/helpers/badges";
 import { CalendarHeatmap } from "./charts/CalendarHeatmap";
-import { DonutChart } from "./charts/DonutChart";
+import { CardStateBar } from "./charts/CardStateBar";
+import { ForecastChart } from "./charts/ForecastChart";
 import { DailyStreakProgressCard } from "./DailyStreakProgressCard";
 
 interface UserStatsContentProps {
@@ -59,9 +60,9 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
     const [badges, setBadges] = useState<BadgeItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-    const [showOtherBadges, setShowOtherBadges] = useState(false);
+    const [error, setError] = useState(false);
 
-    const loadStats = useCallback(async () => {
+const loadStats = useCallback(async () => {
         try {
             const [data, badgeData] = await Promise.all([
                 getUserGlobalStatsLocal(db, FORECAST_RANGE_DAYS),
@@ -69,45 +70,31 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
             ]);
             setStats(data);
             setBadges(evaluateBadges(badgeData));
+            setError(false);
         } catch (e) {
             console.error("Failed to load user stats:", e);
+            setError(true);
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
     }, [db]);
 
-    useEffect(() => {
+useEffect(() => {
         loadStats();
     }, [loadStats]);
 
-    const onRefresh = () => {
+const onRefresh = () => {
         setRefreshing(true);
         loadStats();
     };
 
-    const earnedBadges = badges.filter((b) => b.unlocked);
+const earnedBadges = badges.filter((b) => b.unlocked);
 
-    const lockedBadges = badges.filter((b) => !b.unlocked);
-
-    const nextBadge = [...lockedBadges].sort((a, b) => {
-        const ra = a.target > 0 ? a.current / a.target : 0;
-        const rb = b.target > 0 ? b.current / b.target : 0;
-        return rb - ra;
-    })[0];
-
-    const nextBadgePct = nextBadge && nextBadge.target > 0
-        ? Math.min(100, Math.round((nextBadge.current / nextBadge.target) * 100))
-        : 0;
-
-    const nextRemaining = nextBadge ? Math.max(0, nextBadge.target - nextBadge.current) : 0;
-
-    const otherLocked = nextBadge ? lockedBadges.filter((b) => b.id !== nextBadge.id) : lockedBadges;
-
-    if (loading && !refreshing) {
+if (loading && !refreshing) {
         return (
             <View className="flex-1 justify-center items-center py-16">
-                <ActivityIndicator size="large" color="#1e40af" />
+                <ActivityIndicator size="large" color="#5F4F73" />
                 <Text className="text-gray-500 dark:text-gray-400 text-base mt-3">
                     {t("stats.calculating")}
                 </Text>
@@ -115,13 +102,46 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
         );
     }
 
-    return (
+if (error && !stats) {
+        return (
+            <ScrollView
+                className="flex-1 px-5 pt-4"
+                contentContainerStyle={{ paddingBottom }}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#5F4F73"]} />
+                }
+            >
+                <View className="bg-white dark:bg-gray-900 p-5 rounded-xl border border-gray-200 dark:border-gray-600">
+                    <Text className="text-gray-700 dark:text-gray-300 text-lg font-bold">
+                        {t("stats.error_title")}
+                    </Text>
+                    <Text className="text-gray-500 dark:text-gray-400 text-base mt-1 mb-4">
+                        {t("stats.error_body")}
+                    </Text>
+                    <TouchableOpacity
+                        onPress={onRefresh}
+                        className="h-12 justify-center items-center bg-gray-100 dark:bg-gray-800 rounded-xl"
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("stats.retry")}
+                    >
+                        <Text className="text-base font-bold text-gray-700 dark:text-gray-300">
+                            {t("stats.retry")}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+            </ScrollView>
+        );
+    }
+
+return (
         <ScrollView
             className="flex-1 px-5 pt-4"
             contentContainerStyle={{ paddingBottom }}
             showsVerticalScrollIndicator={false}
             refreshControl={
-                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1e40af"]} />
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#5F4F73"]} />
             }
         >
             {stats && (
@@ -133,14 +153,14 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                         className="mb-8"
                     />
 
-                    <SectionHeader title={t("stats.time_studied_today")} />
+<SectionHeader title={t("stats.time_studied_today")} />
                     <View className="mb-8">
                         <StatRow label={t("stats.time_reviewed")} value={stats.todayStudyTimeFormatted} />
                         <StatRow label={t("stats.total")} value={stats.totalStudyTimeFormatted} />
                         <StatRow label={t("stats.average_per_review")} value={stats.avgSpeedFormatted} />
                     </View>
 
-                    <SectionHeader title={t("stats.overview")} />
+<SectionHeader title={t("stats.overview")} />
                     <View className="mb-8">
                         <StatRow label={t("stats.current_streak")} value={`${stats.currentStreak}`} />
                         <StatRow label={t("stats.best_streak")} value={`${stats.longestStreak}`} />
@@ -150,7 +170,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                         />
                         <StatRow
                             label={t("stats.true_retention")}
-                            value={stats.trueRetentionRate !== null ? `${stats.trueRetentionRate}%` : "N/A"}
+                            value={stats.trueRetentionRate !== null ? `${stats.trueRetentionRate}%` : t("stats.not_available")}
                         />
                         <StatRow
                             label={t("stats.leech_cards")}
@@ -159,108 +179,89 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                         />
                     </View>
 
-                    <SectionHeader
+<SectionHeader
                         title={t("stats.badges")}
                         trailing={`${earnedBadges.length}/${badges.length}`}
                     />
                     <View className="mb-8">
-                        {earnedBadges.length > 0 && (
-                            <View className="pb-4">
-                                {earnedBadges.map((badge) => (
-                                    <View key={badge.id} className="flex-row items-center justify-between py-2">
-                                        <Text className="text-gray-700 dark:text-gray-300 text-base font-bold flex-1 pr-3">
+                        {badges.map((badge) => {
+                            const pct = badge.target > 0
+                                ? Math.min(100, Math.round((badge.current / badge.target) * 100))
+                                : 0;
+                            const remaining = Math.max(0, badge.target - badge.current);
+                            return (
+                                <View
+                                    key={badge.id}
+                                    className="py-3 border-b border-gray-100 dark:border-gray-800 last:border-b-0"
+                                >
+                                    <View className="flex-row items-center justify-between">
+                                        <Text className="text-gray-700 dark:text-gray-200 text-lg font-bold flex-1 pr-3">
                                             {t(badge.titleKey)}
                                         </Text>
-                                        <Text className="text-base font-bold text-emerald-700 dark:text-emerald-400">
-                                            {t("stats.unlocked")}
-                                        </Text>
+                                        {badge.unlocked && (
+                                            <Text className="text-base font-bold text-primary-700 dark:text-primary-400">
+                                                {t("stats.unlocked")}
+                                            </Text>
+                                        )}
                                     </View>
-                                ))}
-                            </View>
-                        )}
-
-                        {nextBadge ? (
-                            <View className="py-2">
-                                <Text className="text-gray-700 dark:text-gray-200 text-lg font-bold">
-                                    {t(nextBadge.titleKey)}
-                                </Text>
-                                <Text className="text-gray-500 dark:text-gray-400 text-base mt-1">
-                                    {t(nextBadge.descKey)}
-                                </Text>
-                                <View className="h-2.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden mt-3">
-                                    <View
-                                        className="h-full bg-red-600 dark:bg-red-500 rounded-full"
-                                        style={{ width: `${nextBadgePct}%` }}
-                                    />
-                                </View>
-                                <Text className="text-gray-500 dark:text-gray-400 text-sm mt-2">
-                                    {nextBadge.displayProgress}
-                                    {nextRemaining > 0 ? ` · ${t("stats.to_go").replace("{count}", String(nextRemaining))}` : ""}
-                                </Text>
-                            </View>
-                        ) : null}
-
-                        {otherLocked.length > 0 && (
-                            <View className="pt-4">
-                                <TouchableOpacity
-                                    onPress={() => setShowOtherBadges(!showOtherBadges)}
-                                    className="py-2"
-                                    activeOpacity={0.7}
-                                >
-                                    <Text className="text-gray-500 dark:text-gray-400 text-base">
-                                        {showOtherBadges
-                                            ? t("stats.hide_badges")
-                                            : otherLocked.length === 1 ? t("stats.more_badge_one") : t("stats.more_badges").replace("{count}", String(otherLocked.length))}
+                                    <Text className="text-gray-500 dark:text-gray-400 text-base mt-1">
+                                        {t(badge.descKey)}
                                     </Text>
-                                </TouchableOpacity>
-                                {showOtherBadges && (
-                                    otherLocked.map((badge) => (
-                                        <View key={badge.id} className="flex-row items-center justify-between py-2">
-                                            <Text className="text-gray-700 dark:text-gray-300 text-base flex-1 pr-3">
-                                                {t(badge.titleKey)}
-                                            </Text>
-                                            <Text className="text-gray-500 dark:text-gray-400 text-base">
-                                                {badge.displayProgress}
-                                            </Text>
-                                        </View>
-                                    ))
-                                )}
-                            </View>
-                        )}
+                                    <View className="h-2.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden mt-3">
+                                        <View
+                                            className={`h-full rounded-full ${
+                                                badge.unlocked
+                                                    ? "bg-primary-600 dark:bg-primary-500"
+                                                    : "bg-red-600 dark:bg-red-500"
+                                            }`}
+                                            style={{ width: `${badge.unlocked ? 100 : pct}%` }}
+                                        />
+                                    </View>
+                                    <Text className="text-gray-500 dark:text-gray-400 text-sm mt-2">
+                                        {badge.displayProgress}
+                                        {!badge.unlocked && remaining > 0
+                                            ? ` · ${t("stats.to_go").replace("{count}", String(remaining))}`
+                                            : ""}
+                                    </Text>
+                                </View>
+                            );
+                        })}
                     </View>
 
-                    <CalendarHeatmap
+<ForecastChart days={stats.forecastDays} />
+
+<CalendarHeatmap
                         days={stats.heatmapDays}
                         currentStreak={stats.currentStreak}
                         longestStreak={stats.longestStreak}
                     />
 
-                    <DonutChart data={stats.cardStateDist} />
+<CardStateBar data={stats.cardStateDist} />
 
-                    <SectionHeader
+<SectionHeader
                         title={t("stats.answer_ratings")}
                         trailing={t("stats.total_count").replace("{count}", String(stats.ratingDist.totalCount))}
                     />
                     <View className="mb-8">
                         <StatRow
-                            label="Again"
+                            label={t("stats.answer_again")}
                             value={`${stats.ratingDist.againCount}`}
                             valueClass="text-rose-600 dark:text-rose-400"
                         />
                         <StatRow
-                            label="Hard"
+                            label={t("stats.answer_hard")}
                             value={`${stats.ratingDist.hardCount}`}
                             valueClass="text-amber-600 dark:text-amber-400"
                         />
                         <StatRow
-                            label="Good"
+                            label={t("stats.answer_good")}
                             value={`${stats.ratingDist.goodCount}`}
-                            valueClass="text-emerald-700 dark:text-emerald-400"
+                            valueClass="text-grade-goodText dark:text-grade-goodText-dark"
                         />
                         <StatRow
-                            label="Easy"
+                            label={t("stats.answer_easy")}
                             value={`${stats.ratingDist.easyCount}`}
-                            valueClass="text-blue-700 dark:text-blue-300"
+                            valueClass="text-primary-700 dark:text-primary-300"
                         />
                     </View>
                 </>

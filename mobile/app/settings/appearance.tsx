@@ -7,11 +7,23 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack } from "expo-router";
+import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 
+type ThemeOption = "light" | "dark" | "system";
+
+const THEME_OPTIONS: { value: ThemeOption; icon: React.ComponentProps<typeof Ionicons>["name"]; labelKey: string }[] = [
+    { value: "light", icon: "sunny-outline", labelKey: "appearance.light" },
+    { value: "dark", icon: "moon-outline", labelKey: "appearance.dark" },
+    { value: "system", icon: "phone-portrait-outline", labelKey: "appearance.system" }
+];
+
 export default function AppearanceSettingsScreen() {
     const { settings, updateSettings, t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+    const selectedColor = isDark ? "#B7A8C6" : "#5F4F73";
 
     return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
@@ -22,65 +34,36 @@ export default function AppearanceSettingsScreen() {
                 }}
             />
 
-            <ScrollView className="flex-1 px-5 pt-4" showsVerticalScrollIndicator={false}>
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs">
-                    <Text className="text-gray-900 dark:text-white text-base font-bold mb-4">
-                        {t("appearance.theme_mode")}
-                    </Text>
+            <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
+                <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    {THEME_OPTIONS.map((option, index) => {
+                        const isSelected = settings.theme === option.value;
+                        const isLast = index === THEME_OPTIONS.length - 1;
 
-                    <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={() => updateSettings({ theme: "light" })}
-                        className="flex-row items-center justify-between py-3.5 border-b border-gray-100 dark:border-gray-800"
-                    >
-                        <View className="flex-row items-center gap-3">
-                            <Ionicons name="sunny-outline" size={20} color="#eab308" />
-                            <Text className="text-gray-900 dark:text-white font-bold text-base">
-                                {t("appearance.light")}
-                            </Text>
-                        </View>
-                        <Ionicons
-                            name={settings.theme === "light" ? "checkmark-circle" : "ellipse-outline"}
-                            size={22}
-                            color={settings.theme === "light" ? "#1e40af" : "#cbd5e1"}
-                        />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={() => updateSettings({ theme: "dark" })}
-                        className="flex-row items-center justify-between py-3.5 border-b border-gray-100 dark:border-gray-800"
-                    >
-                        <View className="flex-row items-center gap-3">
-                            <Ionicons name="moon-outline" size={20} color="#818cf8" />
-                            <Text className="text-gray-900 dark:text-white font-bold text-base">
-                                {t("appearance.dark")}
-                            </Text>
-                        </View>
-                        <Ionicons
-                            name={settings.theme === "dark" ? "checkmark-circle" : "ellipse-outline"}
-                            size={22}
-                            color={settings.theme === "dark" ? "#1e40af" : "#cbd5e1"}
-                        />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={() => updateSettings({ theme: "system" })}
-                        className="flex-row items-center justify-between py-3.5"
-                    >
-                        <View className="flex-row items-center gap-3">
-                            <Ionicons name="hardware-chip-outline" size={20} color="#64748b" />
-                            <Text className="text-gray-900 dark:text-white font-bold text-base">
-                                {t("appearance.system")}
-                            </Text>
-                        </View>
-                        <Ionicons
-                            name={settings.theme === "system" ? "checkmark-circle" : "ellipse-outline"}
-                            size={22}
-                            color={settings.theme === "system" ? "#1e40af" : "#cbd5e1"}
-                        />
-                    </TouchableOpacity>
+                        return (
+                            <TouchableOpacity
+                                key={option.value}
+                                activeOpacity={0.7}
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected: isSelected }}
+                                accessibilityLabel={t(option.labelKey)}
+                                onPress={() => updateSettings({ theme: option.value })}
+                                className={`flex-row items-center gap-3.5 px-4 py-4 ${
+                                    isLast ? "" : "border-b border-gray-200 dark:border-gray-700"
+                                }`}
+                            >
+                                <Ionicons name={option.icon} size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                <Text className="flex-1 text-base text-gray-800 dark:text-gray-100 font-medium">
+                                    {t(option.labelKey)}
+                                </Text>
+                                <Ionicons
+                                    name={isSelected ? "checkmark-circle" : "ellipse-outline"}
+                                    size={22}
+                                    color={isSelected ? selectedColor : (isDark ? "#655C74" : "#B4ACBE")}
+                                />
+                            </TouchableOpacity>
+                        );
+                    })}
                 </View>
             </ScrollView>
         </SafeAreaView>

@@ -13,164 +13,134 @@ interface SettingsContentProps {
     paddingBottom?: number;
 }
 
+interface SettingsRowProps {
+    icon: React.ComponentProps<typeof Ionicons>["name"];
+    label: string;
+    subtitle?: string;
+    onPress: () => void;
+    isLast?: boolean;
+}
+
+const SettingsRow: React.FC<SettingsRowProps> = ({ icon, label, subtitle, onPress, isLast }) => (
+    <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        className={`flex-row items-center gap-3.5 px-4 py-4 ${
+            isLast ? "" : "border-b border-gray-200 dark:border-gray-700"
+        }`}
+    >
+        <Ionicons name={icon} size={20} color="#8E8496" />
+        <View className="flex-1 pr-2">
+            <Text className="text-gray-800 dark:text-gray-100 text-base font-medium">{label}</Text>
+            {subtitle ? (
+                <Text className="text-gray-500 dark:text-gray-400 text-sm mt-0.5">{subtitle}</Text>
+            ) : null}
+        </View>
+        <Ionicons name="chevron-forward" size={18} color="#B4ACBE" />
+    </TouchableOpacity>
+);
+
 export const SettingsContent: React.FC<SettingsContentProps> = ({ paddingBottom = 110 }) => {
     const router = useRouter();
     const { settings, updateSettings, t } = useAppSettings();
 
     return (
         <ScrollView
-            className="flex-1 px-5 pt-4"
+            className="flex-1 px-6 pt-6"
             contentContainerStyle={{ paddingBottom }}
             showsVerticalScrollIndicator={false}
         >
-            <View className="space-y-4">
-                <TouchableOpacity
-                    activeOpacity={0.8}
+            <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                <SettingsRow
+                    icon="person-outline"
+                    label={t("settings.profile_accounts")}
+                    subtitle={t("settings.profile_sub")}
                     onPress={() => router.push("/settings/profile" as any)}
-                    className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-3 shadow-xs flex-row justify-between items-center"
-                >
-                    <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-                        <View className="bg-blue-50 dark:bg-blue-950/60 p-3 rounded-2xl border border-blue-100 dark:border-blue-900">
-                            <Ionicons name="person-circle-outline" size={24} color="#3b82f6" />
-                        </View>
-                        <View className="flex-1">
-                            <Text className="text-gray-900 dark:text-white text-base font-extrabold">
-                                {t("settings.profile_accounts")}
-                            </Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
-                                {t("settings.profile_sub")}
-                            </Text>
-                        </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
-                </TouchableOpacity>
+                />
 
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-3 shadow-xs flex-row justify-between items-center">
-                    <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-                        <View className="bg-emerald-50 dark:bg-emerald-950/60 p-3 rounded-2xl border border-emerald-100 dark:border-emerald-900">
-                            <Ionicons name="globe-outline" size={24} color="#10b981" />
-                        </View>
-                        <Text className="text-gray-900 dark:text-white text-base font-extrabold flex-1">
-                            {t("settings.interface_language")}
-                        </Text>
-                    </View>
+                <View className="flex-row items-center gap-3.5 px-4 py-4 border-b border-gray-200 dark:border-gray-700">
+                    <Ionicons name="globe-outline" size={20} color="#8E8496" />
+                    <Text className="flex-1 text-gray-800 dark:text-gray-100 text-base font-medium">
+                        {t("settings.interface_language")}
+                    </Text>
 
-                    <View className="flex-row bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl border border-gray-200 dark:border-gray-700">
+                    <View className="flex-row bg-gray-100 dark:bg-gray-800 p-1 rounded-lg">
                         <TouchableOpacity
+                            activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: settings.language === "en" }}
                             onPress={() => updateSettings({ language: "en" })}
-                            className={`px-3 py-1.5 rounded-xl ${
-                                settings.language === "en" ? "bg-white dark:bg-gray-900 shadow-xs" : ""
+                            className={`px-3 h-12 rounded-md items-center justify-center ${
+                                settings.language === "en"
+                                    ? "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
+                                    : "border border-transparent"
                             }`}
                         >
                             <Text
-                                className={`text-xs font-black ${
-                                    settings.language === "en" ? "text-blue-900 dark:text-blue-400" : "text-gray-500 dark:text-gray-400"
+                                className={`text-sm font-bold ${
+                                    settings.language === "en"
+                                        ? "text-primary-800 dark:text-primary-300"
+                                        : "text-gray-500 dark:text-gray-400"
                                 }`}
                             >
-                                English
+                                EN
                             </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
+                            activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: settings.language === "id" }}
                             onPress={() => updateSettings({ language: "id" })}
-                            className={`px-3 py-1.5 rounded-xl ${
-                                settings.language === "id" ? "bg-white dark:bg-gray-900 shadow-xs" : ""
+                            className={`px-3 h-12 rounded-md items-center justify-center ${
+                                settings.language === "id"
+                                    ? "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
+                                    : "border border-transparent"
                             }`}
                         >
                             <Text
-                                className={`text-xs font-black ${
-                                    settings.language === "id" ? "text-blue-900 dark:text-blue-400" : "text-gray-500 dark:text-gray-400"
+                                className={`text-sm font-bold ${
+                                    settings.language === "id"
+                                        ? "text-primary-800 dark:text-primary-300"
+                                        : "text-gray-500 dark:text-gray-400"
                                 }`}
                             >
-                                Indonesia
+                                ID
                             </Text>
                         </TouchableOpacity>
                     </View>
                 </View>
 
-                <TouchableOpacity
-                    activeOpacity={0.8}
+                <SettingsRow
+                    icon="albums-outline"
+                    label={t("settings.learning_setting")}
+                    subtitle={t("settings.learning_sub")}
                     onPress={() => router.push("/settings/learning" as any)}
-                    className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-3 shadow-xs flex-row justify-between items-center"
-                >
-                    <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-                        <View className="bg-purple-50 dark:bg-purple-950/60 p-3 rounded-2xl border border-purple-100 dark:border-purple-900">
-                            <Ionicons name="extension-puzzle-outline" size={24} color="#8b5cf6" />
-                        </View>
-                        <View className="flex-1">
-                            <Text className="text-gray-900 dark:text-white text-base font-extrabold">
-                                {t("settings.learning_setting")}
-                            </Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
-                                {t("settings.learning_sub")}
-                            </Text>
-                        </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
-                </TouchableOpacity>
+                />
 
-                <TouchableOpacity
-                    activeOpacity={0.8}
+                <SettingsRow
+                    icon="notifications-outline"
+                    label={t("settings.notifications_goals")}
+                    subtitle={t("settings.notifications_sub")}
                     onPress={() => router.push("/settings/notifications" as any)}
-                    className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-3 shadow-xs flex-row justify-between items-center"
-                >
-                    <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-                        <View className="bg-amber-50 dark:bg-amber-950/60 p-3 rounded-2xl border border-amber-100 dark:border-amber-900">
-                            <Ionicons name="notifications-outline" size={24} color="#f59e0b" />
-                        </View>
-                        <View className="flex-1">
-                            <Text className="text-gray-900 dark:text-white text-base font-extrabold">
-                                {t("settings.notifications_goals")}
-                            </Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
-                                {t("settings.notifications_sub")}
-                            </Text>
-                        </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
-                </TouchableOpacity>
+                />
 
-                <TouchableOpacity
-                    activeOpacity={0.8}
+                <SettingsRow
+                    icon="contrast-outline"
+                    label={t("settings.appearance")}
+                    subtitle={t("settings.appearance_sub")}
                     onPress={() => router.push("/settings/appearance" as any)}
-                    className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-3 shadow-xs flex-row justify-between items-center"
-                >
-                    <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-                        <View className="bg-rose-50 dark:bg-rose-950/60 p-3 rounded-2xl border border-rose-100 dark:border-rose-900">
-                            <Ionicons name="color-palette-outline" size={24} color="#f43f5e" />
-                        </View>
-                        <View className="flex-1">
-                            <Text className="text-gray-900 dark:text-white text-base font-extrabold">
-                                {t("settings.appearance")}
-                            </Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
-                                {t("settings.appearance_sub")}
-                            </Text>
-                        </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
-                </TouchableOpacity>
+                />
 
-                <TouchableOpacity
-                    activeOpacity={0.8}
+                <SettingsRow
+                    icon="sync-outline"
+                    label={t("settings.synchronization")}
+                    subtitle={t("settings.sync_sub")}
                     onPress={() => router.push("/settings/sync" as any)}
-                    className="bg-white dark:bg-gray-900 p-5 rounded-3xl border border-gray-100 dark:border-gray-800 mb-6 shadow-xs flex-row justify-between items-center"
-                >
-                    <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-                        <View className="bg-teal-50 dark:bg-teal-950/60 p-3 rounded-2xl border border-teal-100 dark:border-teal-900">
-                            <Ionicons name="sync-outline" size={24} color="#14b8a6" />
-                        </View>
-                        <View className="flex-1">
-                            <Text className="text-gray-900 dark:text-white text-base font-extrabold">
-                                {t("settings.synchronization")}
-                            </Text>
-                            <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
-                                {t("settings.sync_sub")}
-                            </Text>
-                        </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
-                </TouchableOpacity>
+                    isLast
+                />
             </View>
         </ScrollView>
     );

@@ -105,14 +105,14 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                     <Ionicons
                         name={isOpen ? "chevron-up" : "chevron-down"}
                         size={20}
-                        color={isDark ? "#a1a1aa" : "#71717a"}
+                        color={isDark ? "#B4ACBE" : "#8E8496"}
                     />
                 </View>
 
                 <View className="flex-row gap-2 mt-4">
-                    <View className="flex-1 items-center py-2.5 px-2 rounded-lg bg-blue-100/80 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900">
-                        <Text className="text-blue-950 dark:text-blue-200 text-base font-bold">{newCount}</Text>
-                        <Text className="text-blue-700 dark:text-blue-400 text-xs font-bold uppercase tracking-wide mt-0.5">New</Text>
+                    <View className="flex-1 items-center py-2.5 px-2 rounded-lg bg-primary-100/80 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900">
+                        <Text className="text-primary-950 dark:text-primary-200 text-base font-bold">{newCount}</Text>
+                        <Text className="text-primary-700 dark:text-primary-400 text-xs font-bold uppercase tracking-wide mt-0.5">New</Text>
                     </View>
 
                     <View className="flex-1 items-center py-2.5 px-2 rounded-lg bg-amber-100/80 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900">
@@ -120,9 +120,9 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                         <Text className="text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wide mt-0.5">Learning</Text>
                     </View>
 
-                    <View className="flex-1 items-center py-2.5 px-2 rounded-lg bg-emerald-100/80 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900">
-                        <Text className="text-emerald-950 dark:text-emerald-200 text-base font-bold">{reviewCount}</Text>
-                        <Text className="text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wide mt-0.5">Review</Text>
+                    <View className="flex-1 items-center py-2.5 px-2 rounded-lg bg-review-soft dark:bg-review-softDark border border-review-border dark:border-review-borderDark">
+                        <Text className="text-review-text dark:text-review-textDark text-base font-bold">{reviewCount}</Text>
+                        <Text className="text-review-text dark:text-review-textDark text-xs font-bold uppercase tracking-wide mt-0.5">Review</Text>
                     </View>
                 </View>
             </TouchableOpacity>
@@ -149,7 +149,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                             activeOpacity={0.85}
                             onPress={handlePressStudy}
                             accessibilityRole="button"
-                            className="flex-1 bg-blue-800 py-3.5 rounded-xl items-center justify-center flex-row gap-1.5"
+                            className="flex-1 bg-primary-800 py-3.5 rounded-xl items-center justify-center flex-row gap-1.5"
                         >
                             <Ionicons name="play" size={16} color="white" />
                             <Text className="text-white font-bold text-base">Study</Text>
@@ -164,7 +164,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                                 accessibilityRole="button"
                                 className="flex-1 bg-gray-100 dark:bg-gray-800 py-3.5 rounded-xl items-center justify-center flex-row gap-1.5 border border-gray-200 dark:border-gray-700"
                             >
-                                <Ionicons name="create-outline" size={16} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                                <Ionicons name="create-outline" size={16} color={isDark ? "#DCD3E4" : "#544A5E"} />
                                 <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Edit</Text>
                             </TouchableOpacity>
                         </Link>
@@ -178,7 +178,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                                 accessibilityRole="button"
                                 className="flex-1 bg-gray-100 dark:bg-gray-800 py-3.5 rounded-xl items-center justify-center flex-row gap-1.5 border border-gray-200 dark:border-gray-700"
                             >
-                                <Ionicons name="settings-outline" size={16} color={isDark ? "#e4e4e7" : "#3f3f46"} />
+                                <Ionicons name="settings-outline" size={16} color={isDark ? "#DCD3E4" : "#544A5E"} />
                                 <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Options</Text>
                             </TouchableOpacity>
                         </Link>
