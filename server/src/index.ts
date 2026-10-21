@@ -72,18 +72,27 @@ app.post("/generate/qna", memoryUpload.single("file"), async (req, res, next) =>
 app.post("/generate/cloze", memoryUpload.single("file"), async (req, res, next) => {
     try {
         const { prompt } = req.body;
+        const count = Math.max(1, Math.min(20, Math.floor(Number(req.body.count)) || 1));
 
         if (!prompt && !req.file) {
             return res.status(400).json({ error: "Prompt is required" });
         }
 
-        const result = await CardGeneration.generateCloze(prompt || "", req.file);
-        res.json({
-            success: true,
-            data: {
-                front: result.front
-            }
-        });
+        const result = await CardGeneration.generateCloze(prompt || "", req.file, count);
+        if (count > 1) {
+            const cards = Array.isArray(result?.cards) ? result.cards.slice(0, count) : [];
+            res.json({
+                success: true,
+                data: { cards }
+            });
+        } else {
+            res.json({
+                success: true,
+                data: {
+                    front: result.front
+                }
+            });
+        }
     } catch (error: any) {
         next(error);
     }

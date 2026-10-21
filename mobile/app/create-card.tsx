@@ -10,9 +10,10 @@ import * as DocumentPicker from 'expo-document-picker';
 import React, { useState, useMemo, useRef } from "react";
 import {
     View, Text, TextInput, TouchableOpacity, ScrollView,
-    Modal, StyleSheet, Platform, Alert, ActivityIndicator, KeyboardAvoidingView, FlatList,
+    Modal, StyleSheet, Platform, Alert, ActivityIndicator, FlatList,
     Keyboard, Dimensions
 } from "react-native";
+import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated";
 import { useColorScheme } from "nativewind";
 import { EnrichedMarkdownText, EnrichedMarkdownTextInput } from 'react-native-enriched-markdown';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -190,22 +191,59 @@ const aiAbortRef = useRef<AbortController | null>(null);
         };
     }, []);
 
-    const scrollToInput = (ref: View | null) => {
-        if (!ref || !scrollRef.current) return;
+    const animatedKeyboard = useAnimatedKeyboard({ isNavigationBarTranslucentAndroid: true });
+    const keyboardAvoidStyle = useAnimatedStyle(() => ({
+        paddingBottom: animatedKeyboard.height.value
+    }));
+
+    const keyboardHeightRef = useRef(0);
+    React.useEffect(() => {
+        keyboardHeightRef.current = keyboardHeight;
+    }, [keyboardHeight]);
+
+    const scrollRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const focusedInputRef = useRef<View | null>(null);
+
+    const measureAndScrollInput = (ref: View) => {
+        const scroll = scrollRef.current;
+        if (!scroll) return;
         ref.measureInWindow((_x, y, _width, height) => {
             const winHeight = Dimensions.get("window").height;
-            // On Android with adjustResize the app window already excludes the keyboard;
-            // on iOS the keyboard overlays it, so subtract its height.
-            const visibleBottom = Platform.OS === "ios" ? winHeight - keyboardHeight : winHeight;
+            const visibleBottom = winHeight - keyboardHeightRef.current;
             const inputBottom = y + height;
             if (inputBottom > visibleBottom) {
-                scrollRef.current?.scrollTo({
+                scroll.scrollTo({
                     y: scrollOffsetRef.current + (inputBottom - visibleBottom) + 24,
                     animated: true
                 });
             }
         });
     };
+
+    const scrollToInput = (ref: View | null) => {
+        if (!ref) return;
+        focusedInputRef.current = ref;
+
+        measureAndScrollInput(ref);
+        if (scrollRetryRef.current) clearTimeout(scrollRetryRef.current);
+        scrollRetryRef.current = setTimeout(() => {
+            if (focusedInputRef.current) measureAndScrollInput(focusedInputRef.current);
+        }, 350);
+    };
+
+    React.useEffect(() => {
+        if (keyboardHeight <= 0 || !focusedInputRef.current) return;
+        const timer = setTimeout(() => {
+            if (focusedInputRef.current) measureAndScrollInput(focusedInputRef.current);
+        }, 50);
+        return () => clearTimeout(timer);
+    }, [keyboardHeight]);
+
+    React.useEffect(() => {
+        return () => {
+            if (scrollRetryRef.current) clearTimeout(scrollRetryRef.current);
+        };
+    }, []);
 
     const frontInputWrapRef = useRef<View>(null);
     const backInputWrapRef = useRef<View>(null);
@@ -491,6 +529,68 @@ const saveGeneratedCards = async (cards: { front: string; back: string }[]) => {
         }
     };
 
+const saveGeneratedClozeCards = async (cards: { front: string }[]) => {
+        if (!deckTitle.trim()) {
+            Alert.alert(t("create_card.deck_required"), t("create_card.deck_required_msg"));
+            return;
+        }
+        const existingDecks = await getDecksLocal(db);
+        const matchedDeck = existingDecks.find(
+            (d) => d.title.trim().toLowerCase() === deckTitle.trim().toLowerCase()
+        );
+        const resolvedDeckId = matchedDeck ? matchedDeck.id : (await createDeckLocal(db, deckTitle.trim())).id;
+        try {
+            let saved = 0;
+            let skipped = 0;
+            for (const card of cards) {
+                const text = (card.front || "").trim();
+                if (!text) continue;
+                const dup = await checkDuplicateCardLocal(db, {
+                    cardType: "Cloze Deletion",
+                    front: text
+                });
+                if (dup.isDuplicate) {
+                    skipped++;
+                    continue;
+                }
+                const clozeRegex = /\{\{c(\d+)::/g;
+                const uniqueIndices = new Set<number>();
+                let match;
+                while ((match = clozeRegex.exec(text)) !== null) {
+                    uniqueIndices.add(parseInt(match[1], 10));
+                }
+                const indicesArray = Array.from(uniqueIndices);
+                if (indicesArray.length === 0) {
+                    indicesArray.push(1);
+                }
+                const noteId = Crypto.randomUUID();
+                for (const idx of indicesArray) {
+                    await saveCardLocal(db, {
+                        deckId: resolvedDeckId,
+                        cardType: "Cloze Deletion",
+                        activeClozeIndex: idx,
+                        payload: { text },
+                        noteId,
+                        tags: selectedTags.join(",")
+                    });
+                }
+                saved++;
+            }
+            if (saved === 0) {
+                Alert.alert(t("create_card.bulk_skipped_title"), t("create_card.bulk_all_duplicates"));
+                return;
+            }
+            const msg = skipped > 0
+                ? t("create_card.bulk_saved_skipped").replace("{count}", String(saved)).replace("{skipped}", String(skipped))
+                : t("create_card.bulk_saved").replace("{count}", String(saved));
+            Alert.alert(t("create_card.success"), msg, [
+                { text: t("create_card.ok"), onPress: () => router.back() }
+            ]);
+        } catch (error: any) {
+            Alert.alert(t("create_card.error_save"), t("create_card.error_save_msg").replace("{message}", error.message));
+        }
+    };
+
 const handleSave = async () => {
         if (!deckTitle.trim()) {
             Alert.alert(t("create_card.deck_required"), t("create_card.deck_required_msg"));
@@ -642,9 +742,10 @@ const result = await response.json();
         }
     }
 
-const generateCloze = async (prompt: string, fileUri: string, fileName: string, fileType: string) => {
+const generateCloze = async (prompt: string, fileUri: string, fileName: string, fileType: string, count = 1) => {
         const formData = new FormData();
         formData.append("prompt", prompt);
+        formData.append("count", String(count));
 
 if (fileUri && fileUri.trim() !== "") {
             formData.append("file", {
@@ -667,9 +768,14 @@ if (!response.ok) {
 
 const result = await response.json();
             setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
-            setClozeText(result.data.front);
-            setIsAiModalVisible(false);
-            setInputTrigger((prev) => prev + 1);
+            if (Array.isArray(result.data.cards) && result.data.cards.length > 0) {
+                setIsAiModalVisible(false);
+                await saveGeneratedClozeCards(result.data.cards);
+            } else {
+                setClozeText(result.data.front);
+                setIsAiModalVisible(false);
+                setInputTrigger((prev) => prev + 1);
+            }
             setAiPrompt('');
             setAiAttachment(null);
         } catch (error: any) {
@@ -739,7 +845,8 @@ const generateWithAI = async (type: CardMode, prompt: string, attachment: any) =
                 prompt,
                 attachment?.uri || '',
                 attachment?.name || 'file',
-                attachment?.type || 'application/octet-stream'
+                attachment?.type || 'application/octet-stream',
+                aiCardCount
             );
         }
     }
@@ -1140,14 +1247,11 @@ return (
                     ),
                 }}
             />
-            <KeyboardAvoidingView
-                behavior={Platform.OS === "ios" ? "padding" : undefined}
-                className="flex-1"
-                keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
-            >
+            <Animated.View style={[{ flex: 1 }, keyboardAvoidStyle]}>
             <ScrollView
                 ref={scrollRef}
                 className="flex-1 px-4 pt-4"
+                contentContainerStyle={{ paddingBottom: keyboardHeight + 96 }}
                 showsVerticalScrollIndicator={false}
                 scrollEnabled={!isDrawingMode && !selectedBoxId}
                 keyboardShouldPersistTaps="handled"
@@ -1384,7 +1488,7 @@ return (
 
 <View className="h-16" />
             </ScrollView>
-            </KeyboardAvoidingView>
+            </Animated.View>
 
 <Modal
                 visible={isAiModalVisible}
@@ -1459,7 +1563,7 @@ return (
                             </Text>
                         )}
 
-{cardType === "Question and Answer" && (
+{(cardType === "Question and Answer" || cardType === "Cloze Deletion") && (
                             <View className="mt-2 flex-row items-center bg-primary-50 dark:bg-primary-950/50 px-3 py-2 rounded-xl border border-primary-100 dark:border-primary-900">
                                 <Text className="text-primary-800 dark:text-primary-200 text-sm font-semibold flex-1">
                                     {t("create_card.ai_cards_to_generate")}
