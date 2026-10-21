@@ -1,88 +1,109 @@
-import { createPartFromUri, GoogleGenAI, type ContentListUnion, Type } from "@google/genai";
 import * as PaddleOCR from "../api/paddle-ocr.js";
 import fs from "fs";
 import crypto from "crypto";
 import { isPowerPoint, extractPresentationText } from "./office-extractor.js";
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || "deepseek/deepseek-v4.1-flash-1017";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
-if (!GEMINI_API_KEY) {
-    throw new Error("Missing GEMINI_API_KEY in environment variables");
+if (!OPENROUTER_API_KEY) {
+    throw new Error("Missing OPENROUTER_API_KEY in environment variables");
 }
 
-const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
-
-const DECK_RESPONSE_SCHEMA = {
-    type: Type.OBJECT,
-    properties: {
-        cards: {
-            type: Type.ARRAY,
-            description: "List of generated flashcards",
-            items: {
-                type: Type.OBJECT,
-                properties: {
-                    cardType: { type: Type.STRING },
-                    front: { type: Type.STRING },
-                    back: { type: Type.STRING }
-                },
-                required: ["cardType", "front", "back"]
-            }
-        }
-    },
-    required: ["cards"]
-};
+type MessageContentPart =
+    | { type: "text"; text: string }
+    | { type: "image_url"; image_url: { url: string } }
+    | { type: "file"; file: { filename: string; file_data: string } };
 
 interface ResolvedFileContent {
-    part?: any;
+    part?: MessageContentPart;
     textBlock?: string;
-    uploadedFileName?: string | null;
 }
 
 /**
- * Resolves an uploaded file into content consumable by Gemini.
- * PowerPoint files are parsed to text and injected into the prompt (Gemini's
- * File API does not accept PPT). Other files (PDF/image) are uploaded to the
- * File API and attached as a URI part.
+ * Resolves an uploaded file into an OpenRouter message part.
+ * PowerPoint files are parsed to text server-side. Images and PDFs are sent as
+ * base64 data URLs so the multimodal model can read them.
  */
 async function resolveFileContent(file: any): Promise<ResolvedFileContent> {
     if (isPowerPoint(file?.mimetype, file?.originalname)) {
         const slideText = await extractPresentationText(file.buffer, file.originalname);
-        return { textBlock: slideText, uploadedFileName: null };
+        return { textBlock: slideText };
     }
 
-    const blob = new Blob([file.buffer], { type: file.mimetype });
-    const uploadFile = await ai.files.upload({
-        file: blob,
-        config: { displayName: file.originalname }
-    }).catch(() => {
-        throw new Error("File Upload Failed");
-    });
+    const mime = file?.mimetype || "application/octet-stream";
+    const dataUrl = `data:${mime};base64,${Buffer.from(file.buffer).toString("base64")}`;
 
-    const uploadedFileName = uploadFile.name as string;
-
-    let getFile = await ai.files.get({ name: uploadedFileName });
-    while (getFile.state === "PROCESSING") {
-        getFile = await ai.files.get({ name: uploadedFileName });
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-    }
-    if (getFile.state === "FAILED") {
-        throw new Error("File Processing Failed");
+    if (mime.startsWith("image/")) {
+        return { part: { type: "image_url", image_url: { url: dataUrl } } };
     }
 
-    if (getFile.uri && getFile.mimeType) {
-        return {
-            part: createPartFromUri(getFile.uri, getFile.mimeType),
-            uploadedFileName
-        };
+    if (mime === "application/pdf") {
+        return { part: { type: "file", file: { filename: file.originalname, file_data: dataUrl } } };
     }
 
-    throw new Error("File Processing Failed");
+    return {};
 }
 
+function buildContent(systemPrompt: string, userPrompt: string, resolved?: ResolvedFileContent): MessageContentPart[] {
+    const content: MessageContentPart[] = [{ type: "text", text: systemPrompt + userPrompt }];
+    if (resolved?.textBlock) {
+        content.push({ type: "text", text: resolved.textBlock });
+    } else if (resolved?.part) {
+        content.push(resolved.part);
+    }
+    return content;
+}
+
+async function callOpenRouter(
+    label: string,
+    content: MessageContentPart[],
+    jsonMode: boolean
+): Promise<string> {
+    const body: any = {
+        model: OPENROUTER_MODEL,
+        messages: [{ role: "user", content }]
+    };
+    if (jsonMode) {
+        body.response_format = { type: "json_object" };
+    }
+
+    const response = await fetch(OPENROUTER_URL, {
+        method: "POST",
+        headers: {
+            "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+    }).catch((err) => {
+        console.error(`[${label}] [Content Generation] Failed:`, err);
+        throw err;
+    });
+
+    if (!response.ok) {
+        const errText = await response.text();
+        console.error(`[${label}] [Content Generation] Failed: ${response.status} ${errText}`);
+        throw new Error(`OpenRouter request failed with status ${response.status}`);
+    }
+
+    const result: any = await response.json();
+    const raw = result?.choices?.[0]?.message?.content;
+    const text = typeof raw === "string"
+        ? raw
+        : Array.isArray(raw)
+            ? raw.map((p: any) => p?.text ?? "").join("")
+            : "";
+
+    if (text.trim() === "") {
+        console.error(`[${label}] [Content Generation] No text in response`);
+        throw new Error("No response from LLM");
+    }
+    return text;
+}
 
 export async function generateQnA(userPrompt: string, file?: any, count = 1) {
     try {
-        const content: ContentListUnion = [];
         // const prompt = "Create a question and answer card in the format 'Front: {Question} Back: {Answer}' based on the following prompt" + userPrompt;
         const cardCount = Math.max(1, Math.min(20, Math.floor(count) || 1));
         const systemPrompt = cardCount > 1
@@ -119,44 +140,20 @@ export async function generateQnA(userPrompt: string, file?: any, count = 1) {
     ### Input Prompt:
     `;
 
-        const prompt = systemPrompt + userPrompt;
-        content.push(prompt);
-
+        let resolved: ResolvedFileContent | undefined;
         if (file) {
             console.log(`[generateQnA] [File Processing] Received: ${file.originalname} (${file.mimetype})`);
-            const resolved = await resolveFileContent(file);
-            if (resolved.textBlock) {
-                content.push(resolved.textBlock);
-            } else if (resolved.part) {
-                content.push(resolved.part);
-            }
-            if (resolved.uploadedFileName) {
-                try {
-                    await ai.files.delete({ name: resolved.uploadedFileName });
-                } catch (e) {}
-            }
+            resolved = await resolveFileContent(file);
         }
 
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: content,
-        }).catch(err => {
-            console.error(`[generateQnA] [Content Generation] Failed:`, err);
-            throw err;
-        });
-
-        if (response.text != null) {
-            console.log(response.text);
-            try {
-                const responseJson = JSON.parse(response.text);
-                return responseJson;
-            } catch (parseError) {
-                console.error(`[generateQnA] [JSON Parse] Failed to parse LLM response:`, response.text);
-                throw new Error("Invalid JSON response from LLM");
-            }
-        } else {
-            console.error(`[generateQnA] [Content Generation] No text in response`);
-            throw new Error("No response from LLM");
+        const text = await callOpenRouter("generateQnA", buildContent(systemPrompt, userPrompt, resolved), true);
+        console.log(text);
+        try {
+            const responseJson = JSON.parse(text);
+            return responseJson;
+        } catch (parseError) {
+            console.error(`[generateQnA] [JSON Parse] Failed to parse LLM response:`, text);
+            throw new Error("Invalid JSON response from LLM");
         }
     } catch (error) {
         console.error(`[generateQnA] Error:`, error);
@@ -166,7 +163,6 @@ export async function generateQnA(userPrompt: string, file?: any, count = 1) {
 
 export async function generateCloze(userPrompt: string, file?: any, count = 1) {
     try {
-        const content: ContentListUnion = [];
         const cardCount = Math.max(1, Math.min(20, Math.floor(count) || 1));
 
         const systemPrompt = cardCount > 1
@@ -210,43 +206,19 @@ export async function generateCloze(userPrompt: string, file?: any, count = 1) {
 
     ### Input Prompt:`;
 
-        const prompt = systemPrompt + userPrompt;
-        content.push(prompt);
-
+        let resolved: ResolvedFileContent | undefined;
         if (file) {
             console.log(`[generateCloze] [File Processing] Received: ${file.originalname} (${file.mimetype})`);
-            const resolved = await resolveFileContent(file);
-            if (resolved.textBlock) {
-                content.push(resolved.textBlock);
-            } else if (resolved.part) {
-                content.push(resolved.part);
-            }
-            if (resolved.uploadedFileName) {
-                try {
-                    await ai.files.delete({ name: resolved.uploadedFileName });
-                } catch (e) {}
-            }
+            resolved = await resolveFileContent(file);
         }
 
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: content,
-        }).catch(err => {
-            console.error(`[generateCloze] [Content Generation] Failed:`, err);
-            throw err;
-        });
-
-        if (response.text != null) {
-            try {
-                const responseJson = JSON.parse(response.text);
-                return responseJson;
-            } catch (parseError) {
-                console.error(`[generateCloze] [JSON Parse] Failed to parse LLM response:`, response.text);
-                throw new Error("Invalid JSON response from LLM");
-            }
-        } else {
-            console.error(`[generateCloze] [Content Generation] No text in response`);
-            throw new Error("No response from LLM");
+        const text = await callOpenRouter("generateCloze", buildContent(systemPrompt, userPrompt, resolved), true);
+        try {
+            const responseJson = JSON.parse(text);
+            return responseJson;
+        } catch (parseError) {
+            console.error(`[generateCloze] [JSON Parse] Failed to parse LLM response:`, text);
+            throw new Error("Invalid JSON response from LLM");
         }
     } catch (error) {
         console.error(`[generateCloze] Error:`, error);
@@ -313,46 +285,20 @@ export async function imageOcclusionLink(filePath: string) {
 }
 
 export async function generateDeck(userPrompt: string, count: number = 20, file?: any) {
-    let uploadedFileName: string | null = null;
     try {
-        const content: ContentListUnion = [];
         const systemPrompt = `You are a strict JSON generation API. Generate exactly ${count} flashcards based on the prompt and attachment provided below.\n\nInput Prompt:\n`;
-        const prompt = systemPrompt + userPrompt;
-        content.push(prompt);
 
+        let resolved: ResolvedFileContent | undefined;
         if (file) {
-            const resolved = await resolveFileContent(file);
-            if (resolved.textBlock) {
-                content.push(resolved.textBlock);
-            } else if (resolved.part) {
-                content.push(resolved.part);
-            }
-            uploadedFileName = resolved.uploadedFileName ?? null;
+            resolved = await resolveFileContent(file);
         }
 
-        const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
-            contents: content,
-            config: {
-                responseMimeType: "application/json",
-                responseSchema: DECK_RESPONSE_SCHEMA
-            }
-        });
-
-        if (response.text != null) {
-            const parsed = JSON.parse(response.text.trim());
-            return parsed.cards || [];
-        } else {
-            throw new Error("No response text from Gemini");
-        }
+        const text = await callOpenRouter("generateDeck", buildContent(systemPrompt, userPrompt, resolved), true);
+        const parsed = JSON.parse(text.trim());
+        return parsed.cards || [];
     } catch (error) {
         throw error;
     } finally {
-        if (uploadedFileName) {
-            try {
-                await ai.files.delete({ name: uploadedFileName });
-            } catch (e) {}
-        }
         if (file && file.path && fs.existsSync(file.path)) {
             try {
                 fs.unlinkSync(file.path);
