@@ -8,6 +8,7 @@ import { useSQLiteContext } from "expo-sqlite";
 import { getDeckQueueLocal, DeckCounts } from "../db/helpers/queue";
 import { deleteDeckLocal } from "../db/helpers/decks";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { palette } from "../constants/theme";
 
 interface DeckAccordionProps {
     deck: Deck;
@@ -23,6 +24,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
     const { settings } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
 
     const [counts, setCounts] = useState<DeckCounts>({
         newCount: 0,
@@ -50,6 +52,12 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
     const { newCount, learningCount, reviewCount, dueToday, studiedToday, estimatedTimeSeconds } = counts;
     const estimatedTimeMin = Math.round(estimatedTimeSeconds / 60);
     const estimatedTimeText = estimatedTimeMin < 1 && dueToday > 0 ? "<1m" : `${estimatedTimeMin}m`;
+
+    const stateItems = [
+        { label: "New", count: newCount, colors: palette.cardState.new },
+        { label: "Learning", count: learningCount, colors: palette.cardState.learning },
+        { label: "Review", count: reviewCount, colors: palette.cardState.review }
+    ];
 
     const handlePressStudy = () => {
         if (dueToday === 0) {
@@ -109,21 +117,35 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                     />
                 </View>
 
-                <View className="flex-row gap-2 mt-4">
-                    <View className="flex-1 items-center py-2.5 px-2 rounded-lg bg-primary-100/80 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900">
-                        <Text className="text-primary-950 dark:text-primary-200 text-base font-bold">{newCount}</Text>
-                        <Text className="text-primary-700 dark:text-primary-400 text-xs font-bold uppercase tracking-wide mt-0.5">New</Text>
-                    </View>
-
-                    <View className="flex-1 items-center py-2.5 px-2 rounded-lg bg-amber-100/80 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900">
-                        <Text className="text-amber-950 dark:text-amber-200 text-base font-bold">{learningCount}</Text>
-                        <Text className="text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wide mt-0.5">Learning</Text>
-                    </View>
-
-                    <View className="flex-1 items-center py-2.5 px-2 rounded-lg bg-review-soft dark:bg-review-softDark border border-review-border dark:border-review-borderDark">
-                        <Text className="text-review-text dark:text-review-textDark text-base font-bold">{reviewCount}</Text>
-                        <Text className="text-review-text dark:text-review-textDark text-xs font-bold uppercase tracking-wide mt-0.5">Review</Text>
-                    </View>
+                <View className="flex-row gap-2.5 mt-4">
+                    {stateItems.map((item) => (
+                        <View
+                            key={item.label}
+                            style={{
+                                backgroundColor: item.colors.bg[mode],
+                                borderColor: item.colors.border[mode],
+                                borderWidth: 1
+                            }}
+                            className="flex-1 flex-row rounded-lg overflow-hidden"
+                        >
+                            <View style={{ width: 3.5, backgroundColor: item.colors.accent[mode] }} />
+                            <View className="flex-1 py-2 pl-2.5 pr-2">
+                                <Text
+                                    style={{ color: item.colors.num[mode] }}
+                                    className="text-base font-bold"
+                                >
+                                    {item.count}
+                                </Text>
+                                <Text
+                                    numberOfLines={1}
+                                    style={{ color: item.colors.label[mode] }}
+                                    className="text-xs font-medium mt-0.5"
+                                >
+                                    {item.label}
+                                </Text>
+                            </View>
+                        </View>
+                    ))}
                 </View>
             </TouchableOpacity>
 

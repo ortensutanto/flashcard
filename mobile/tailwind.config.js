@@ -5,6 +5,7 @@ module.exports = {
     "./components/**/*.{js,jsx,ts,tsx}",
     "./src/**/*.{js,jsx,ts,tsx}",
   ],
+  darkMode: "class",
   presets: [require("nativewind/preset")],
   theme: {
     extend: {
@@ -70,13 +71,49 @@ module.exports = {
                 DEFAULT: "#CBC5EA",
                 dark: "#73628A"
             },
+            "state-new": {
+                soft: "#FAFAFC",
+                softDark: "#18161D",
+                border: "#E4E1EC",
+                borderDark: "#2E2938",
+                accent: "#2563A6",
+                accentDark: "#60A5FA",
+                num: "#2563A6",
+                numDark: "#60A5FA",
+                label: "#655C74",
+                labelDark: "#A89FB5"
+            },
+            "state-learning": {
+                soft: "#FAFAFC",
+                softDark: "#18161D",
+                border: "#E4E1EC",
+                borderDark: "#2E2938",
+                accent: "#D63D62",
+                accentDark: "#F47296",
+                num: "#D63D62",
+                numDark: "#F47296",
+                label: "#655C74",
+                labelDark: "#A89FB5"
+            },
+            "state-review": {
+                soft: "#FAFAFC",
+                softDark: "#18161D",
+                border: "#E4E1EC",
+                borderDark: "#2E2938",
+                accent: "#178076",
+                accentDark: "#4AD4C5",
+                num: "#178076",
+                numDark: "#4AD4C5",
+                label: "#655C74",
+                labelDark: "#A89FB5"
+            },
             review: {
-                soft: "#DFF0E4",
-                softDark: "#17301F",
-                border: "#A9CDB4",
-                borderDark: "#2E5540",
-                text: "#3B6A4C",
-                textDark: "#9CC9AA"
+                soft: "#FAFAFC",
+                softDark: "#18161D",
+                border: "#E4E1EC",
+                borderDark: "#2E2938",
+                text: "#178076",
+                textDark: "#4AD4C5"
             },
             // Review grades. Again/Hard/Easy come from the stock scales; Good
             // uses the palette green so the four grades read as four distinct
@@ -92,4 +129,3 @@ module.exports = {
   },
   plugins: [],
 }
-

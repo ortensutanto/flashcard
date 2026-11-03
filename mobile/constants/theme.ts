@@ -77,11 +77,35 @@ heatmap: {
         dark: ["#332E36", "#3D3740", "#5F5468", "#9684AC", "#9CC9AA"]
     },
 
+    cardState: {
+        new: {
+            bg: { light: "#FAFAFC", dark: "#18161D" },
+            border: { light: "#E4E1EC", dark: "#2E2938" },
+            accent: { light: "#2563A6", dark: "#60A5FA" },
+            num: { light: "#2563A6", dark: "#60A5FA" },
+            label: { light: "#655C74", dark: "#A89FB5" }
+        },
+        learning: {
+            bg: { light: "#FAFAFC", dark: "#18161D" },
+            border: { light: "#E4E1EC", dark: "#2E2938" },
+            accent: { light: "#D63D62", dark: "#F47296" },
+            num: { light: "#D63D62", dark: "#F47296" },
+            label: { light: "#655C74", dark: "#A89FB5" }
+        },
+        review: {
+            bg: { light: "#FAFAFC", dark: "#18161D" },
+            border: { light: "#E4E1EC", dark: "#2E2938" },
+            accent: { light: "#178076", dark: "#4AD4C5" },
+            num: { light: "#178076", dark: "#4AD4C5" },
+            label: { light: "#655C74", dark: "#A89FB5" }
+        }
+    },
+
 maturity: {
-        new: { light: "#73628A", dark: "#9684AC" },
-        learning: { light: "#CBC5EA", dark: "#A79BC4" },
-        young: { light: "#313D5A", dark: "#B7A8C6" },
-        mature: { light: "#4E7D5F", dark: "#9CC9AA" }
+        new: { light: "#2563A6", dark: "#60A5FA" },
+        learning: { light: "#D63D62", dark: "#F47296" },
+        young: { light: "#2CA398", dark: "#6EE2D5" },
+        mature: { light: "#178076", dark: "#4AD4C5" }
     },
 
 success: {
