@@ -62,13 +62,13 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
     const getRatingLabel = (rating: number) => {
         switch (rating) {
             case 1:
-                return { text: "Again", textClass: "text-rose-600 dark:text-rose-400" };
+                return { text: "Again", textClass: "text-anki-again-text dark:text-anki-again-text-dark" };
             case 2:
-                return { text: "Hard", textClass: "text-amber-600 dark:text-amber-400" };
+                return { text: "Hard", textClass: "text-anki-hard-text dark:text-anki-hard-text-dark" };
             case 3:
-                return { text: "Good", textClass: "text-grade-goodText dark:text-grade-goodText-dark" };
+                return { text: "Good", textClass: "text-anki-good-text dark:text-anki-good-text-dark" };
             case 4:
-                return { text: "Easy", textClass: "text-primary-700 dark:text-primary-300" };
+                return { text: "Easy", textClass: "text-anki-easy-text dark:text-anki-easy-text-dark" };
             default:
                 return { text: "Review", textClass: "text-gray-600 dark:text-gray-300" };
         }

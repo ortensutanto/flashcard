@@ -246,22 +246,22 @@ return (
                         <StatRow
                             label={t("stats.answer_again")}
                             value={`${stats.ratingDist.againCount}`}
-                            valueClass="text-rose-600 dark:text-rose-400"
+                            valueClass="text-anki-again-text dark:text-anki-again-text-dark"
                         />
                         <StatRow
                             label={t("stats.answer_hard")}
                             value={`${stats.ratingDist.hardCount}`}
-                            valueClass="text-amber-600 dark:text-amber-400"
+                            valueClass="text-anki-hard-text dark:text-anki-hard-text-dark"
                         />
                         <StatRow
                             label={t("stats.answer_good")}
                             value={`${stats.ratingDist.goodCount}`}
-                            valueClass="text-grade-goodText dark:text-grade-goodText-dark"
+                            valueClass="text-anki-good-text dark:text-anki-good-text-dark"
                         />
                         <StatRow
                             label={t("stats.answer_easy")}
                             value={`${stats.ratingDist.easyCount}`}
-                            valueClass="text-primary-700 dark:text-primary-300"
+                            valueClass="text-anki-easy-text dark:text-anki-easy-text-dark"
                         />
                     </View>
                 </>

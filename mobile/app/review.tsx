@@ -251,10 +251,10 @@ const currentRatings = useMemo(() => {
         if (!repeatResult) return [];
         const now = new Date();
         return [
-            { label: "Again", value: Rating.Again, color: "bg-rose-500", interval: formatInterval(repeatResult[Rating.Again].card.due, now) },
-            { label: "Hard", value: Rating.Hard, color: "bg-amber-500", interval: formatInterval(repeatResult[Rating.Hard].card.due, now) },
-            { label: "Good", value: Rating.Good, color: "bg-grade-good dark:bg-grade-good-dark", interval: formatInterval(repeatResult[Rating.Good].card.due, now) },
-            { label: "Easy", value: Rating.Easy, color: "bg-primary-600", interval: formatInterval(repeatResult[Rating.Easy].card.due, now) }
+            { label: "Again", value: Rating.Again, color: "bg-anki-again dark:bg-anki-again-dark", text: "text-anki-again-text dark:text-anki-again-text-dark", interval: formatInterval(repeatResult[Rating.Again].card.due, now) },
+            { label: "Hard", value: Rating.Hard, color: "bg-anki-hard dark:bg-anki-hard-dark", text: "text-anki-hard-text dark:text-anki-hard-text-dark", interval: formatInterval(repeatResult[Rating.Hard].card.due, now) },
+            { label: "Good", value: Rating.Good, color: "bg-anki-good dark:bg-anki-good-dark", text: "text-anki-good-text dark:text-anki-good-text-dark", interval: formatInterval(repeatResult[Rating.Good].card.due, now) },
+            { label: "Easy", value: Rating.Easy, color: "bg-anki-easy dark:bg-anki-easy-dark", text: "text-anki-easy-text dark:text-anki-easy-text-dark", interval: formatInterval(repeatResult[Rating.Easy].card.due, now) }
         ];
     }, [repeatResult]);
 
@@ -403,10 +403,10 @@ return (
                                         onPress={() => handleRatingPress(r.value)}
                                         className={`flex-1 px-1 py-3.5 rounded-xl items-center justify-center ${r.color}`}
                                     >
-                                        <Text className="text-white font-bold text-base">
+                                        <Text className={`${r.text} font-bold text-base`}>
                                             {r.label}
                                         </Text>
-                                        <Text className="text-white font-medium text-xs mt-0.5">
+                                        <Text className={`${r.text} font-medium text-xs mt-0.5`}>
                                             {r.interval}
                                         </Text>
                                     </TouchableOpacity>
