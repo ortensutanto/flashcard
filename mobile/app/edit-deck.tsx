@@ -10,6 +10,7 @@ import {
     Modal,
     KeyboardAvoidingView,
     Platform,
+    Image,
 
 } from "react-native";
 import { useColorScheme } from "nativewind";
@@ -29,6 +30,7 @@ import { getCardsLocal, deleteCardLocal } from "../db/helpers/cards";
 import { getDecksLocal, updateDeckTitleLocal, updateDeckMetadataLocal } from "../db/helpers/decks";
 import { updateSharedDeckMetadata } from "../services/sharedDecks";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { isUnreachableLocalImageUriOnWeb, normalizeImageUri } from "../utils/imageOcclusion";
 
 export default function EditDeckScreen() {
     const { deckId } = useLocalSearchParams<{ deckId: string }>();
@@ -439,6 +441,22 @@ export default function EditDeckScreen() {
                                         <View className="mb-2">
                                             <EnrichedMarkdownText flavor="github" markdown={frontText} markdownStyle={getMarkdownThemeStyle(isDark)} />
                                         </View>
+
+                                        {card.cardType === "Image Occlusion" && (() => {
+                                            const rawUri = normalizeImageUri((card.payload as any)?.imageUri || (card.payload as any)?.ocrImage);
+                                            if (rawUri && !isUnreachableLocalImageUriOnWeb(rawUri)) {
+                                                return (
+                                                    <View className="w-full h-40 rounded-lg overflow-hidden bg-black mt-2 mb-1 items-center justify-center">
+                                                        <Image
+                                                            source={{ uri: rawUri }}
+                                                            style={{ width: "100%", height: "100%" }}
+                                                            resizeMode="contain"
+                                                        />
+                                                    </View>
+                                                );
+                                            }
+                                            return null;
+                                        })()}
 
                                         {isExpanded && (
                                             <View className="mt-4">

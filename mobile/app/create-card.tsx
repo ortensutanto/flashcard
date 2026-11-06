@@ -27,6 +27,13 @@ import SkiaImageOcclusion from "@/components/SkiaImageOcclusion";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { OcclusionBox } from "../types";
 import { API_URL } from "../constants/api";
+import {
+    clearCreateCardDraft,
+    convertPickedAssetToPersistentImage,
+    loadCreateCardDraft,
+    normalizeImageUri,
+    saveCreateCardDraft
+} from "../utils/imageOcclusion";
 
 const api_url = API_URL;
 
@@ -140,6 +147,8 @@ const handleBackChange = (val: string) => {
     };
 
 const [imageUri, setImageUri] = useState<string | null>(null);
+    const [imageUploadUri, setImageUploadUri] = useState<string | null>(null);
+    const draftHydratedRef = useRef(false);
     const [imageFileName, setImageFileName] = useState('');
     const [imageFileType, setImageFileType] = useState('');
     const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
@@ -248,6 +257,68 @@ const aiAbortRef = useRef<AbortController | null>(null);
     }, []);
 
     const frontInputWrapRef = useRef<View>(null);
+
+    React.useEffect(() => {
+        if (cardId || Platform.OS !== "web") {
+            draftHydratedRef.current = true;
+            return;
+        }
+        const draft = loadCreateCardDraft();
+        if (draft) {
+            if (draft.cardType) setCardType(draft.cardType);
+            if (!deckId && draft.deckTitle) setDeckTitle(draft.deckTitle);
+            if (draft.qnaFront) setQnaFront(draft.qnaFront);
+            if (draft.qnaBack) setQnaBack(draft.qnaBack);
+            if (draft.clozeText) setClozeText(draft.clozeText);
+            if (Array.isArray(draft.selectedTags)) setSelectedTags(draft.selectedTags);
+            if (draft.imageUri) {
+                const normDraftUri = normalizeImageUri(draft.imageUri);
+                setImageUri(normDraftUri || null);
+                setImageUploadUri(normDraftUri || null);
+            }
+            if (draft.imageFileName) setImageFileName(draft.imageFileName);
+            if (draft.imageFileType) setImageFileType(draft.imageFileType);
+            if (draft.imageDimensions && draft.imageDimensions.width > 0 && draft.imageDimensions.height > 0) {
+                setImageDimensions(draft.imageDimensions);
+            }
+            if (Array.isArray(draft.manualBoxes)) setManualBoxes(draft.manualBoxes);
+            setInputTrigger((prev) => prev + 1);
+        }
+        draftHydratedRef.current = true;
+    }, [cardId, deckId]);
+
+    React.useEffect(() => {
+        if (cardId || Platform.OS !== "web" || !draftHydratedRef.current) return;
+        const timer = setTimeout(() => {
+            saveCreateCardDraft({
+                cardType,
+                deckTitle,
+                qnaFront,
+                qnaBack,
+                clozeText,
+                selectedTags,
+                imageUri,
+                imageFileName,
+                imageFileType,
+                imageDimensions,
+                manualBoxes
+            });
+        }, 150);
+        return () => clearTimeout(timer);
+    }, [
+        cardId,
+        cardType,
+        deckTitle,
+        qnaFront,
+        qnaBack,
+        clozeText,
+        selectedTags,
+        imageUri,
+        imageFileName,
+        imageFileType,
+        imageDimensions,
+        manualBoxes
+    ]);
     const backInputWrapRef = useRef<View>(null);
 
 React.useEffect(() => {
@@ -266,7 +337,9 @@ React.useEffect(() => {
                 } else if (card.cardType === "Cloze Deletion") {
                     setClozeText(p.text || "");
                 } else if (card.cardType === "Image Occlusion") {
-                    setImageUri(p.imageUri || null);
+                    const normCardImageUri = normalizeImageUri(p.imageUri || p.ocrImage);
+                    setImageUri(normCardImageUri || null);
+                    setImageUploadUri(normCardImageUri || null);
                     setImageDimensions({
                         width: p.imageWidth || 0,
                         height: p.imageHeight || 0
@@ -308,15 +381,20 @@ const pickImage = async () => {
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
             allowsEditing: true,
-            quality: 1,
+            quality: 0.75,
+            base64: Platform.OS !== "web",
         });
         if (!result.canceled) {
-            setImageUri(result.assets[0].uri);
+            const persistentImg = await convertPickedAssetToPersistentImage(result.assets[0]);
+            setImageUri(persistentImg.uri);
+            setImageUploadUri(Platform.OS === "web" ? persistentImg.uri : result.assets[0].uri);
+            setManualBoxes([]);
+            setSelectedBoxId(null);
             setImageFileName(result.assets[0].fileName || "image.jpg");
-            setImageFileType(result.assets[0].mimeType || "image/jpeg");
+            setImageFileType(persistentImg.mimeType || result.assets[0].mimeType || "image/jpeg");
             setImageDimensions({
-                width: result.assets[0].width,
-                height: result.assets[0].height
+                width: persistentImg.width || result.assets[0].width,
+                height: persistentImg.height || result.assets[0].height
             });
         }
     };
@@ -366,6 +444,7 @@ try {
                         selectedTags.join(","),
                         resolvedDeckId
                     );
+                    clearCreateCardDraft();
                     Alert.alert(t("create_card.success"), t("create_card.card_updated"), [
                         { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
@@ -386,6 +465,7 @@ try {
                             tags: selectedTags.join(",")
                         });
                     }
+                    clearCreateCardDraft();
                     Alert.alert(t("create_card.success"), t("create_card.cards_saved"), [
                         { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
@@ -425,6 +505,7 @@ try {
                         selectedTags.join(","),
                         resolvedDeckId
                     );
+                    clearCreateCardDraft();
                     Alert.alert(t("create_card.success"), t("create_card.card_updated"), [
                         { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
@@ -440,6 +521,7 @@ try {
                             tags: selectedTags.join(",")
                         });
                     }
+                    clearCreateCardDraft();
                     Alert.alert(t("create_card.success"), t("create_card.cards_saved"), [
                         { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
@@ -474,7 +556,8 @@ try {
                     tags: selectedTags.join(",")
                 });
 
-Alert.alert(t("create_card.success"), t("create_card.card_saved"), [
+                clearCreateCardDraft();
+                Alert.alert(t("create_card.success"), t("create_card.card_saved"), [
                     { text: t("create_card.ok"), onPress: () => router.back() }
                 ]);
             }
@@ -523,6 +606,7 @@ const saveGeneratedCards = async (cards: { front: string; back: string }[]) => {
             const msg = skipped > 0
                 ? t("create_card.bulk_saved_skipped").replace("{count}", String(saved)).replace("{skipped}", String(skipped))
                 : t("create_card.bulk_saved").replace("{count}", String(saved));
+            clearCreateCardDraft();
             Alert.alert(t("create_card.success"), msg, [
                 { text: t("create_card.ok"), onPress: () => router.back() }
             ]);
@@ -585,6 +669,7 @@ const saveGeneratedClozeCards = async (cards: { front: string }[]) => {
             const msg = skipped > 0
                 ? t("create_card.bulk_saved_skipped").replace("{count}", String(saved)).replace("{skipped}", String(skipped))
                 : t("create_card.bulk_saved").replace("{count}", String(saved));
+            clearCreateCardDraft();
             Alert.alert(t("create_card.success"), msg, [
                 { text: t("create_card.ok"), onPress: () => router.back() }
             ]);
@@ -815,7 +900,7 @@ if (!response.ok) {
             }
 
 const result = await response.json();
-            setImageUri(fileUri);
+            setImageUri((prev) => prev || normalizeImageUri(fileUri));
             if (result.data && result.data.dimensions) {
                 setImageDimensions(result.data.dimensions);
             }
@@ -862,7 +947,8 @@ if (label === 'Photo / Image') {
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ['images'],
                 allowsEditing: true,
-                quality: 1,
+                quality: 0.75,
+            base64: Platform.OS !== "web",
             });
 
 if (!result.canceled) {
@@ -1329,7 +1415,7 @@ return (
                                 return;
                             }
                             generateImageOcclusion(
-                                imageUri,
+                                imageUploadUri || imageUri,
                                 imageFileName || "image.jpg",
                                 imageFileType || "image/jpeg"
                             );

@@ -504,6 +504,8 @@
         "clear_all": "Hapus Semua",
         "change": "Ganti",
         "tap_to_select_image": "Ketuk untuk memilih gambar",
+        "image_unavailable_title": "Gambar tidak tersedia",
+        "image_unavailable_msg": "Gambar asli kartu ini dulu tersimpan sebagai tautan sementara perangkat. Edit kartu atau unggah ulang dek bersama agar gambar tersimpan permanen.",
         "live_preview": "Pratinjau langsung",
         "front": "Depan",
         "front_image": "Depan (Gambar)",

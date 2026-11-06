@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import { base64ToUint8Array, normalizeImageUri } from "../utils/imageOcclusion";
 import {
     View,
     StyleSheet,
@@ -31,7 +32,14 @@ const SkiaImageOcclusion: React.FC<Props> = ({
     onSelectBox,
     isDrawingEnabled = false,
 }) => {
-    const skiaImage = useImage(imageUri);
+    const resolvedSource = useMemo(() => {
+        const norm = normalizeImageUri(imageUri);
+        if (norm.startsWith("data:")) {
+            return base64ToUint8Array(norm) ?? norm;
+        }
+        return norm;
+    }, [imageUri]);
+    const skiaImage = useImage(resolvedSource);
     const [layoutSize, setLayoutSize] = useState({ width: 0, height: 0 });
     const [dragMode, setDragMode] = useState<"draw" | "move" | "resize" | null>(null);
     const [activeHandle, setActiveHandle] = useState<string | null>(null);

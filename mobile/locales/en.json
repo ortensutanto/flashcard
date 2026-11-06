@@ -504,6 +504,8 @@
         "clear_all": "Clear All",
         "change": "Change",
         "tap_to_select_image": "Tap to select an image",
+        "image_unavailable_title": "Image unavailable",
+        "image_unavailable_msg": "This card's original image was saved as a temporary device link. Edit the card or re-upload the shared deck to embed the image permanently.",
         "live_preview": "Live preview",
         "front": "Front",
         "front_image": "Front (Image)",
