@@ -1,6 +1,7 @@
 import "../global.css";
 
 import { useEffect } from "react";
+import { Alert, Platform } from "react-native";
 import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
@@ -10,6 +11,28 @@ import { AppSettingsProvider, useAppSettings } from "@/db/helpers/app-settings-c
 import { SyncProvider } from "@/hooks/useSync";
 import { initNotificationHandler, reconcileDailyReminder } from "@/services/notifications";
 import { palette } from "@/constants/theme";
+
+if (Platform.OS === "web" && typeof window !== "undefined") {
+    Alert.alert = (title, message, buttons) => {
+        const text = [title, message].filter(Boolean).join("\n\n");
+        if (!buttons || buttons.length === 0) {
+            window.alert(text);
+            return;
+        }
+        if (buttons.length === 1) {
+            window.alert(text);
+            buttons[0]?.onPress?.();
+            return;
+        }
+        const cancelBtn = buttons.find((b) => b.style === "cancel") ?? buttons[0];
+        const confirmBtn = buttons.find((b) => b.style !== "cancel") ?? buttons[buttons.length - 1];
+        if (window.confirm(text)) {
+            confirmBtn?.onPress?.();
+        } else {
+            cancelBtn?.onPress?.();
+        }
+    };
+}
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 

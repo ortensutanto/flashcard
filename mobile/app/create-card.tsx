@@ -15,7 +15,8 @@ import {
 } from "react-native";
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated";
 import { useColorScheme } from "nativewind";
-import { EnrichedMarkdownText, EnrichedMarkdownTextInput } from 'react-native-enriched-markdown';
+import { EnrichedMarkdownText } from 'react-native-enriched-markdown';
+import MarkdownTextInput from '@/components/MarkdownTextInput';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { SafeAreaView } from "react-native-safe-area-context";
 import Fontisto from '@expo/vector-icons/Fontisto';
@@ -207,6 +208,7 @@ const aiAbortRef = useRef<AbortController | null>(null);
     const measureAndScrollInput = (ref: View) => {
         const scroll = scrollRef.current;
         if (!scroll) return;
+        if (Platform.OS === "web" || typeof ref.measureInWindow !== "function") return;
         ref.measureInWindow((_x, y, _width, height) => {
             const winHeight = Dimensions.get("window").height;
             const visibleBottom = winHeight - keyboardHeightRef.current;
@@ -696,17 +698,27 @@ const describeAiError = (error: any): string => {
         return t("create_card.generation_offline");
     };
 
+const appendFileToFormData = async (formData: FormData, fileUri: string, fileName: string, fileType: string) => {
+        if (Platform.OS === "web") {
+            const res = await fetch(fileUri);
+            const blob = await res.blob();
+            formData.append("file", blob, fileName);
+        } else {
+            formData.append("file", {
+                uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
+                name: fileName,
+                type: fileType
+            } as any);
+        }
+    };
+
 const generateQna = async (prompt: string, fileUri: string, fileName: string, fileType: string, count = 1) => {
         const formData = new FormData();
         formData.append("prompt", prompt);
         formData.append("count", String(count));
 
 if (fileUri && fileUri.trim() !== "") {
-            formData.append("file", {
-                uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
-                name: fileName,
-                type: fileType
-            } as any);
+            await appendFileToFormData(formData, fileUri, fileName, fileType);
         }
 
 aiCancelledRef.current = false;
@@ -748,11 +760,7 @@ const generateCloze = async (prompt: string, fileUri: string, fileName: string, 
         formData.append("count", String(count));
 
 if (fileUri && fileUri.trim() !== "") {
-            formData.append("file", {
-                uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
-                name: fileName,
-                type: fileType
-            } as any);
+            await appendFileToFormData(formData, fileUri, fileName, fileType);
         }
 
 aiCancelledRef.current = false;
@@ -790,11 +798,7 @@ const result = await response.json();
 const generateImageOcclusion = async (fileUri: string, fileName: string, fileType: string) => {
         const formData = new FormData();
         if (fileUri && fileUri.trim() !== "") {
-            formData.append("file", {
-                uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
-                name: fileName,
-                type: fileType
-            } as any);
+            await appendFileToFormData(formData, fileUri, fileName, fileType);
         } else {
             return;
         }
@@ -1025,8 +1029,8 @@ const handleClozeAction = () => {
         const { start, end } = clozeSelection;
         if (start === end) return;
 
-let rawStart = getRawIndex(clozeText, start, false);
-        let rawEnd = getRawIndex(clozeText, end, true);
+let rawStart = Platform.OS === "web" ? start : getRawIndex(clozeText, start, false);
+        let rawEnd = Platform.OS === "web" ? end : getRawIndex(clozeText, end, true);
 
 const beforeSelection = clozeText.substring(0, rawStart);
         const afterSelection = clozeText.substring(rawEnd);
@@ -1086,7 +1090,7 @@ const renderFrontContent = () => {
         if (cardType === "Cloze Deletion") {
             return (
                 <View ref={frontInputWrapRef} collapsable={false}>
-                    <EnrichedMarkdownTextInput
+                    <MarkdownTextInput
                         key={"cloze-" + inputTrigger}
                         multiline
                         style={markdownInputStyle}
@@ -1107,7 +1111,7 @@ const renderFrontContent = () => {
         } else if (cardType === "Question and Answer") {
             return (
                 <View ref={frontInputWrapRef} collapsable={false}>
-                    <EnrichedMarkdownTextInput
+                    <MarkdownTextInput
                         key={"qna-front-" + inputTrigger}
                         multiline
                         style={markdownInputStyle}
@@ -1465,7 +1469,7 @@ return (
                         {isBackExpanded && (
                             <View className="px-5 pb-5">
                                 <View ref={backInputWrapRef} collapsable={false}>
-                                    <EnrichedMarkdownTextInput
+                                    <MarkdownTextInput
                                         key={"qna-back-" + inputTrigger}
                                         multiline
                                         style={markdownInputStyle}
