@@ -77,6 +77,23 @@ export default function HomeScreen() {
     const [cardCount, setCardCount] = useState(20);
     const [cardCountInput, setCardCountInput] = useState("20");
 
+    const getSortOptionLabel = (option: SortOption): string => {
+        switch (option) {
+            case SortOption.TitleAz:
+                return t("home.sort_title_az");
+            case SortOption.TitleZa:
+                return t("home.sort_title_za");
+            case SortOption.RecentUpdated:
+                return t("home.sort_recent");
+            case SortOption.MostCards:
+                return t("home.sort_most_cards");
+            case SortOption.FewestCards:
+                return t("home.sort_fewest_cards");
+            default:
+                return option;
+        }
+    };
+
     const sanitizeCardCount = (val: number): number => {
         return Math.max(5, Math.min(30, val));
     };
@@ -194,18 +211,24 @@ export default function HomeScreen() {
             if (createMode === "manual") {
                 await createDeckLocal(db, newDeckTitle.trim());
             } else {
-                setCreatingStatus("Generating flashcards with AI...");
+                setCreatingStatus(t("home.ai_generating_status"));
                 const formData = new FormData();
                 formData.append("topic", newDeckTitle.trim());
                 formData.append("prompt", aiPrompt.trim());
                 formData.append("count", String(cardCount));
 
                 if (attachment) {
-                    formData.append("file", {
-                        uri: attachment.uri,
-                        name: attachment.name,
-                        type: attachment.mimeType || "application/octet-stream"
-                    } as any);
+                    if (Platform.OS === "web") {
+                        const fileRes = await fetch(attachment.uri);
+                        const blob = await fileRes.blob();
+                        formData.append("file", blob, attachment.name);
+                    } else {
+                        formData.append("file", {
+                            uri: attachment.uri,
+                            name: attachment.name,
+                            type: attachment.mimeType || "application/octet-stream"
+                        } as any);
+                    }
                 }
 
                 const response = await fetch(`${API_URL}/generate/deck`, {
@@ -215,7 +238,7 @@ export default function HomeScreen() {
 
                 if (!response.ok) {
                     const errData = await response.json().catch(() => ({}));
-                    throw new Error(errData.error || "AI service failed to generate cards.");
+                    throw new Error(errData.error || t("home.ai_failed"));
                 }
 
                 const data = await response.json();
@@ -226,7 +249,7 @@ export default function HomeScreen() {
                     : [];
 
                 if (cardsArray.length === 0) {
-                    throw new Error("No cards were generated.");
+                    throw new Error(t("home.ai_no_cards"));
                 }
 
                 const newDeck = await createDeckLocal(db, newDeckTitle.trim());
@@ -319,12 +342,12 @@ export default function HomeScreen() {
                 <View className="flex-row justify-between items-center">
                     <Text className="text-3xl font-bold text-gray-800 dark:text-gray-100">
                         {activeTab === "home"
-                            ? "Your Decks"
+                            ? t("home.title")
                             : activeTab === "search"
-                            ? "Search & Browse"
+                            ? t("home.search_title")
                             : activeTab === "stats"
-                            ? "User Statistics"
-                            : "Settings"}
+                            ? t("home.stats_title")
+                            : t("settings.title")}
                     </Text>
                     {activeTab === "home" && <SyncButton />}
                 </View>
@@ -340,7 +363,7 @@ export default function HomeScreen() {
                 <View className="flex-1 justify-center items-center">
                     <ActivityIndicator size="large" color="#5F4F73" />
                     <Text className="text-gray-500 dark:text-gray-400 text-sm mt-3 font-medium">
-                        Loading your database...
+                        {t("home.loading_db")}
                     </Text>
                 </View>
             ) : decks.length === 0 ? (
@@ -368,9 +391,9 @@ export default function HomeScreen() {
                     )}
                     <View className="justify-center py-6">
                         <View className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6 w-full">
-                            <Text className="text-xl font-bold text-gray-800 dark:text-gray-100">No decks yet</Text>
+                            <Text className="text-xl font-bold text-gray-800 dark:text-gray-100">{t("home.no_decks_title")}</Text>
                             <Text className="text-base text-gray-600 dark:text-gray-400 mt-2">
-                                Create a deck, then add cards by hand or generate them from a file.
+                                {t("home.no_decks_sub")}
                             </Text>
                             <TouchableOpacity
                                 activeOpacity={0.85}
@@ -378,7 +401,7 @@ export default function HomeScreen() {
                                 className="bg-primary-800 active:bg-primary-900 px-6 py-4 rounded-xl mt-6 self-start flex-row items-center gap-2"
                             >
                                 <Ionicons name="add" size={20} color="white" />
-                                <Text className="text-white font-bold text-base">Create a deck</Text>
+                                <Text className="text-white font-bold text-base">{t("home.create_a_deck")}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -478,16 +501,16 @@ export default function HomeScreen() {
                     {selectedTags.length > 0 && (
                         <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl px-4 py-3 mb-4 flex-row items-center justify-between">
                             <Text className="text-primary-800 dark:text-primary-300 text-sm font-bold flex-1" numberOfLines={1}>
-                                Decks with all tags: {selectedTags.map((t) => t.name).join(", ")}
+                                {t("home.decks_with_all_tags").replace("{tags}", selectedTags.map((tag) => tag.name).join(", "))}
                             </Text>
                             <Text className="text-primary-800 dark:text-primary-400 text-xs font-bold ml-2">
-                                {visibleDecks.length} decks
+                                {t("home.decks_count").replace("{count}", String(visibleDecks.length))}
                             </Text>
                         </View>
                     )}
                     {sortedDecks.length === 0 ? (
                         <Text className="text-gray-500 dark:text-gray-400 text-sm text-center mt-8">
-                            No decks match the current filter.
+                            {t("home.no_decks_filter")}
                         </Text>
                     ) : sortedDecks.map((deck) => (
                         <DeckAccordion
@@ -532,7 +555,7 @@ export default function HomeScreen() {
                         >
                             <Ionicons name="cloud-download-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
-                                Shared decks
+                                {t("home.menu_shared_decks")}
                             </Text>
                         </TouchableOpacity>
 
@@ -546,7 +569,7 @@ export default function HomeScreen() {
                         >
                             <Ionicons name="folder-open-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
-                                New deck
+                                {t("home.menu_new_deck")}
                             </Text>
                         </TouchableOpacity>
 
@@ -560,7 +583,7 @@ export default function HomeScreen() {
                         >
                             <Ionicons name="create-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
-                                New card
+                                {t("home.menu_new_card")}
                             </Text>
                         </TouchableOpacity>
                     </View>
@@ -597,7 +620,7 @@ export default function HomeScreen() {
                             activeTab === "home" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
                         }`}
                     >
-                        Home
+                        {t("tabs.home")}
                     </Text>
                 </TouchableOpacity>
 
@@ -619,7 +642,7 @@ export default function HomeScreen() {
                             activeTab === "search" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
                         }`}
                     >
-                        Search
+                        {t("tabs.search")}
                     </Text>
                 </TouchableOpacity>
 
@@ -656,7 +679,7 @@ export default function HomeScreen() {
                             activeTab === "stats" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
                         }`}
                     >
-                        Stats
+                        {t("tabs.stats")}
                     </Text>
                 </TouchableOpacity>
 
@@ -678,7 +701,7 @@ export default function HomeScreen() {
                             activeTab === "settings" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
                         }`}
                     >
-                        Settings
+                        {t("tabs.settings")}
                     </Text>
                 </TouchableOpacity>
             </View>
@@ -748,7 +771,7 @@ export default function HomeScreen() {
                                     />
                                     <Text
                                         className={`font-bold text-base ${
-                                            createMode === "ai" ? "text-white" : "text-gray-500 dark:text-gray-400"
+                                            createMode === "ai" ? "text-primary-800 dark:text-primary-300" : "text-gray-500 dark:text-gray-400"
                                         }`}
                                     >
                                         {t("create_deck.mode_ai")}
@@ -905,13 +928,13 @@ export default function HomeScreen() {
                     >
                         <View className="flex-row justify-between items-center mb-4 border-b border-gray-200 dark:border-gray-700 pb-3">
                             <Text className="text-gray-800 dark:text-gray-100 text-lg font-bold">
-                                Sort decks
+                                {t("home.sort_decks")}
                             </Text>
                             <TouchableOpacity
                                 hitSlop={10}
                                 onPress={() => setIsSortModalVisible(false)}
                                 accessibilityRole="button"
-                                accessibilityLabel="Close sort options"
+                                accessibilityLabel={t("home.close_sort")}
                                 className="w-10 h-10 -mr-2 items-center justify-center"
                             >
                                 <Ionicons name="close" size={22} color={isDark ? "#B4ACBE" : "#8E8496"} />
@@ -931,7 +954,7 @@ export default function HomeScreen() {
                                     <Text className={`text-base font-bold ${
                                         !sortBy ? "text-primary-800 dark:text-primary-300" : "text-gray-700 dark:text-gray-300"
                                     }`}>
-                                        No sort (default)
+                                        {t("home.sort_none")}
                                     </Text>
                                     <Ionicons
                                         name={!sortBy ? "radio-button-on" : "radio-button-off"}
@@ -956,7 +979,7 @@ export default function HomeScreen() {
                                                     ? "text-primary-800 dark:text-primary-300"
                                                     : "text-gray-700 dark:text-gray-300"
                                             }`}>
-                                                {option}
+                                                {getSortOptionLabel(option)}
                                             </Text>
                                             <Ionicons
                                                 name={isSelected ? "radio-button-on" : "radio-button-off"}
@@ -973,7 +996,7 @@ export default function HomeScreen() {
                                 className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl items-center justify-center mt-1"
                                 activeOpacity={0.85}
                             >
-                                <Text className="text-white font-bold text-base">Done</Text>
+                                <Text className="text-white font-bold text-base">{t("home.done")}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>

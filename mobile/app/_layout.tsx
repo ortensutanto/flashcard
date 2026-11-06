@@ -52,6 +52,7 @@ function NotificationInitializer() {
 
 function RootStack() {
     const { colorScheme } = useColorScheme();
+    const { t } = useAppSettings();
     const isDark = colorScheme === "dark";
 
     return (
@@ -68,14 +69,14 @@ function RootStack() {
             }}
         >
             <Stack.Screen name="index" options={{ headerShown: false }} />
-            <Stack.Screen name="create-card" options={{ title: "Create Card" }} />
-            <Stack.Screen name="review" options={{ title: "Study" }} />
-            <Stack.Screen name="stats" options={{ title: "User Statistics" }} />
+            <Stack.Screen name="create-card" options={{ title: t("create_card.create_title") }} />
+            <Stack.Screen name="review" options={{ title: t("review.title") }} />
+            <Stack.Screen name="stats" options={{ title: t("home.stats_title") }} />
             <Stack.Screen name="browse" options={{ headerShown: false }} />
-            <Stack.Screen name="browse-tags" options={{ title: "Filter by Tags" }} />
-            <Stack.Screen name="shared-decks/index" options={{ title: "Shared Decks" }} />
-            <Stack.Screen name="shared-decks/[id]" options={{ title: "Shared Decks" }} />
-            <Stack.Screen name="shared-decks/upload" options={{ title: "Upload Shared Deck" }} />
+            <Stack.Screen name="browse-tags" options={{ title: t("browse.filter_by_tags") }} />
+            <Stack.Screen name="shared-decks/index" options={{ title: t("shared_decks.title") }} />
+            <Stack.Screen name="shared-decks/[id]" options={{ title: t("shared_decks.title") }} />
+            <Stack.Screen name="shared-decks/upload" options={{ title: t("shared_decks.upload_title") }} />
         </Stack>
     );
 }

@@ -21,7 +21,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
     const [isOpen, setIsOpen] = useState(false);
     const db = useSQLiteContext();
     const router = useRouter();
-    const { settings } = useAppSettings();
+    const { settings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
     const mode = isDark ? "dark" : "light";
@@ -54,16 +54,16 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
     const estimatedTimeText = estimatedTimeMin < 1 && dueToday > 0 ? "<1m" : `${estimatedTimeMin}m`;
 
     const stateItems = [
-        { label: "New", count: newCount, colors: palette.cardState.new },
-        { label: "Learning", count: learningCount, colors: palette.cardState.learning },
-        { label: "Review", count: reviewCount, colors: palette.cardState.review }
+        { id: "new", label: t("deck_card.new"), count: newCount, colors: palette.cardState.new },
+        { id: "learning", label: t("deck_card.learning"), count: learningCount, colors: palette.cardState.learning },
+        { id: "review", label: t("deck_card.review"), count: reviewCount, colors: palette.cardState.review }
     ];
 
     const handlePressStudy = () => {
         if (dueToday === 0) {
             Alert.alert(
-                "Daily Study Completed",
-                "You have finished today's scheduled study for this deck! If you want to study outside the schedule, please use Custom Study."
+                t("deck_card.study_completed_title"),
+                t("deck_card.study_completed_msg")
             );
             return;
         }
@@ -72,12 +72,12 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
 
     const handleLongPress = () => {
         Alert.alert(
-            `Delete "${deck.title}"?`,
-            "Are you sure you want to delete this deck and all cards inside it? This action cannot be undone.",
+            t("deck_card.delete_title").replace("{title}", deck.title),
+            t("deck_card.delete_msg"),
             [
-                { text: "Cancel", style: "cancel" },
+                { text: t("deck_card.cancel"), style: "cancel" },
                 {
-                    text: "Delete Deck",
+                    text: t("deck_card.delete_confirm"),
                     style: "destructive",
                     onPress: async () => {
                         try {
@@ -86,7 +86,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                                 onDeleteDeck();
                             }
                         } catch (e) {
-                            Alert.alert("Error", "Failed to delete deck.");
+                            Alert.alert(t("deck_card.error_title"), t("deck_card.delete_error"));
                         }
                     }
                 }
@@ -103,7 +103,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                 delayLongPress={400}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: isOpen }}
-                accessibilityHint="Long press to delete this deck"
+                accessibilityHint={t("deck_card.a11y_delete_hint")}
                 className="p-5 bg-white dark:bg-gray-900"
             >
                 <View className="flex-row justify-between items-center">
@@ -120,7 +120,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                 <View className="flex-row gap-2.5 mt-4">
                     {stateItems.map((item) => (
                         <View
-                            key={item.label}
+                            key={item.id}
                             style={{
                                 backgroundColor: item.colors.bg[mode],
                                 borderColor: item.colors.border[mode],
@@ -153,15 +153,15 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                 <View className="px-5 pb-5 pt-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
                     <View className="mb-5">
                         <View className="flex-row justify-between items-center">
-                            <Text className="text-base text-gray-500 dark:text-gray-400">Due today</Text>
+                            <Text className="text-base text-gray-500 dark:text-gray-400">{t("deck_card.due_today")}</Text>
                             <Text className="text-base font-bold text-gray-800 dark:text-gray-100">{dueToday}</Text>
                         </View>
                         <View className="flex-row justify-between items-center mt-4">
-                            <Text className="text-base text-gray-500 dark:text-gray-400">Studied today</Text>
+                            <Text className="text-base text-gray-500 dark:text-gray-400">{t("deck_card.studied_today")}</Text>
                             <Text className="text-base font-bold text-gray-800 dark:text-gray-100">{studiedToday}</Text>
                         </View>
                         <View className="flex-row justify-between items-center mt-4">
-                            <Text className="text-base text-gray-500 dark:text-gray-400">Estimated time</Text>
+                            <Text className="text-base text-gray-500 dark:text-gray-400">{t("deck_card.estimated_time")}</Text>
                             <Text className="text-base font-bold text-gray-800 dark:text-gray-100">{estimatedTimeText}</Text>
                         </View>
                     </View>
@@ -174,7 +174,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                             className="flex-1 bg-primary-800 py-3.5 rounded-xl items-center justify-center flex-row gap-1.5"
                         >
                             <Ionicons name="play" size={16} color="white" />
-                            <Text className="text-white font-bold text-base">Study</Text>
+                            <Text className="text-white font-bold text-base">{t("deck_card.study")}</Text>
                         </TouchableOpacity>
 
                         <Link
@@ -187,7 +187,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                                 className="flex-1 bg-gray-100 dark:bg-gray-800 py-3.5 rounded-xl items-center justify-center flex-row gap-1.5 border border-gray-200 dark:border-gray-700"
                             >
                                 <Ionicons name="create-outline" size={16} color={isDark ? "#DCD3E4" : "#544A5E"} />
-                                <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Edit</Text>
+                                <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">{t("deck_card.edit")}</Text>
                             </TouchableOpacity>
                         </Link>
 
@@ -201,7 +201,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onOpe
                                 className="flex-1 bg-gray-100 dark:bg-gray-800 py-3.5 rounded-xl items-center justify-center flex-row gap-1.5 border border-gray-200 dark:border-gray-700"
                             >
                                 <Ionicons name="settings-outline" size={16} color={isDark ? "#DCD3E4" : "#544A5E"} />
-                                <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Options</Text>
+                                <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">{t("deck_card.options")}</Text>
                             </TouchableOpacity>
                         </Link>
                     </View>

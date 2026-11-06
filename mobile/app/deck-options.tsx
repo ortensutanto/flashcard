@@ -33,13 +33,6 @@ import {
 } from "../db/helpers/custom-study";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 
-const FILTER_OPTIONS: { label: string; value: CustomStudyFilterMode }[] = [
-    { label: "New cards only", value: "new" },
-    { label: "Due cards only", value: "due" },
-    { label: "Review cards", value: "review" },
-    { label: "All cards but no reschedule", value: "all_no_reschedule" }
-];
-
 type CustomOptionType =
     | "increase_new"
     | "increase_review"
@@ -53,6 +46,13 @@ export default function DeckOptionsScreen() {
     const db = useSQLiteContext();
     const router = useRouter();
     const { t } = useAppSettings();
+
+    const filterOptions: { label: string; value: CustomStudyFilterMode }[] = [
+        { label: t("deck_options.filter_new"), value: "new" },
+        { label: t("deck_options.filter_due"), value: "due" },
+        { label: t("deck_options.filter_review"), value: "review" },
+        { label: t("deck_options.filter_all_no_reschedule"), value: "all_no_reschedule" }
+    ];
 
     const [newCards, setNewCards] = useState(20);
     const [maxReviews, setMaxReviews] = useState(200);
@@ -89,7 +89,7 @@ export default function DeckOptionsScreen() {
             const found = decks.find((d) => d.id === canonicalId);
             setPublishedDeckId(found?.publishedDeckId || null);
         } catch (error) {
-            Alert.alert("Error", "Failed to load deck options.");
+            Alert.alert(t("deck_options.error_title"), t("deck_options.error_load"));
         }
     };
 
@@ -100,11 +100,11 @@ export default function DeckOptionsScreen() {
                 reviewsPerDay: maxReviews,
                 newCardsIgnoreReviewLimit: ignoreLimit
             });
-            Alert.alert("Success", "Deck options saved successfully!", [
-                { text: "OK", onPress: () => router.back() }
+            Alert.alert(t("deck_options.save_success_title"), t("deck_options.save_success_msg"), [
+                { text: t("deck_options.ok"), onPress: () => router.back() }
             ]);
         } catch (error) {
-            Alert.alert("Error", "Failed to save deck options.");
+            Alert.alert(t("deck_options.error_title"), t("deck_options.error_save"));
         }
     };
 
@@ -152,39 +152,39 @@ export default function DeckOptionsScreen() {
                 setActivePromptOption(null);
                 router.push({
                     pathname: "/review",
-                    params: { deckId, deckTitle: "Study" }
+                    params: { deckId, deckTitle: t("review.title") }
                 });
             } else if (activePromptOption === "increase_review") {
                 await increaseTodayLimitsLocal(db, deckId, 0, val);
                 setActivePromptOption(null);
                 router.push({
                     pathname: "/review",
-                    params: { deckId, deckTitle: "Study" }
+                    params: { deckId, deckTitle: t("review.title") }
                 });
             } else if (activePromptOption === "forgotten") {
                 const customDeckId = await getForgottenCardsForCustomStudyLocal(db, deckId, val);
                 setActivePromptOption(null);
                 router.push({
                     pathname: "/review",
-                    params: { deckId: customDeckId, deckTitle: "Custom Study Deck" }
+                    params: { deckId: customDeckId, deckTitle: t("deck_options.custom_study_deck") }
                 });
             } else if (activePromptOption === "ahead") {
                 const customDeckId = await getReviewAheadCardsForCustomStudyLocal(db, deckId, val);
                 setActivePromptOption(null);
                 router.push({
                     pathname: "/review",
-                    params: { deckId: customDeckId, deckTitle: "Custom Study Deck" }
+                    params: { deckId: customDeckId, deckTitle: t("deck_options.custom_study_deck") }
                 });
             } else if (activePromptOption === "preview_new") {
                 const customDeckId = await getPreviewNewCardsForCustomStudyLocal(db, deckId, val);
                 setActivePromptOption(null);
                 router.push({
                     pathname: "/review",
-                    params: { deckId: customDeckId, deckTitle: "Custom Study Deck", noReschedule: "true" }
+                    params: { deckId: customDeckId, deckTitle: t("deck_options.custom_study_deck"), noReschedule: "true" }
                 });
             }
         } catch (error) {
-            Alert.alert("Error", "Failed to execute custom study option.");
+            Alert.alert(t("deck_options.error_title"), t("deck_options.error_custom_exec"));
         }
     };
 
@@ -192,14 +192,14 @@ export default function DeckOptionsScreen() {
         try {
             const res = await getMatchingCardsForCustomStudyLocal(db, deckId, customFilterMode);
             if (res.availableTags.length === 0) {
-                Alert.alert("Notice", "There are no cards that fit the description");
+                Alert.alert(t("deck_options.notice_title"), t("deck_options.no_matching_cards"));
                 return;
             }
             setAvailableTagsForCustom(res.availableTags);
             setSelectedTagsForCustom([...res.availableTags]);
             setCustomStep(2);
         } catch (error) {
-            Alert.alert("Error", "Failed to filter cards.");
+            Alert.alert(t("deck_options.error_title"), t("deck_options.error_filter"));
         }
     };
 
@@ -224,54 +224,54 @@ export default function DeckOptionsScreen() {
                 pathname: "/review",
                 params: {
                     deckId: customDeckId,
-                    deckTitle: "Custom Study Deck",
+                    deckTitle: t("deck_options.custom_study_deck"),
                     noReschedule: customFilterMode === "all_no_reschedule" ? "true" : "false"
                 }
             });
         } catch (error) {
-            Alert.alert("Error", "Failed to create custom study deck.");
+            Alert.alert(t("deck_options.error_title"), t("deck_options.error_custom_create"));
         }
     };
 
-    const selectedFilterLabel = FILTER_OPTIONS.find((f) => f.value === customFilterMode)?.label || "";
+    const selectedFilterLabel = filterOptions.find((f) => f.value === customFilterMode)?.label || "";
 
     const getPromptTitle = () => {
         switch (activePromptOption) {
-            case "increase_new": return "Increase today's new card limit";
-            case "increase_review": return "Increase today's review card limit";
-            case "forgotten": return "Review forgotten cards";
-            case "ahead": return "Review ahead";
-            case "preview_new": return "Preview new cards";
-            default: return "Custom Study";
+            case "increase_new": return t("deck_options.opt_increase_new");
+            case "increase_review": return t("deck_options.opt_increase_review");
+            case "forgotten": return t("deck_options.opt_forgotten");
+            case "ahead": return t("deck_options.opt_ahead");
+            case "preview_new": return t("deck_options.opt_preview_new");
+            default: return t("deck_options.custom_study");
         }
     };
 
     const getPromptInputLabel = () => {
         switch (activePromptOption) {
-            case "increase_new": return "New cards to add for today";
-            case "increase_review": return "Review cards to add for today";
-            case "forgotten": return "Forgotten in the last (days)";
-            case "ahead": return "Review ahead by (days)";
-            case "preview_new": return "New cards to preview";
-            default: return "Count";
+            case "increase_new": return t("deck_options.input_increase_new");
+            case "increase_review": return t("deck_options.input_increase_review");
+            case "forgotten": return t("deck_options.input_forgotten");
+            case "ahead": return t("deck_options.input_ahead");
+            case "preview_new": return t("deck_options.input_preview_new");
+            default: return t("deck_options.input_count");
         }
     };
 
     const handleDeleteDeck = () => {
         Alert.alert(
-            "Delete Deck?",
-            "Are you sure you want to delete this deck and all cards inside it? This action cannot be undone.",
+            t("deck_options.delete_deck_confirm_title"),
+            t("deck_options.delete_deck_confirm_msg"),
             [
-                { text: "Cancel", style: "cancel" },
+                { text: t("deck_options.cancel"), style: "cancel" },
                 {
-                    text: "Delete",
+                    text: t("deck_options.delete"),
                     style: "destructive",
                     onPress: async () => {
                         try {
                             await deleteDeckLocal(db, deckId);
                             router.dismissTo("/");
                         } catch (error) {
-                            Alert.alert("Error", "Failed to delete deck.");
+                            Alert.alert(t("deck_options.error_title"), t("deck_options.error_delete"));
                         }
                     }
                 }
@@ -286,7 +286,7 @@ export default function DeckOptionsScreen() {
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
-                    title: "Deck Options",
+                    title: t("deck_options.title"),
                     headerRight: () => (
                         <TouchableOpacity onPress={handleSave} className="p-1">
                             <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#B7A8C6" : "#5F4F73"} />
@@ -298,13 +298,13 @@ export default function DeckOptionsScreen() {
             <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false}>
                 <View className="mb-6">
                     <Text className="text-primary-900 dark:text-primary-400 text-xs font-bold uppercase tracking-wider mb-5">
-                        Daily Limits
+                        {t("deck_options.daily_limits")}
                     </Text>
 
                     <View className="flex-row justify-between items-center mb-6">
                         <View className="flex-1 mr-2">
-                            <Text className="text-base font-bold text-gray-900 dark:text-white">New Cards</Text>
-                            <Text className="text-xs text-gray-400 dark:text-gray-500">Cards per day</Text>
+                            <Text className="text-base font-bold text-gray-900 dark:text-white">{t("deck_options.new_cards")}</Text>
+                            <Text className="text-xs text-gray-400 dark:text-gray-500">{t("deck_options.cards_per_day")}</Text>
                         </View>
                         <View className="flex-row items-center gap-2">
                             <TouchableOpacity
@@ -317,7 +317,7 @@ export default function DeckOptionsScreen() {
                                 className="w-16 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2 py-1.5 text-center text-base font-bold text-gray-900 dark:text-white"
                                 keyboardType="numeric"
                                 value={String(newCards)}
-                                onChangeText={(t) => updateNewCards(parseInt(t, 10) || 0)}
+                                onChangeText={(val) => updateNewCards(parseInt(val, 10) || 0)}
                             />
                             <TouchableOpacity
                                 onPress={() => updateNewCards(newCards + 1)}
@@ -330,8 +330,8 @@ export default function DeckOptionsScreen() {
 
                     <View className="flex-row justify-between items-center mb-6">
                         <View className="flex-1 mr-2">
-                            <Text className="text-base font-bold text-gray-900 dark:text-white">Maximum Reviews</Text>
-                            <Text className="text-xs text-gray-400 dark:text-gray-500">Cards per day</Text>
+                            <Text className="text-base font-bold text-gray-900 dark:text-white">{t("deck_options.max_reviews")}</Text>
+                            <Text className="text-xs text-gray-400 dark:text-gray-500">{t("deck_options.cards_per_day")}</Text>
                         </View>
                         <View className="flex-row items-center gap-2">
                             <TouchableOpacity
@@ -344,7 +344,7 @@ export default function DeckOptionsScreen() {
                                 className="w-16 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2 py-1.5 text-center text-base font-bold text-gray-900 dark:text-white"
                                 keyboardType="numeric"
                                 value={String(maxReviews)}
-                                onChangeText={(t) => updateMaxReviews(parseInt(t, 10) || 0)}
+                                onChangeText={(val) => updateMaxReviews(parseInt(val, 10) || 0)}
                             />
                             <TouchableOpacity
                                 onPress={() => updateMaxReviews(maxReviews + 1)}
@@ -357,7 +357,7 @@ export default function DeckOptionsScreen() {
 
                     <View className="flex-row justify-between items-center py-2">
                         <Text className="text-sm font-bold text-gray-900 dark:text-white flex-1 mr-3">
-                            New cards ignore review limit
+                            {t("deck_options.ignore_limit")}
                         </Text>
                         <Switch
                             value={ignoreLimit}
@@ -375,7 +375,7 @@ export default function DeckOptionsScreen() {
                 >
                     <Ionicons name="sparkles-outline" size={18} color="white" />
                     <Text className="text-white font-bold text-base">
-                        Custom Study
+                        {t("deck_options.custom_study")}
                     </Text>
                 </TouchableOpacity>
 
@@ -399,7 +399,7 @@ export default function DeckOptionsScreen() {
                 >
                     <Ionicons name="trash-outline" size={18} color="#e11d48" />
                     <Text className="text-rose-600 dark:text-rose-400 font-bold text-base">
-                        Delete Deck
+                        {t("deck_options.delete_deck")}
                     </Text>
                 </TouchableOpacity>
             </ScrollView>
@@ -413,8 +413,8 @@ export default function DeckOptionsScreen() {
                 <View className="flex-1 bg-black/50 justify-center items-center px-6">
                     <View className="bg-white dark:bg-gray-900 rounded-2xl p-6 w-full max-w-sm border border-gray-200 dark:border-gray-700 shadow-xl max-h-[85%]">
                         <View className="flex-row justify-between items-center mb-4 border-b border-gray-200 dark:border-gray-700 pb-3">
-                            <Text className="text-gray-900 dark:text-white text-xl font-bold">
-                                Custom Study Options
+                            <Text className="text-gray-900 dark:text-white text-xl font-bold flex-1 pr-2">
+                                {t("deck_options.custom_options_title")}
                             </Text>
                             <TouchableOpacity onPress={() => setIsOptionsModalVisible(false)} className="p-1">
                                 <Ionicons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
@@ -428,7 +428,7 @@ export default function DeckOptionsScreen() {
                             >
                                 <Ionicons name="add-circle-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} className="mr-3" />
                                 <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
-                                    Increase today's new card limit
+                                    {t("deck_options.opt_increase_new")}
                                 </Text>
                             </TouchableOpacity>
 
@@ -438,7 +438,7 @@ export default function DeckOptionsScreen() {
                             >
                                 <Ionicons name="add-circle-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} className="mr-3" />
                                 <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
-                                    Increase today's review card limit
+                                    {t("deck_options.opt_increase_review")}
                                 </Text>
                             </TouchableOpacity>
 
@@ -448,7 +448,7 @@ export default function DeckOptionsScreen() {
                             >
                                 <Ionicons name="refresh-circle-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} className="mr-3" />
                                 <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
-                                    Review forgotten cards
+                                    {t("deck_options.opt_forgotten")}
                                 </Text>
                             </TouchableOpacity>
 
@@ -458,7 +458,7 @@ export default function DeckOptionsScreen() {
                             >
                                 <Ionicons name="play-forward-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} className="mr-3" />
                                 <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
-                                    Review ahead
+                                    {t("deck_options.opt_ahead")}
                                 </Text>
                             </TouchableOpacity>
 
@@ -468,7 +468,7 @@ export default function DeckOptionsScreen() {
                             >
                                 <Ionicons name="eye-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} className="mr-3" />
                                 <Text className="text-gray-900 dark:text-white font-bold text-sm ml-3 flex-1">
-                                    Preview new cards
+                                    {t("deck_options.opt_preview_new")}
                                 </Text>
                             </TouchableOpacity>
 
@@ -478,7 +478,7 @@ export default function DeckOptionsScreen() {
                             >
                                 <Ionicons name="pricetag-outline" size={18} color="white" />
                                 <Text className="text-white font-bold text-sm">
-                                    Study by card state or tag
+                                    {t("deck_options.opt_by_tag")}
                                 </Text>
                             </TouchableOpacity>
                         </ScrollView>
@@ -519,7 +519,7 @@ export default function DeckOptionsScreen() {
                             className="bg-primary-800 py-3.5 rounded-2xl items-center justify-center"
                             activeOpacity={0.85}
                         >
-                            <Text className="text-white font-bold text-base">Start</Text>
+                            <Text className="text-white font-bold text-base">{t("deck_options.start")}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -534,8 +534,8 @@ export default function DeckOptionsScreen() {
                 <View className="flex-1 bg-black/50 justify-center items-center px-6">
                     <View className="bg-white dark:bg-gray-900 rounded-2xl p-6 w-full max-w-sm border border-gray-200 dark:border-gray-700 shadow-xl" style={{ height: 440 }}>
                         <View className="flex-row justify-between items-center mb-4 border-b border-gray-200 dark:border-gray-700 pb-3">
-                            <Text className="text-gray-900 dark:text-white text-lg font-bold">
-                                {customStep === 1 ? "Select how many cards" : "Select Tags"}
+                            <Text className="text-gray-900 dark:text-white text-lg font-bold flex-1 pr-2">
+                                {customStep === 1 ? t("deck_options.select_how_many") : t("deck_options.select_tags")}
                             </Text>
                             <TouchableOpacity onPress={() => setIsCustomStudyModalVisible(false)} className="p-1">
                                 <Ionicons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
@@ -545,17 +545,17 @@ export default function DeckOptionsScreen() {
                         {customStep === 1 ? (
                             <View className="flex-1 justify-between">
                                 <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Max Cards Count</Text>
+                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">{t("deck_options.max_cards_count")}</Text>
                                     <TextInput
                                         className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-base font-bold text-gray-900 dark:text-white mb-4"
                                         keyboardType="numeric"
                                         value={customCardCountInput}
                                         onChangeText={setCustomCardCountInput}
-                                        placeholder="Enter card limit..."
+                                        placeholder={t("deck_options.card_limit_ph")}
                                         placeholderTextColor="#9A90A8"
                                     />
 
-                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">Filter Mode</Text>
+                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">{t("deck_options.filter_mode")}</Text>
                                     <TouchableOpacity
                                         onPress={() => setIsFilterModalVisible(true)}
                                         className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 flex-row justify-between items-center mb-4"
@@ -572,7 +572,7 @@ export default function DeckOptionsScreen() {
                                     className="bg-primary-800 py-3.5 rounded-2xl items-center justify-center mt-2"
                                     activeOpacity={0.85}
                                 >
-                                    <Text className="text-white font-bold text-base">Next</Text>
+                                    <Text className="text-white font-bold text-base">{t("deck_options.next")}</Text>
                                 </TouchableOpacity>
                             </View>
                         ) : (
@@ -607,7 +607,7 @@ export default function DeckOptionsScreen() {
                                     activeOpacity={0.85}
                                 >
                                     <Text className="text-white font-bold text-base">
-                                        Start Custom Study
+                                        {t("deck_options.start_custom_study")}
                                     </Text>
                                 </TouchableOpacity>
                             </View>
@@ -625,8 +625,8 @@ export default function DeckOptionsScreen() {
                 <View className="flex-1 bg-black/50 justify-center items-center px-6">
                     <View className="bg-white dark:bg-gray-900 rounded-2xl p-6 w-full max-w-sm border border-gray-200 dark:border-gray-700 shadow-xl">
                         <View className="flex-row justify-between items-center mb-4 border-b border-gray-200 dark:border-gray-700 pb-3">
-                            <Text className="text-gray-900 dark:text-white text-lg font-bold">
-                                Select Filter Mode
+                            <Text className="text-gray-900 dark:text-white text-lg font-bold flex-1 pr-2">
+                                {t("deck_options.select_filter_mode")}
                             </Text>
                             <TouchableOpacity onPress={() => setIsFilterModalVisible(false)} className="p-1">
                                 <Ionicons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
@@ -634,7 +634,7 @@ export default function DeckOptionsScreen() {
                         </View>
 
                         <ScrollView showsVerticalScrollIndicator={false}>
-                            {FILTER_OPTIONS.map((opt) => {
+                            {filterOptions.map((opt) => {
                                 const isSelected = customFilterMode === opt.value;
                                 return (
                                     <TouchableOpacity
@@ -663,4 +663,3 @@ export default function DeckOptionsScreen() {
         </SafeAreaView>
     );
 }
-

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
     View,
     Text,
@@ -59,6 +59,13 @@ export default function EditDeckScreen() {
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
+    const getCardTypeLabel = (cardType: string): string => {
+        if (cardType === "Question and Answer") return t("edit_deck.type_qna");
+        if (cardType === "Cloze Deletion") return t("edit_deck.type_cloze");
+        if (cardType === "Image Occlusion") return t("edit_deck.type_image");
+        return cardType;
+    };
+
     useFocusEffect(
         React.useCallback(() => {
             loadData();
@@ -96,7 +103,7 @@ export default function EditDeckScreen() {
 
             setCards(filteredCards);
         } catch (e: any) {
-            Alert.alert("Error", "Failed to load deck details.");
+            Alert.alert(t("edit_deck.error_title"), t("edit_deck.error_load"));
         } finally {
             setLoading(false);
         }
@@ -110,10 +117,10 @@ export default function EditDeckScreen() {
         try {
             await updateDeckTitleLocal(db, deck.id, titleInput.trim());
             Alert.alert(t("shared_decks.deck_updated_title"), t("shared_decks.deck_updated_msg"), [
-                { text: "OK", onPress: () => router.back() }
+                { text: t("create_card.ok"), onPress: () => router.back() }
             ]);
         } catch (e: any) {
-            Alert.alert("Error", "Failed to update deck name.");
+            Alert.alert(t("edit_deck.error_title"), t("edit_deck.error_update_name"));
         }
     };
 
@@ -196,7 +203,7 @@ export default function EditDeckScreen() {
             await deleteCardLocal(db, cardId);
             loadData();
         } catch (e: any) {
-            Alert.alert("Error", "Failed to delete card.");
+            Alert.alert(t("edit_deck.error_title"), t("edit_deck.error_delete_card"));
         }
     };
 
@@ -206,7 +213,7 @@ export default function EditDeckScreen() {
         } else if (card.cardType === "Cloze Deletion") {
             return (card.payload as any).text || "";
         } else if (card.cardType === "Image Occlusion") {
-            return `Image Occlusion (${(card.payload as any).boxes?.length || 0} boxes)`;
+            return t("edit_deck.image_occlusion_boxes").replace("{count}", String((card.payload as any).boxes?.length || 0));
         }
         return "";
     };
@@ -215,9 +222,9 @@ export default function EditDeckScreen() {
         if (card.cardType === "Question and Answer") {
             return (card.payload as any).back || "";
         } else if (card.cardType === "Cloze Deletion") {
-            return "[Cloze Deletion Active]";
+            return t("edit_deck.cloze_active");
         } else if (card.cardType === "Image Occlusion") {
-            return "[Occlusion Mask]";
+            return t("edit_deck.occlusion_mask");
         }
         return "";
     };
@@ -242,7 +249,7 @@ export default function EditDeckScreen() {
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
-                    title: "Edit Deck",
+                    title: t("edit_deck.title"),
                     headerShadowVisible: false,
                     headerBackTitle: '',
                     headerStyle: {
@@ -281,17 +288,17 @@ export default function EditDeckScreen() {
             >
             <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 <FormInput
-                    label="Deck Name"
+                    label={t("edit_deck.deck_name")}
                     value={titleInput}
                     onChangeText={setTitleInput}
-                    placeholder="Enter deck name"
+                    placeholder={t("edit_deck.deck_name_ph")}
                 />
 
                 <FormInput
-                    label="Description"
+                    label={t("edit_deck.description")}
                     value={descriptionText}
                     onChangeText={setDescriptionText}
-                    placeholder="Enter deck description"
+                    placeholder={t("edit_deck.description_ph")}
                 />
 
                 {deck?.publishedDeckId ? (
@@ -322,7 +329,7 @@ export default function EditDeckScreen() {
                 {isSearchVisible && (
                     <View className="mb-4">
                         <Text className="text-gray-500 dark:text-gray-400 text-base mb-2">
-                            Search cards
+                            {t("edit_deck.search_cards")}
                         </Text>
                         <View className="bg-gray-100 dark:bg-gray-800 rounded-lg flex-row items-center px-4 py-3">
                             <Ionicons name="search" size={22} color={isDark ? "#B4ACBE" : "#8E8496"} />
@@ -330,7 +337,7 @@ export default function EditDeckScreen() {
                                 className="text-xl text-gray-700 dark:text-gray-300 flex-1 ml-2 p-0"
                                 value={searchQuery}
                                 onChangeText={setSearchQuery}
-                                placeholder="Filter cards in deck..."
+                                placeholder={t("edit_deck.search_cards_ph")}
                                 placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                 autoFocus
                             />
@@ -349,17 +356,17 @@ export default function EditDeckScreen() {
                     onPress={() => router.push({ pathname: "/create-card", params: { deckId: deck?.id || deckId } })}
                 >
                     <Ionicons name="add-circle" size={22} color="white" />
-                    <Text className="text-white font-bold text-base ml-2">Add New Card</Text>
+                    <Text className="text-white font-bold text-base ml-2">{t("edit_deck.add_new_card")}</Text>
                 </TouchableOpacity>
 
                 <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold mb-3">
-                    Cards in deck ({displayCards.length})
+                    {t("edit_deck.cards_in_deck").replace("{count}", String(displayCards.length))}
                 </Text>
 
                 <View className="pb-24">
                     {displayCards.length === 0 ? (
                         <View className="py-12 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
-                            <Text className="text-gray-500 dark:text-gray-400 text-base">No cards in this deck</Text>
+                            <Text className="text-gray-500 dark:text-gray-400 text-base">{t("edit_deck.no_cards")}</Text>
                         </View>
                     ) : (
                         displayCards.map((card, idx) => {
@@ -375,7 +382,7 @@ export default function EditDeckScreen() {
                                 >
                                     <View className="flex-row justify-between items-center mb-3">
                                         <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">
-                                            {card.cardType} #{idx + 1}
+                                            {getCardTypeLabel(card.cardType)} #{idx + 1}
                                         </Text>
 
                                         <TouchableOpacity
@@ -388,13 +395,13 @@ export default function EditDeckScreen() {
                                     </View>
 
                                     {isMenuOpen && (
-                                        <View className="absolute right-3 top-10 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-1.5 w-40">
+                                        <View className="absolute right-3 top-10 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-1.5 w-44">
                                             <TouchableOpacity
                                                 onPress={() => handleOpenCardInfo(card)}
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
                                                 <Ionicons name="stats-chart-outline" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Info & Stats</Text>
+                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">{t("edit_deck.info_stats")}</Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
@@ -402,7 +409,7 @@ export default function EditDeckScreen() {
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
                                                 <Fontisto name="eye" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Preview</Text>
+                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">{t("edit_deck.preview")}</Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
@@ -410,7 +417,7 @@ export default function EditDeckScreen() {
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
                                                 <Ionicons name="pencil" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Edit</Text>
+                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">{t("edit_deck.edit")}</Text>
                                             </TouchableOpacity>
 
                                             <View className="h-[1px] bg-gray-200 dark:border-gray-700 my-1" />
@@ -420,14 +427,14 @@ export default function EditDeckScreen() {
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
                                                 <Ionicons name="trash-outline" size={16} color="#dc2626" />
-                                                <Text className="text-rose-600 dark:text-rose-400 text-sm font-bold">Delete</Text>
+                                                <Text className="text-rose-600 dark:text-rose-400 text-sm font-bold">{t("edit_deck.delete")}</Text>
                                             </TouchableOpacity>
                                         </View>
                                     )}
 
                                     <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggleCardExpand(card.id)}>
                                         <Text className="text-gray-500 dark:text-gray-400 text-sm mb-1">
-                                            Front
+                                            {t("edit_deck.front")}
                                         </Text>
                                         <View className="mb-2">
                                             <EnrichedMarkdownText flavor="github" markdown={frontText} markdownStyle={getMarkdownThemeStyle(isDark)} />
@@ -436,7 +443,7 @@ export default function EditDeckScreen() {
                                         {isExpanded && (
                                             <View className="mt-4">
                                                 <Text className="text-gray-500 dark:text-gray-400 text-sm mb-1">
-                                                    Back
+                                                    {t("edit_deck.back")}
                                                 </Text>
                                                 <EnrichedMarkdownText flavor="github" markdown={backText} markdownStyle={getMarkdownThemeStyle(isDark)} />
                                             </View>
@@ -474,7 +481,7 @@ export default function EditDeckScreen() {
                             <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
                         </TouchableOpacity>
                         <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
-                            Card Preview
+                            {t("edit_deck.card_preview")}
                         </Text>
                         <TouchableOpacity
                             onPress={() => setIsPreviewModalVisible(false)}
@@ -521,7 +528,7 @@ export default function EditDeckScreen() {
                                     className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
                                 >
                                     <Text className="text-primary-800 dark:text-primary-300 font-bold text-base">
-                                        Show Answer
+                                        {t("edit_deck.show_answer")}
                                     </Text>
                                 </TouchableOpacity>
                             )}

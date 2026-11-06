@@ -1359,7 +1359,7 @@ return (
                             activeOpacity={0.85}
                         >
                             <MaterialCommunityIcons name="format-color-highlight" size={18} color="#ffffff" />
-                            <Text className="text-white font-bold ml-2">Cloze</Text>
+                            <Text className="text-white font-bold ml-2">{t("create_card.type_cloze")}</Text>
                         </TouchableOpacity>
                     </View>
                 )}
@@ -1648,7 +1648,7 @@ return (
                             <View className="bg-primary-100 dark:bg-primary-950/60 p-2 rounded-lg">
                                 <Ionicons name={opt.icon} size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             </View>
-                            <Text className="text-base text-gray-700 dark:text-gray-200 font-medium">{opt.label}</Text>
+                            <Text className="text-base text-gray-700 dark:text-gray-200 font-medium">{[t("create_card.attachment_photo"), t("create_card.attachment_pdf"), t("create_card.attachment_ppt"), t("create_card.attachment_file")][i]}</Text>
                         </TouchableOpacity>
                     ))}
                 </View>
