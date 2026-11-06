@@ -10,8 +10,9 @@ import {
     Modal,
     KeyboardAvoidingView,
     Platform,
-    useColorScheme
+
 } from "react-native";
+import { useColorScheme } from "nativewind";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
@@ -55,7 +56,7 @@ export default function EditDeckScreen() {
 
     const [isSavingListing, setIsSavingListing] = useState(false);
 
-    const colorScheme = useColorScheme();
+    const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
     useFocusEffect(

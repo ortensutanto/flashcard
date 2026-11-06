@@ -8,8 +8,9 @@ import {
     Switch,
     Alert,
     Modal,
-    useColorScheme
+
 } from "react-native";
+import { useColorScheme } from "nativewind";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
@@ -278,7 +279,7 @@ export default function DeckOptionsScreen() {
         );
     };
 
-    const colorScheme = useColorScheme();
+    const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
 
     return (

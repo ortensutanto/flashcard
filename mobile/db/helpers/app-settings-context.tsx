@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import { getDefaultSystemLanguage, translate, SupportedLanguage } from "./i18n";
@@ -82,9 +83,28 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setColorSchemeRef.current = setColorScheme;
     }, [setColorScheme]);
 
+    const applyThemeScheme = useCallback((theme: AppSettings["theme"]) => {
+        if (Platform.OS === "web" && typeof window !== "undefined") {
+            const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+            const resolved: "light" | "dark" = theme === "system" ? (prefersDark ? "dark" : "light") : theme;
+            setColorSchemeRef.current(resolved);
+            document.documentElement.classList.toggle("dark", resolved === "dark");
+            document.documentElement.style.colorScheme = resolved;
+        } else {
+            setColorSchemeRef.current(theme);
+        }
+    }, []);
+
     useEffect(() => {
-        setColorSchemeRef.current(settings.theme);
-    }, [settings.theme]);
+        applyThemeScheme(settings.theme);
+        if (Platform.OS !== "web" || settings.theme !== "system" || typeof window === "undefined" || !window.matchMedia) {
+            return;
+        }
+        const mql = window.matchMedia("(prefers-color-scheme: dark)");
+        const handleChange = () => applyThemeScheme("system");
+        mql.addEventListener("change", handleChange);
+        return () => mql.removeEventListener("change", handleChange);
+    }, [settings.theme, applyThemeScheme]);
 
     const loadSettingsFromDb = useCallback(async () => {
         try {
@@ -94,7 +114,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
             if (row) {
                 if (row.theme) {
-                    setColorSchemeRef.current(row.theme);
+                    applyThemeScheme(row.theme);
                 }
 
                 const sysLang = getDefaultSystemLanguage();
@@ -141,7 +161,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
         } finally {
             setLoading(false);
         }
-    }, [db]);
+    }, [db, applyThemeScheme]);
 
     useEffect(() => {
         loadSettingsFromDb();

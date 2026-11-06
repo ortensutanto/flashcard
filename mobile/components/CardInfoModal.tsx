@@ -6,8 +6,9 @@ import {
     TouchableOpacity,
     ScrollView,
     ActivityIndicator,
-    useColorScheme
+
 } from "react-native";
+import { useColorScheme } from "nativewind";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSQLiteContext } from "expo-sqlite";
@@ -36,7 +37,7 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
     onClose
 }) => {
     const db = useSQLiteContext();
-    const colorScheme = useColorScheme();
+    const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
     const [stats, setStats] = useState<CardDetailedStats | null>(null);
     const [loading, setLoading] = useState(false);
