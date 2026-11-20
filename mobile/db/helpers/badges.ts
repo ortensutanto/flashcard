@@ -65,8 +65,8 @@ export function evaluateBadges(data: BadgeData): BadgeItem[] {
             descKey: "notifications.retention_legend_desc",
             iconName: "trophy",
             unlocked: retentionUnlocked,
-            current: data.totalReviews < 20 ? 0 : Math.min(retentionRate, 100),
-            target: 90,
+            current: data.totalReviews < 20 ? data.totalReviews : Math.min(retentionRate, 90),
+            target: data.totalReviews < 20 ? 20 : 90,
             displayProgress: data.totalReviews < 20 ? `${data.totalReviews}/20` : `${retentionRate}%`
         },
         {

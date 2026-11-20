@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     View,
     Text,
@@ -16,12 +16,20 @@ import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as DocumentPicker from "expo-document-picker";
+import * as Crypto from "expo-crypto";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Deck, Card } from "../types";
 import { getTopTags, TagWithCount } from "../db/helpers/search";
 import { getDecksLocal, createDeckLocal } from "../db/helpers/decks";
 import { getCardsLocal, saveCardLocal } from "../db/helpers/cards";
 import { getUserDailyProgressAndStreak, DailyProgressAndStreak } from "../db/helpers/user-stats";
+import { getDeckQueueLocal } from "../db/helpers/queue";
+import {
+    createTutorialDemoDeck,
+    syncTutorialDemoDeckLanguage,
+    upgradeTutorialDemoDeckIfUnreviewed
+} from "../db/helpers/tutorial-deck";
+import { SupportedLanguage } from "../db/helpers/i18n";
 import { DeckAccordion } from "../components/DeckAccordion";
 import { UserStatsContent } from "../components/UserStatsContent";
 import { BrowseContent } from "../components/BrowseContent";
@@ -29,8 +37,19 @@ import { SettingsContent } from "../components/SettingsContent";
 import { DailyStreakProgressCard } from "../components/DailyStreakProgressCard";
 import { SyncButton } from "../components/SyncButton";
 import { SyncStatusPanel } from "../components/SyncStatusPanel";
+import { SpotlightTour, SpotlightTargetKey } from "../components/SpotlightTour";
+import { FsrsGuideModal } from "../components/FsrsGuideModal";
+import { AppGuideModal } from "../components/AppGuideModal";
+import { DeckCreatedModal } from "../components/DeckCreatedModal";
 import { API_URL } from "../constants/api";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import {
+    AI_DECK_TIMEOUT_MS,
+    buildAiDeckPrompt,
+    buildAiQnaFallbackPrompt,
+    extractRawGeneratedCards,
+    normalizeGeneratedCards
+} from "../utils/aiDeckGeneration";
 
 interface AttachmentFile {
     uri: string;
@@ -49,7 +68,7 @@ enum SortOption {
 export default function HomeScreen() {
     const db = useSQLiteContext();
     const router = useRouter();
-    const { t } = useAppSettings();
+    const { settings, loading: settingsLoading, updateSettings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
     const insets = useSafeAreaInsets();
@@ -61,6 +80,37 @@ export default function HomeScreen() {
     const [tags, setTags] = useState<TagWithCount[]>([]);
     const [selectedTags, setSelectedTags] = useState<TagWithCount[]>([]);
     const [isSortModalVisible, setIsSortModalVisible] = useState(false);
+    const [isTutorialVisible, setIsTutorialVisible] = useState(false);
+    const [isFsrsGuideVisible, setIsFsrsGuideVisible] = useState(false);
+    const [isAppGuideVisible, setIsAppGuideVisible] = useState(false);
+    const [createdDeckInfo, setCreatedDeckInfo] = useState<{
+        id: string;
+        title: string;
+        cardCount: number;
+        mode: "manual" | "ai";
+    } | null>(null);
+    const hasAutoOpenedTutorialRef = useRef(false);
+    const hasCheckedDemoUpgradeRef = useRef(false);
+    const isSeedingDemoRef = useRef(false);
+    const tutorialOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const guideTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const deckCreatedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const homeScrollRef = useRef<ScrollView>(null);
+    const deckTargetRef = useRef<View>(null);
+    const addButtonRef = useRef<View>(null);
+    const streakCardRef = useRef<View>(null);
+    const headerActionsRef = useRef<View>(null);
+    const bottomBarRef = useRef<View>(null);
+    const spotlightTargetRefs = useMemo<Record<SpotlightTargetKey, React.RefObject<View | null>>>(
+        () => ({
+            deck: deckTargetRef,
+            add: addButtonRef,
+            streak: streakCardRef,
+            sync: headerActionsRef,
+            nav: bottomBarRef
+        }),
+        []
+    );
     const [sortBy, setSortBy] = useState<SortOption | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -155,6 +205,185 @@ export default function HomeScreen() {
         }, [db])
     );
 
+    useEffect(() => {
+        return () => {
+            if (tutorialOpenTimerRef.current) {
+                clearTimeout(tutorialOpenTimerRef.current);
+            }
+            if (guideTransitionTimerRef.current) {
+                clearTimeout(guideTransitionTimerRef.current);
+            }
+            if (deckCreatedTimerRef.current) {
+                clearTimeout(deckCreatedTimerRef.current);
+            }
+        };
+    }, []);
+
+    useEffect(() => {
+        if (settingsLoading || loading || settings.hasSeededTutorialDeck || isSeedingDemoRef.current) {
+            return;
+        }
+        isSeedingDemoRef.current = true;
+
+        (async () => {
+            try {
+                if (decks.length === 0) {
+                    const createdDeck = await createTutorialDemoDeck(db, settings.language);
+                    await fetchData(true);
+                    await updateSettings({
+                        hasSeededTutorialDeck: true,
+                        tutorialDeckId: createdDeck.id
+                    });
+                } else {
+                    await updateSettings({ hasSeededTutorialDeck: true });
+                }
+            } catch (e) {
+                console.warn("Failed to seed tutorial demo deck:", e);
+                isSeedingDemoRef.current = false;
+            }
+        })();
+    }, [settingsLoading, loading, settings.hasSeededTutorialDeck, decks.length, db, settings.language]);
+
+    useEffect(() => {
+        if (
+            settingsLoading ||
+            loading ||
+            !settings.tutorialDeckId ||
+            hasCheckedDemoUpgradeRef.current
+        ) {
+            return;
+        }
+        hasCheckedDemoUpgradeRef.current = true;
+        upgradeTutorialDemoDeckIfUnreviewed(db, settings.tutorialDeckId, settings.language)
+            .then((upgraded) => {
+                if (upgraded) {
+                    return fetchData(true);
+                }
+            })
+            .catch(() => {});
+    }, [settingsLoading, loading, settings.tutorialDeckId, settings.language, db]);
+
+    useEffect(() => {
+        if (
+            !settingsLoading &&
+            !loading &&
+            settings.hasSeededTutorialDeck &&
+            !settings.hasSeenTutorial &&
+            !hasAutoOpenedTutorialRef.current
+        ) {
+            hasAutoOpenedTutorialRef.current = true;
+            setActiveTab("home");
+            homeScrollRef.current?.scrollTo({ y: 0, animated: false });
+            const timer = setTimeout(() => {
+                setIsTutorialVisible(true);
+            }, 250);
+            return () => clearTimeout(timer);
+        }
+    }, [settingsLoading, loading, settings.hasSeededTutorialDeck, settings.hasSeenTutorial]);
+
+    const openSpotlightTour = () => {
+        setIsPlusMenuOpen(false);
+        if (tutorialOpenTimerRef.current) {
+            clearTimeout(tutorialOpenTimerRef.current);
+            tutorialOpenTimerRef.current = null;
+        }
+        const switchingTab = activeTab !== "home";
+        if (switchingTab) {
+            setActiveTab("home");
+        }
+        tutorialOpenTimerRef.current = setTimeout(() => {
+            homeScrollRef.current?.scrollTo({ y: 0, animated: false });
+            tutorialOpenTimerRef.current = setTimeout(() => {
+                setIsTutorialVisible(true);
+            }, 80);
+        }, switchingTab ? 150 : 20);
+    };
+
+    const handleCloseTutorial = () => {
+        setIsTutorialVisible(false);
+        if (!settings.hasSeenTutorial) {
+            updateSettings({ hasSeenTutorial: true });
+        }
+    };
+
+    const handleLanguageChangeInTour = async (lang: SupportedLanguage) => {
+        if (!settings.tutorialDeckId) return;
+        try {
+            const updated = await syncTutorialDemoDeckLanguage(db, settings.tutorialDeckId, lang);
+            if (updated) {
+                await fetchData(true);
+            }
+        } catch (e) {
+            console.warn("Failed to sync tutorial deck language:", e);
+        }
+    };
+
+    const createFreshDemoDeckAndOpen = async () => {
+        try {
+            const createdDeck = await createTutorialDemoDeck(db, settings.language);
+            await fetchData(true);
+            await updateSettings({
+                hasSeededTutorialDeck: true,
+                tutorialDeckId: createdDeck.id
+            });
+            router.push({
+                pathname: "/review",
+                params: { deckId: createdDeck.id, deckTitle: createdDeck.title }
+            });
+        } catch (e) {
+            console.warn("Failed to create tutorial demo deck:", e);
+            Alert.alert(t("deck_card.error_title"), t("tutorial.demo_error"));
+        }
+    };
+
+    const handleStartDemoDeck = async () => {
+        setIsTutorialVisible(false);
+        if (!settings.hasSeenTutorial) {
+            await updateSettings({ hasSeenTutorial: true });
+        }
+
+        const existingDemoDeck = settings.tutorialDeckId
+            ? decks.find((d) => d.id === settings.tutorialDeckId)
+            : undefined;
+
+        if (!existingDemoDeck) {
+            await createFreshDemoDeckAndOpen();
+            return;
+        }
+
+        try {
+            const queueRes = await getDeckQueueLocal(db, existingDemoDeck.id, {
+                dayCutoffHours: settings.dayCutoffHours,
+                cardSortOrder: settings.cardSortOrder
+            });
+
+            if (queueRes.counts.dueToday > 0) {
+                router.push({
+                    pathname: "/review",
+                    params: { deckId: existingDemoDeck.id, deckTitle: existingDemoDeck.title }
+                });
+                return;
+            }
+
+            Alert.alert(
+                t("tutorial.demo_completed_title"),
+                t("tutorial.demo_completed_msg"),
+                [
+                    { text: t("deck_card.cancel"), style: "cancel" },
+                    {
+                        text: t("tutorial.recreate_demo_confirm"),
+                        onPress: () => {
+                            createFreshDemoDeckAndOpen();
+                        }
+                    }
+                ]
+            );
+        } catch (e) {
+            console.warn("Failed to open tutorial demo deck:", e);
+            Alert.alert(t("deck_card.error_title"), t("tutorial.demo_error"));
+        }
+    };
+
     const handlePickDocument = async () => {
         try {
             const res = await DocumentPicker.getDocumentAsync({
@@ -196,6 +425,35 @@ export default function HomeScreen() {
         setAttachment(null);
     };
 
+    const appendAttachmentToFormData = async (formData: FormData, file: AttachmentFile) => {
+        if (Platform.OS === "web") {
+            const fileRes = await fetch(file.uri);
+            const blob = await fileRes.blob();
+            formData.append("file", blob, file.name);
+        } else {
+            formData.append("file", {
+                uri: Platform.OS === "ios" ? file.uri.replace("file://", "") : file.uri,
+                name: file.name,
+                type: file.mimeType || "application/octet-stream"
+            } as any);
+        }
+    };
+
+    const fetchAiEndpoint = async (endpoint: string, formData: FormData) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), AI_DECK_TIMEOUT_MS);
+        try {
+            return await fetch(`${API_URL}${endpoint}`, {
+                method: "POST",
+                headers: { Accept: "application/json" },
+                body: formData,
+                signal: controller.signal
+            });
+        } finally {
+            clearTimeout(timer);
+        }
+    };
+
     const handleCreateDeck = async () => {
         if (!newDeckTitle.trim()) {
             Alert.alert(t("create_deck.error_required_title"), t("create_deck.error_deck_name"));
@@ -206,35 +464,41 @@ export default function HomeScreen() {
             return;
         }
 
+        const completedMode = createMode;
+        const trimmedTitle = newDeckTitle.trim();
+        const trimmedPrompt = aiPrompt.trim();
+        const parsedInputCount = parseInt(cardCountInput, 10);
+        const targetCardCount = sanitizeCardCount(isNaN(parsedInputCount) ? cardCount : parsedInputCount);
+        setCardCount(targetCardCount);
+        setCardCountInput(String(targetCardCount));
+
         setCreating(true);
         try {
-            if (createMode === "manual") {
-                await createDeckLocal(db, newDeckTitle.trim());
+            let createdDeck: Deck;
+            let generatedCardsCount = 0;
+
+            if (completedMode === "manual") {
+                createdDeck = await createDeckLocal(db, trimmedTitle);
             } else {
                 setCreatingStatus(t("home.ai_generating_status"));
-                const formData = new FormData();
-                formData.append("topic", newDeckTitle.trim());
-                formData.append("prompt", aiPrompt.trim());
-                formData.append("count", String(cardCount));
+                const deckFormData = new FormData();
+                deckFormData.append("topic", trimmedTitle);
+                deckFormData.append(
+                    "prompt",
+                    buildAiDeckPrompt({
+                        topic: trimmedTitle,
+                        userPrompt: trimmedPrompt,
+                        count: targetCardCount,
+                        hasAttachment: Boolean(attachment)
+                    })
+                );
+                deckFormData.append("count", String(targetCardCount));
 
                 if (attachment) {
-                    if (Platform.OS === "web") {
-                        const fileRes = await fetch(attachment.uri);
-                        const blob = await fileRes.blob();
-                        formData.append("file", blob, attachment.name);
-                    } else {
-                        formData.append("file", {
-                            uri: attachment.uri,
-                            name: attachment.name,
-                            type: attachment.mimeType || "application/octet-stream"
-                        } as any);
-                    }
+                    await appendAttachmentToFormData(deckFormData, attachment);
                 }
 
-                const response = await fetch(`${API_URL}/generate/deck`, {
-                    method: "POST",
-                    body: formData
-                });
+                const response = await fetchAiEndpoint("/generate/deck", deckFormData);
 
                 if (!response.ok) {
                     const errData = await response.json().catch(() => ({}));
@@ -242,43 +506,89 @@ export default function HomeScreen() {
                 }
 
                 const data = await response.json();
-                const cardsArray = Array.isArray(data.data)
-                    ? data.data
-                    : Array.isArray(data)
-                    ? data
-                    : [];
+                let normalizedCards = normalizeGeneratedCards(extractRawGeneratedCards(data));
 
-                if (cardsArray.length === 0) {
+                if (normalizedCards.length === 0) {
+                    const qnaFormData = new FormData();
+                    qnaFormData.append(
+                        "prompt",
+                        buildAiQnaFallbackPrompt({
+                            topic: trimmedTitle,
+                            userPrompt: trimmedPrompt,
+                            hasAttachment: Boolean(attachment)
+                        })
+                    );
+                    qnaFormData.append("count", String(Math.min(20, targetCardCount)));
+
+                    if (attachment) {
+                        await appendAttachmentToFormData(qnaFormData, attachment);
+                    }
+
+                    const fallbackResponse = await fetchAiEndpoint("/generate/qna", qnaFormData);
+                    if (fallbackResponse.ok) {
+                        const fallbackData = await fallbackResponse.json().catch(() => null);
+                        normalizedCards = normalizeGeneratedCards(extractRawGeneratedCards(fallbackData));
+                    }
+                }
+
+                if (normalizedCards.length === 0) {
                     throw new Error(t("home.ai_no_cards"));
                 }
 
-                const newDeck = await createDeckLocal(db, newDeckTitle.trim());
+                const newDeck = await createDeckLocal(db, trimmedTitle);
 
-                for (const cardData of cardsArray) {
-                    const rawType = cardData.cardType;
-                    const cardType =
-                        rawType === "Cloze Deletion" || rawType === "Image Occlusion"
-                            ? rawType
-                            : "Question and Answer";
-                    const payload =
-                        cardData.payload ||
-                        { front: cardData.front || "", back: cardData.back || "" };
-                    await saveCardLocal(db, {
-                        deckId: newDeck.id,
-                        cardType,
-                        payload
-                    });
+                for (const card of normalizedCards) {
+                    if (card.cardType === "Cloze Deletion") {
+                        const noteId = Crypto.randomUUID();
+                        for (const idx of card.clozeIndices) {
+                            await saveCardLocal(db, {
+                                deckId: newDeck.id,
+                                cardType: "Cloze Deletion",
+                                activeClozeIndex: idx,
+                                payload: card.payload,
+                                noteId
+                            });
+                            generatedCardsCount += 1;
+                        }
+                    } else {
+                        await saveCardLocal(db, {
+                            deckId: newDeck.id,
+                            cardType: "Question and Answer",
+                            payload: card.payload
+                        });
+                        generatedCardsCount += 1;
+                    }
                 }
+
+                createdDeck = newDeck;
             }
 
             setNewDeckTitle("");
             setAiPrompt("");
             setAttachment(null);
+            setCardCount(20);
+            setCardCountInput("20");
             setCreateMode("manual");
             setIsModalVisible(false);
             await fetchData();
+
+            if (deckCreatedTimerRef.current) {
+                clearTimeout(deckCreatedTimerRef.current);
+            }
+            deckCreatedTimerRef.current = setTimeout(() => {
+                setCreatedDeckInfo({
+                    id: createdDeck.id,
+                    title: createdDeck.title,
+                    cardCount: generatedCardsCount,
+                    mode: completedMode
+                });
+            }, 120);
         } catch (e: any) {
-            Alert.alert(t("create_deck.error_title"), e.message || t("create_deck.error_create"));
+            if (e?.name === "AbortError") {
+                Alert.alert(t("create_deck.error_title"), t("create_card.generation_timeout"));
+            } else {
+                Alert.alert(t("create_deck.error_title"), e?.message || t("create_deck.error_create"));
+            }
         } finally {
             setCreating(false);
             setCreatingStatus("");
@@ -336,6 +646,11 @@ export default function HomeScreen() {
         setIsSortModalVisible(false);
     };
 
+    const hasDemoDeck = Boolean(
+        settings.tutorialDeckId && decks.some((d) => d.id === settings.tutorialDeckId)
+    );
+    const spotlightDeckId = hasDemoDeck ? settings.tutorialDeckId : sortedDecks[0]?.id;
+
     return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["top", "left", "right"]}>
             <View className="px-6 pt-4 pb-5 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
@@ -349,7 +664,24 @@ export default function HomeScreen() {
                             ? t("home.stats_title")
                             : t("settings.title")}
                     </Text>
-                    {activeTab === "home" && <SyncButton />}
+                    {activeTab === "home" && (
+                        <View ref={headerActionsRef} collapsable={false} className="flex-row items-center gap-2">
+                            <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => setIsAppGuideVisible(true)}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("home.open_tutorial")}
+                                className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 items-center justify-center"
+                            >
+                                <Ionicons
+                                    name="help-circle-outline"
+                                    size={22}
+                                    color={isDark ? "#B7A8C6" : "#5F4F73"}
+                                />
+                            </TouchableOpacity>
+                            <SyncButton />
+                        </View>
+                    )}
                 </View>
             </View>
 
@@ -358,7 +690,15 @@ export default function HomeScreen() {
             ) : activeTab === "search" ? (
                 <BrowseContent paddingBottom={bottomPadding} />
             ) : activeTab === "settings" ? (
-                <SettingsContent paddingBottom={bottomPadding} />
+                <SettingsContent
+                    paddingBottom={bottomPadding}
+                    onOpenAppGuide={() => setIsAppGuideVisible(true)}
+                    onOpenTutorial={openSpotlightTour}
+                    onOpenCreateCardTutorial={() => router.push({ pathname: "/create-card", params: { tutorial: "1" } })}
+                    onOpenFsrsGuide={() => setIsFsrsGuideVisible(true)}
+                    onOpenDemoDeck={handleStartDemoDeck}
+                    onLanguageChange={handleLanguageChangeInTour}
+                />
             ) : loading ? (
                 <View className="flex-1 justify-center items-center">
                     <ActivityIndicator size="large" color="#5F4F73" />
@@ -368,6 +708,7 @@ export default function HomeScreen() {
                 </View>
             ) : decks.length === 0 ? (
                 <ScrollView
+                    ref={homeScrollRef}
                     className="flex-1 px-6 pt-6"
                     contentContainerStyle={{ paddingBottom: bottomPadding }}
                     showsVerticalScrollIndicator={false}
@@ -381,16 +722,23 @@ export default function HomeScreen() {
                     }
                 >
                     {dailyProgress && (
-                        <DailyStreakProgressCard
-                            currentStreak={dailyProgress.currentStreak}
-                            todayReviewsCount={dailyProgress.todayReviewsCount}
-                            dueTodayCards={dailyProgress.dueTodayCards}
-                            onPress={() => setActiveTab("stats")}
-                            className="mb-5"
-                        />
+                        <View className="mb-5">
+                            <View ref={streakCardRef} collapsable={false}>
+                                <DailyStreakProgressCard
+                                    currentStreak={dailyProgress.currentStreak}
+                                    todayReviewsCount={dailyProgress.todayReviewsCount}
+                                    dueTodayCards={dailyProgress.dueTodayCards}
+                                    onPress={() => setActiveTab("stats")}
+                                />
+                            </View>
+                        </View>
                     )}
                     <View className="justify-center py-6">
-                        <View className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6 w-full">
+                        <View
+                            ref={deckTargetRef}
+                            collapsable={false}
+                            className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6 w-full"
+                        >
                             <Text className="text-xl font-bold text-gray-800 dark:text-gray-100">{t("home.no_decks_title")}</Text>
                             <Text className="text-base text-gray-600 dark:text-gray-400 mt-2">
                                 {t("home.no_decks_sub")}
@@ -408,6 +756,7 @@ export default function HomeScreen() {
                 </ScrollView>
             ) : (
                 <ScrollView
+                    ref={homeScrollRef}
                     className="flex-1 px-6 pt-6"
                     contentContainerStyle={{ paddingBottom: bottomPadding }}
                     showsVerticalScrollIndicator={false}
@@ -421,13 +770,16 @@ export default function HomeScreen() {
                     }
                 >
                     {dailyProgress && (
-                        <DailyStreakProgressCard
-                            currentStreak={dailyProgress.currentStreak}
-                            todayReviewsCount={dailyProgress.todayReviewsCount}
-                            dueTodayCards={dailyProgress.dueTodayCards}
-                            onPress={() => setActiveTab("stats")}
-                            className="mb-5"
-                        />
+                        <View className="mb-5">
+                            <View ref={streakCardRef} collapsable={false}>
+                                <DailyStreakProgressCard
+                                    currentStreak={dailyProgress.currentStreak}
+                                    todayReviewsCount={dailyProgress.todayReviewsCount}
+                                    dueTodayCards={dailyProgress.dueTodayCards}
+                                    onPress={() => setActiveTab("stats")}
+                                />
+                            </View>
+                        </View>
                     )}
                     {decks.length > 0 && (
                         <View className="mb-4 flex-row items-center relative">
@@ -435,8 +787,8 @@ export default function HomeScreen() {
                             <ScrollView
                                 horizontal
                                 showsHorizontalScrollIndicator={false}
-                                contentContainerStyle={{ flexDirection: "row", paddingRight: 8 }}
-                                style={{ height: 44 }}
+                                contentContainerStyle={{ flexDirection: "row", alignItems: "center", paddingRight: 8 }}
+                                style={{ minHeight: 48 }}
                                 className="flex-1"
                             >
                                 {selectedTags.length > 0 && (
@@ -456,7 +808,7 @@ export default function HomeScreen() {
                                             key={tag.id}
                                             activeOpacity={0.7}
                                             onPress={() => handleTagPress(tag)}
-                                            className={`rounded-lg px-4 py-3.5 mr-2.5 border ${
+                                            className={`rounded-lg px-4 h-12 items-center justify-center mr-2.5 border ${
                                                 isSelected
                                                     ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
                                                     : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
@@ -513,12 +865,17 @@ export default function HomeScreen() {
                             {t("home.no_decks_filter")}
                         </Text>
                     ) : sortedDecks.map((deck) => (
-                        <DeckAccordion
+                        <View
                             key={deck.id}
-                            deck={deck}
-                            cards={getCardsForDeck(deck)}
-                            onDeleteDeck={fetchData}
-                        />
+                            ref={deck.id === spotlightDeckId ? deckTargetRef : undefined}
+                            collapsable={false}
+                        >
+                            <DeckAccordion
+                                deck={deck}
+                                cards={getCardsForDeck(deck)}
+                                onDeleteDeck={() => fetchData(true)}
+                            />
+                        </View>
                     ))}
                 </ScrollView>
             )}
@@ -591,6 +948,8 @@ export default function HomeScreen() {
             )}
 
             <View
+                ref={bottomBarRef}
+                collapsable={false}
                 style={{
                     paddingBottom: Math.max(insets.bottom, 8),
                     height: 64 + Math.max(insets.bottom, 8),
@@ -607,7 +966,7 @@ export default function HomeScreen() {
                         setIsPlusMenuOpen(false);
                         setActiveTab("home");
                     }}
-                    className="items-center justify-center flex-1 py-1"
+                    className="items-center justify-center flex-1 py-1.5 rounded-xl"
                     activeOpacity={0.8}
                 >
                     <Ionicons
@@ -629,7 +988,7 @@ export default function HomeScreen() {
                         setIsPlusMenuOpen(false);
                         setActiveTab("search");
                     }}
-                    className="items-center justify-center flex-1 py-1"
+                    className="items-center justify-center flex-1 py-1.5 rounded-xl"
                     activeOpacity={0.8}
                 >
                     <Ionicons
@@ -646,27 +1005,29 @@ export default function HomeScreen() {
                     </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={() => setIsPlusMenuOpen(!isPlusMenuOpen)}
-                    className="w-14 h-14 bg-primary-800 rounded-full justify-center items-center border-4 border-white dark:border-gray-900 transform -translate-y-4"
-                    style={{
-                        shadowColor: "#000",
-                        shadowOpacity: isDark ? 0.5 : 0.12,
-                        shadowRadius: 8,
-                        shadowOffset: { width: 0, height: 4 },
-                        elevation: 6
-                    }}
-                >
-                    <Ionicons name={isPlusMenuOpen ? "close" : "add"} size={28} color="white" />
-                </TouchableOpacity>
+                <View ref={addButtonRef} collapsable={false} className="transform -translate-y-4">
+                    <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => setIsPlusMenuOpen(!isPlusMenuOpen)}
+                        className="w-14 h-14 bg-primary-800 rounded-full justify-center items-center border-4 border-white dark:border-gray-900"
+                        style={{
+                            shadowColor: "#000",
+                            shadowOpacity: isDark ? 0.5 : 0.12,
+                            shadowRadius: 8,
+                            shadowOffset: { width: 0, height: 4 },
+                            elevation: 6
+                        }}
+                    >
+                        <Ionicons name={isPlusMenuOpen ? "close" : "add"} size={28} color="white" />
+                    </TouchableOpacity>
+                </View>
 
                 <TouchableOpacity
                     onPress={() => {
                         setIsPlusMenuOpen(false);
                         setActiveTab("stats");
                     }}
-                    className="items-center justify-center flex-1 py-1"
+                    className="items-center justify-center flex-1 py-1.5 rounded-xl"
                     activeOpacity={0.8}
                 >
                     <Ionicons
@@ -688,7 +1049,7 @@ export default function HomeScreen() {
                         setIsPlusMenuOpen(false);
                         setActiveTab("settings");
                     }}
-                    className="items-center justify-center flex-1 py-1"
+                    className="items-center justify-center flex-1 py-1.5 rounded-xl"
                     activeOpacity={0.8}
                 >
                     <Ionicons
@@ -706,12 +1067,13 @@ export default function HomeScreen() {
                 </TouchableOpacity>
             </View>
 
-            <Modal visible={isModalVisible} animationType="slide" transparent={false} onRequestClose={() => setIsModalVisible(false)}>
+            <Modal visible={isModalVisible} animationType="slide" transparent={false} onRequestClose={() => { if (!creating) setIsModalVisible(false); }}>
                 <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
                     <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
                         <TouchableOpacity
                             onPress={() => setIsModalVisible(false)}
-                            className="w-11 h-11 -ml-2 items-center justify-center"
+                            disabled={creating}
+                            className="w-11 h-11 -ml-2 rounded-lg items-center justify-center"
                             activeOpacity={0.7}
                             accessibilityRole="button"
                             accessibilityLabel={t("create_deck.a11y_back")}
@@ -880,31 +1242,42 @@ export default function HomeScreen() {
                                         setIsModalVisible(false);
                                     }}
                                     disabled={creating}
-                                    className="flex-1 bg-gray-100 dark:bg-gray-800 py-4 rounded-xl items-center"
+                                    className={`flex-1 min-w-0 bg-gray-100 dark:bg-gray-800 px-3 py-4 rounded-xl items-center justify-center overflow-hidden ${creating ? "opacity-50" : ""}`}
                                 >
-                                    <Text className="text-gray-700 dark:text-gray-300 font-bold text-base">{t("create_deck.cancel")}</Text>
+                                    <Text className="text-gray-700 dark:text-gray-300 font-bold text-base" numberOfLines={1} ellipsizeMode="tail">
+                                        {t("create_deck.cancel")}
+                                    </Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
                                     onPress={handleCreateDeck}
                                     disabled={creating}
-                                    className="flex-1 bg-primary-800 active:bg-primary-900 py-4 rounded-xl items-center flex-row justify-center gap-2"
+                                    className="flex-1 min-w-0 bg-primary-800 active:bg-primary-900 px-3 py-4 rounded-xl items-center flex-row justify-center gap-2 overflow-hidden"
                                     activeOpacity={0.85}
                                 >
                                     {creating ? (
-                                        <View className="flex-row items-center gap-2">
+                                        <>
                                             <ActivityIndicator color="white" size="small" />
-                                            <Text className="text-white font-bold text-sm">
-                                                {creatingStatus || t("create_deck.creating")}
+                                            <Text className="text-white font-bold text-sm flex-shrink" numberOfLines={1} ellipsizeMode="tail">
+                                                {createMode === "ai" ? t("create_card.ai_generating") : t("create_deck.creating")}
                                             </Text>
-                                        </View>
+                                        </>
                                     ) : (
-                                        <Text className="text-white font-bold text-base">
-                                            {createMode === "ai" ? t("create_deck.generate_count").replace("{count}", String(cardCount)) : t("create_deck.create")}
+                                        <Text className="text-white font-bold text-base flex-shrink" numberOfLines={1} ellipsizeMode="tail">
+                                            {createMode === "ai" ? t("create_deck.generate_count").replace("{count}", String(sanitizeCardCount(cardCount))) : t("create_deck.create")}
                                         </Text>
                                     )}
                                 </TouchableOpacity>
                             </View>
+
+                            {creating && creatingStatus ? (
+                                <Text
+                                    className="text-center text-sm text-gray-500 dark:text-gray-400 mt-2"
+                                    accessibilityLiveRegion="polite"
+                                >
+                                    {creatingStatus}
+                                </Text>
+                            ) : null}
                         </ScrollView>
                 </SafeAreaView>
             </Modal>
@@ -1004,6 +1377,72 @@ export default function HomeScreen() {
             </Modal>
 
             <SyncStatusPanel />
+            <SpotlightTour
+                visible={isTutorialVisible}
+                targetRefs={spotlightTargetRefs}
+                hasDemoDeck={hasDemoDeck}
+                onClose={handleCloseTutorial}
+                onStartDemoDeck={handleStartDemoDeck}
+                onLanguageChange={handleLanguageChangeInTour}
+            />
+            <FsrsGuideModal
+                visible={isFsrsGuideVisible}
+                onClose={() => setIsFsrsGuideVisible(false)}
+            />
+            <AppGuideModal
+                visible={isAppGuideVisible}
+                onClose={() => setIsAppGuideVisible(false)}
+                onStartSpotlightTour={() => {
+                    setIsAppGuideVisible(false);
+                    openSpotlightTour();
+                }}
+                onOpenFsrsGuide={() => {
+                    setIsAppGuideVisible(false);
+                    if (guideTransitionTimerRef.current) {
+                        clearTimeout(guideTransitionTimerRef.current);
+                    }
+                    guideTransitionTimerRef.current = setTimeout(() => {
+                        setIsFsrsGuideVisible(true);
+                    }, 120);
+                }}
+                onOpenDemoDeck={() => {
+                    setIsAppGuideVisible(false);
+                    if (guideTransitionTimerRef.current) {
+                        clearTimeout(guideTransitionTimerRef.current);
+                    }
+                    guideTransitionTimerRef.current = setTimeout(() => {
+                        handleStartDemoDeck();
+                    }, 120);
+                }}
+            />
+            <DeckCreatedModal
+                visible={Boolean(createdDeckInfo)}
+                deckTitle={createdDeckInfo?.title ?? ""}
+                cardCount={createdDeckInfo?.cardCount ?? 0}
+                mode={createdDeckInfo?.mode ?? "manual"}
+                primaryActionLabel={
+                    createdDeckInfo?.mode === "ai" && (createdDeckInfo?.cardCount ?? 0) > 0
+                        ? t("create_deck.success_start_study")
+                        : t("create_deck.success_add_card")
+                }
+                onPrimaryAction={() => {
+                    const info = createdDeckInfo;
+                    setCreatedDeckInfo(null);
+                    if (!info) return;
+                    if (info.mode === "ai" && info.cardCount > 0) {
+                        router.push({
+                            pathname: "/review",
+                            params: { deckId: info.id, deckTitle: info.title }
+                        });
+                    } else {
+                        router.push({
+                            pathname: "/create-card",
+                            params: { deckId: info.id }
+                        });
+                    }
+                }}
+                onClose={() => setCreatedDeckInfo(null)}
+            />
         </SafeAreaView>
     );
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -21,6 +21,8 @@ import { getDeckQueueLocal } from "../db/helpers/queue";
 import { submitReviewLocal } from "../db/helpers/reviews";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "../components/CardViewers";
 import { CardInfoModal } from "../components/CardInfoModal";
+import { FsrsGuideModal } from "../components/FsrsGuideModal";
+import { CustomStudyModals } from "../components/CustomStudyModals";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { useSync } from "../hooks/useSync";
@@ -40,9 +42,14 @@ function formatInterval(due: Date, now: Date): string {
 }
 
 export default function ReviewScreen() {
-  const { deckId, deckTitle, noReschedule } = useLocalSearchParams<{ deckId: string; deckTitle: string; noReschedule?: string }>();
+  const { deckId, deckTitle, noReschedule, sessionKey } = useLocalSearchParams<{
+    deckId: string;
+    deckTitle: string;
+    noReschedule?: string;
+    sessionKey?: string;
+  }>();
   const db = useSQLiteContext();
-  const { settings, t } = useAppSettings();
+  const { settings, loading: settingsLoading, updateSettings, t } = useAppSettings();
   const { triggerAutoSync } = useSync();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -55,6 +62,9 @@ export default function ReviewScreen() {
   const [cardStartTime, setCardStartTime] = useState<number>(Date.now());
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [isCardInfoVisible, setIsCardInfoVisible] = useState(false);
+  const [isFsrsGuideVisible, setIsFsrsGuideVisible] = useState(false);
+  const [isCustomStudyVisible, setIsCustomStudyVisible] = useState(false);
+  const hasAutoOpenedFsrsRef = useRef(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -101,6 +111,8 @@ export default function ReviewScreen() {
   useFocusEffect(
     useCallback(() => {
       async function loadCards() {
+        setLoading(true);
+        setShowAnswer(false);
         try {
           if (deckId) {
             const res = await getDeckQueueLocal(db, deckId, {
@@ -134,7 +146,7 @@ export default function ReviewScreen() {
         }
       }
       loadCards();
-    }, [db, deckId, deckTitle, settings.dayCutoffHours, settings.cardSortOrder, t])
+    }, [db, deckId, deckTitle, sessionKey, settings.dayCutoffHours, settings.cardSortOrder, t])
   );
 
   const uniqueCardsSeen = useMemo(() => {
@@ -144,6 +156,31 @@ export default function ReviewScreen() {
 
   const isCompleted = !loading && (cards.length === 0 || currentIndex >= cards.length);
   const currentCard = !isCompleted && cards.length > 0 ? cards[currentIndex] : null;
+
+  useEffect(() => {
+        if (
+            !settingsLoading &&
+            !loading &&
+            !isCompleted &&
+            cards.length > 0 &&
+            !settings.hasSeenFsrsTutorial &&
+            deckId !== settings.tutorialDeckId &&
+            !hasAutoOpenedFsrsRef.current
+        ) {
+            hasAutoOpenedFsrsRef.current = true;
+            const timer = setTimeout(() => {
+                setIsFsrsGuideVisible(true);
+            }, 200);
+            return () => clearTimeout(timer);
+        }
+    }, [settingsLoading, loading, isCompleted, cards.length, settings.hasSeenFsrsTutorial, settings.tutorialDeckId, deckId]);
+
+  const handleCloseFsrsGuide = () => {
+        setIsFsrsGuideVisible(false);
+        if (!settings.hasSeenFsrsTutorial) {
+            updateSettings({ hasSeenFsrsTutorial: true });
+        }
+    };
 
   const fsrsCard: FSRSCard | null = useMemo(() => {
         if (!currentCard) return null;
@@ -344,17 +381,52 @@ export default function ReviewScreen() {
                         >
                             <Text className="text-white font-bold text-base">{t("review.back_to_decks")}</Text>
                         </TouchableOpacity>
+
+                        {deckId && deckId !== "custom_study_deck" && (
+                            <View className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+                                <Text className="text-xs text-gray-500 dark:text-gray-400 text-center mb-2.5">
+                                    {t("review.custom_study_hint")}
+                                </Text>
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={() => setIsCustomStudyVisible(true)}
+                                    accessibilityRole="button"
+                                    className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800 px-5 py-3.5 rounded-xl flex-row items-center justify-center gap-2"
+                                >
+                                    <Ionicons
+                                        name="sparkles-outline"
+                                        size={17}
+                                        color={isDark ? "#B7A8C6" : "#5F4F73"}
+                                    />
+                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-sm">
+                                        {t("review.custom_study_cta")}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
                     </View>
                 </View>
             ) : currentCard ? (
-                <View key="deck-study-view" className="flex-1">
+                <View key="deck-study-view" className="flex-1 min-h-0">
                     <View className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-                        <View className="px-6 py-4">
+                        <View className="px-6 py-4 flex-row items-center justify-between gap-2">
                             <Text className="text-base font-bold text-gray-600 dark:text-gray-300">
                                 {t("review.card_progress")
                                     .replace("{current}", String(Math.min(uniqueCardsSeen, initialTotalCards || 1)))
                                     .replace("{total}", String(initialTotalCards || 1))}
                             </Text>
+                            <TouchableOpacity
+                                activeOpacity={0.75}
+                                onPress={() => setIsFsrsGuideVisible(true)}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("review.a11y_fsrs_guide")}
+                                className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900"
+                            >
+                                <Ionicons name="help-circle-outline" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                                <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
+                                    {t("review.fsrs_guide_btn")}
+                                </Text>
+                            </TouchableOpacity>
                         </View>
                         <View className="h-[3px] w-full bg-gray-100 dark:bg-gray-800">
                             <View
@@ -364,9 +436,9 @@ export default function ReviewScreen() {
                         </View>
                     </View>
 
-                    <View className="flex-1 px-6 pt-6 pb-8">
+                    <View className="flex-1 min-h-0 px-6 pt-5 pb-6">
                         {isLeech && (
-                            <View className="mb-6 px-4 py-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 flex-row items-center gap-2.5">
+                            <View className="mb-4 shrink-0 px-4 py-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 flex-row items-center gap-2.5">
                                 <Ionicons name="warning" size={16} color={isDark ? "#fbbf24" : "#b45309"} />
                                 <Text className="text-sm font-bold text-amber-900 dark:text-amber-200 flex-1">
                                     {t("review.leech_warning")}
@@ -374,16 +446,18 @@ export default function ReviewScreen() {
                             </View>
                         )}
 
-                        {renderCardContent()}
+                        <View className="flex-1 min-h-0 w-full">
+                            {renderCardContent()}
+                        </View>
 
                         {!showAnswer && (
-                            <View className="items-center mt-8 mb-2">
+                            <View className="items-center mt-5 mb-1 shrink-0">
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={() => setShowAnswer(true)}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("review.show_answer")}
-                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-4 rounded-full items-center justify-center"
+                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-3.5 rounded-full items-center justify-center"
                                 >
                                     <Text className="text-primary-800 dark:text-primary-300 font-bold text-lg">
                                         {t("review.show_answer")}
@@ -469,6 +543,19 @@ export default function ReviewScreen() {
                     />
                 </View>
             ) : null}
+            <FsrsGuideModal
+                visible={isFsrsGuideVisible}
+                onClose={handleCloseFsrsGuide}
+            />
+            {deckId && (
+                <CustomStudyModals
+                    deckId={deckId}
+                    deckTitle={deckTitle}
+                    visible={isCustomStudyVisible}
+                    onClose={() => setIsCustomStudyVisible(false)}
+                    navigationMode="replace"
+                />
+            )}
         </SafeAreaView>
     );
 }

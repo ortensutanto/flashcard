@@ -10,10 +10,11 @@ import {
     Alert
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { consumePendingBrowseTagFilter } from "../utils/browseTagFilterBus";
 import {
     getTopTags,
     search,
@@ -70,6 +71,17 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
     useEffect(() => {
         loadTopTags();
     }, [loadTopTags]);
+
+    useFocusEffect(
+        useCallback(() => {
+            const pending = consumePendingBrowseTagFilter();
+            if (pending) {
+                setSelectedTagIds(pending.selected);
+                setTagMatchAll(pending.matchAll);
+            }
+            loadTopTags();
+        }, [loadTopTags])
+    );
 
     const executeSearch = useCallback(
         async (searchQuery: string, tagIds: string[], matchAll: boolean) => {
@@ -365,8 +377,8 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                     )}
 
                     <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
-                        <View className="flex-row items-center justify-between mb-3">
-                            <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold">
+                        <View className="flex-row items-center justify-between mb-1">
+                            <Text className="text-gray-700 dark:text-gray-200 text-sm font-bold">
                                 {t("browse.top_tags")}
                             </Text>
                             <TouchableOpacity
@@ -379,13 +391,24 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                 <Text className="text-gray-500 dark:text-gray-400 text-sm font-medium">{t("browse.refresh")}</Text>
                             </TouchableOpacity>
                         </View>
+                        <Text className="text-gray-500 dark:text-gray-400 text-xs mb-3">
+                            {t("browse.top_tags_sub")}
+                        </Text>
 
                         {tagsLoading ? (
                             <ActivityIndicator className="my-6" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                         ) : topTags.length === 0 ? (
-                            <Text className="text-gray-500 dark:text-gray-400 text-base my-4">
-                                {t("browse.no_tags_yet")}
-                            </Text>
+                            <View className="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-xl p-4 my-1 flex-row items-start gap-2.5">
+                                <Ionicons
+                                    name="pricetag-outline"
+                                    size={18}
+                                    color={isDark ? "#B7A8C6" : "#5F4F73"}
+                                    style={{ marginTop: 2 }}
+                                />
+                                <Text className="text-gray-700 dark:text-gray-200 text-sm leading-5 flex-1">
+                                    {t("browse.no_tags_yet")}
+                                </Text>
+                            </View>
                         ) : (
                             <View className="flex-row flex-wrap">
                                 {topTags.map((tag) => {

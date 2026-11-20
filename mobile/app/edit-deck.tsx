@@ -15,7 +15,8 @@ import {
 } from "react-native";
 import { useColorScheme } from "nativewind";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Stack, useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter, useFocusEffect, useNavigation } from "expo-router";
+import { usePreventRemove, type NavigationAction } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Entypo from "@expo/vector-icons/Entypo";
@@ -24,10 +25,11 @@ import FormInput from "@/components/form-input";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { CardInfoModal } from "@/components/CardInfoModal";
+import { DeckUpdatedModal, UnsavedDeckChangesModal } from "@/components/EditDeckModals";
 import { getMarkdownThemeStyle } from "@/constants/theme";
 import { Card, Deck } from "../types";
 import { getCardsLocal, deleteCardLocal } from "../db/helpers/cards";
-import { getDecksLocal, updateDeckTitleLocal, updateDeckMetadataLocal } from "../db/helpers/decks";
+import { getDecksLocal, updateDeckMetadataLocal } from "../db/helpers/decks";
 import { updateSharedDeckMetadata } from "../services/sharedDecks";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { isUnreachableLocalImageUriOnWeb, normalizeImageUri } from "../utils/imageOcclusion";
@@ -36,6 +38,7 @@ export default function EditDeckScreen() {
     const { deckId } = useLocalSearchParams<{ deckId: string }>();
     const db = useSQLiteContext();
     const router = useRouter();
+    const navigation = useNavigation();
     const { settings, t } = useAppSettings();
 
     const [deck, setDeck] = useState<Deck | null>(null);
@@ -44,6 +47,10 @@ export default function EditDeckScreen() {
 
     const [titleInput, setTitleInput] = useState("");
     const [descriptionText, setDescriptionText] = useState("");
+    const [savedValues, setSavedValues] = useState<{ title: string; description: string }>({
+        title: "",
+        description: ""
+    });
     const [searchQuery, setSearchQuery] = useState("");
     const [isSearchVisible, setIsSearchVisible] = useState(false);
     const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
@@ -56,6 +63,22 @@ export default function EditDeckScreen() {
     const [infoModalCardId, setInfoModalCardId] = useState<string | null>(null);
     const [isInfoModalVisible, setIsInfoModalVisible] = useState(false);
 
+    const [isSavingDeck, setIsSavingDeck] = useState(false);
+    const [isSavedModalVisible, setIsSavedModalVisible] = useState(false);
+    const [savedDeckTitleForModal, setSavedDeckTitleForModal] = useState("");
+    const [isUnsavedModalVisible, setIsUnsavedModalVisible] = useState(false);
+    const [allowExit, setAllowExit] = useState(false);
+    const pendingExitActionRef = React.useRef<NavigationAction | null>(null);
+    const savedModalTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    React.useEffect(() => {
+        return () => {
+            if (savedModalTimerRef.current) {
+                clearTimeout(savedModalTimerRef.current);
+            }
+        };
+    }, []);
+
     const [isSavingListing, setIsSavingListing] = useState(false);
 
     const { colorScheme } = useColorScheme();
@@ -67,6 +90,8 @@ export default function EditDeckScreen() {
         if (cardType === "Image Occlusion") return t("edit_deck.type_image");
         return cardType;
     };
+
+    const hydratedDeckIdRef = React.useRef<string | null>(null);
 
     useFocusEffect(
         React.useCallback(() => {
@@ -86,8 +111,14 @@ export default function EditDeckScreen() {
 
             if (foundDeck) {
                 setDeck(foundDeck);
-                setTitleInput(foundDeck.title);
-                setDescriptionText(foundDeck.description || "");
+                if (hydratedDeckIdRef.current !== foundDeck.id) {
+                    hydratedDeckIdRef.current = foundDeck.id;
+                    const initialTitle = foundDeck.title || "";
+                    const initialDesc = foundDeck.description || "";
+                    setTitleInput(initialTitle);
+                    setDescriptionText(initialDesc);
+                    setSavedValues({ title: initialTitle, description: initialDesc });
+                }
             }
 
             const allCards = await getCardsLocal(db);
@@ -111,19 +142,99 @@ export default function EditDeckScreen() {
         }
     };
 
-    const handleSaveDeck = async () => {
+    const hasUnsavedChanges = Boolean(
+        deck &&
+        (titleInput.trim() !== savedValues.title.trim() ||
+            descriptionText.trim() !== savedValues.description.trim())
+    );
+
+    usePreventRemove(hasUnsavedChanges && !allowExit, ({ data }) => {
+        pendingExitActionRef.current = data.action;
+        setIsUnsavedModalVisible(true);
+    });
+
+    React.useEffect(() => {
+        if (!allowExit) return;
+        const timer = setTimeout(() => {
+            const action = pendingExitActionRef.current;
+            pendingExitActionRef.current = null;
+            if (action) {
+                navigation.dispatch(action);
+            } else if (navigation.canGoBack()) {
+                navigation.goBack();
+            } else {
+                router.replace("/");
+            }
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [allowExit, navigation, router]);
+
+    const performSaveDeck = async (): Promise<boolean> => {
+        if (isSavingDeck) return false;
         if (!titleInput.trim() || !deck) {
             Alert.alert(t("shared_decks.input_required_title"), t("shared_decks.deck_name_required_msg"));
-            return;
+            return false;
         }
+        const trimmedTitle = titleInput.trim();
+        const trimmedDesc = descriptionText.trim();
+        setIsSavingDeck(true);
         try {
-            await updateDeckTitleLocal(db, deck.id, titleInput.trim());
-            Alert.alert(t("shared_decks.deck_updated_title"), t("shared_decks.deck_updated_msg"), [
-                { text: t("create_card.ok"), onPress: () => router.back() }
-            ]);
-        } catch (e: any) {
+            await updateDeckMetadataLocal(db, deck.id, trimmedTitle, trimmedDesc);
+            setDeck((prev) => (prev ? { ...prev, title: trimmedTitle, description: trimmedDesc } : prev));
+            setTitleInput(trimmedTitle);
+            setDescriptionText(trimmedDesc);
+            setSavedValues({ title: trimmedTitle, description: trimmedDesc });
+            setSavedDeckTitleForModal(trimmedTitle);
+            return true;
+        } catch {
             Alert.alert(t("edit_deck.error_title"), t("edit_deck.error_update_name"));
+            return false;
+        } finally {
+            setIsSavingDeck(false);
         }
+    };
+
+    const handleSaveDeck = async () => {
+        pendingExitActionRef.current = null;
+        const saved = await performSaveDeck();
+        if (saved) {
+            setIsSavedModalVisible(true);
+        }
+    };
+
+    const handleUnsavedSave = async () => {
+        const saved = await performSaveDeck();
+        setIsUnsavedModalVisible(false);
+        if (saved) {
+            if (savedModalTimerRef.current) {
+                clearTimeout(savedModalTimerRef.current);
+            }
+            savedModalTimerRef.current = setTimeout(() => {
+                setIsSavedModalVisible(true);
+            }, 120);
+        } else {
+            pendingExitActionRef.current = null;
+        }
+    };
+
+    const handleUnsavedDiscard = () => {
+        setIsUnsavedModalVisible(false);
+        setAllowExit(true);
+    };
+
+    const handleUnsavedCancel = () => {
+        pendingExitActionRef.current = null;
+        setIsUnsavedModalVisible(false);
+    };
+
+    const handleSavedBackToDecks = () => {
+        setIsSavedModalVisible(false);
+        setAllowExit(true);
+    };
+
+    const handleSavedKeepEditing = () => {
+        pendingExitActionRef.current = null;
+        setIsSavedModalVisible(false);
     };
 
     const handleSaveListing = async () => {
@@ -164,6 +275,10 @@ export default function EditDeckScreen() {
             }
 
             await updateDeckMetadataLocal(db, deck.id, listingTitle, listingDescription);
+            setDeck((prev) => (prev ? { ...prev, title: listingTitle, description: listingDescription } : prev));
+            setTitleInput(listingTitle);
+            setDescriptionText(listingDescription);
+            setSavedValues({ title: listingTitle, description: listingDescription });
 
             Alert.alert(t("shared_decks.update_success_title"), t("shared_decks.update_success_msg"));
         } catch (e: any) {
@@ -266,17 +381,27 @@ export default function EditDeckScreen() {
                         <View className="flex-row items-center gap-1">
                             <TouchableOpacity
                                 onPress={() => setIsSearchVisible(!isSearchVisible)}
-                                className="w-11 h-11 items-center justify-center"
+                                accessibilityRole="button"
+                                accessibilityLabel={t("edit_deck.search_cards")}
+                                className="w-11 h-11 rounded-lg items-center justify-center"
                                 activeOpacity={0.7}
                             >
                                 <Ionicons name="search-outline" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
                             </TouchableOpacity>
                             <TouchableOpacity
                                 onPress={handleSaveDeck}
-                                className="w-11 h-11 items-center justify-center"
+                                disabled={isSavingDeck}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: isSavingDeck }}
+                                accessibilityLabel={t("create_card.a11y_save")}
+                                className="w-11 h-11 rounded-lg items-center justify-center"
                                 activeOpacity={0.7}
                             >
-                                <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
+                                {isSavingDeck ? (
+                                    <ActivityIndicator size="small" color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                ) : (
+                                    <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
+                                )}
                             </TouchableOpacity>
                         </View>
                     ),
@@ -510,8 +635,8 @@ export default function EditDeckScreen() {
                         </TouchableOpacity>
                     </View>
 
-                    <View className="flex-1 px-6 pt-6 pb-24 justify-center">
-                        <View className="bg-white dark:bg-gray-900 rounded-xl p-6 border border-gray-200 dark:border-gray-700 flex-1 justify-center items-center">
+                    <View className="flex-1 min-h-0 px-6 pt-6 pb-10 justify-center">
+                        <View className="bg-white dark:bg-gray-900 rounded-xl p-6 border border-gray-200 dark:border-gray-700 flex-1 min-h-0 justify-center items-center">
                             {previewCard?.cardType === "Question and Answer" && (
                                 <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
                                     <QnaCardView
@@ -543,7 +668,7 @@ export default function EditDeckScreen() {
                                 <TouchableOpacity
                                     activeOpacity={0.8}
                                     onPress={() => setIsPreviewShowAnswer(true)}
-                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
+                                    className="shrink-0 bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-3.5 rounded-full mt-5 items-center justify-center"
                                 >
                                     <Text className="text-primary-800 dark:text-primary-300 font-bold text-base">
                                         {t("edit_deck.show_answer")}
@@ -559,6 +684,21 @@ export default function EditDeckScreen() {
                 visible={isInfoModalVisible}
                 cardId={infoModalCardId}
                 onClose={() => setIsInfoModalVisible(false)}
+            />
+
+            <DeckUpdatedModal
+                visible={isSavedModalVisible}
+                deckTitle={savedDeckTitleForModal || titleInput.trim()}
+                onBackToDecks={handleSavedBackToDecks}
+                onKeepEditing={handleSavedKeepEditing}
+            />
+
+            <UnsavedDeckChangesModal
+                visible={isUnsavedModalVisible}
+                saving={isSavingDeck}
+                onSave={handleUnsavedSave}
+                onDiscard={handleUnsavedDiscard}
+                onCancel={handleUnsavedCancel}
             />
         </SafeAreaView>
     );

@@ -72,12 +72,7 @@ export function normalizeImageUri(rawUri?: string | null): string {
         return trimmed;
     }
 
-    if (trimmed.startsWith("/")) {
-        const base = API_URL.replace(/\/+$/, "");
-        return `${base}${trimmed}`;
-    }
-
-    // Bare base64 image signatures
+    // Bare base64 image signatures (check before leading "/" path rule since JPEG base64 starts with "/9j/")
     if (trimmed.startsWith("/9j/")) {
         return `data:image/jpeg;base64,${trimmed}`;
     }
@@ -89,6 +84,11 @@ export function normalizeImageUri(rawUri?: string | null): string {
     }
     if (trimmed.startsWith("UklGR")) {
         return `data:image/webp;base64,${trimmed}`;
+    }
+
+    if (trimmed.startsWith("/")) {
+        const base = API_URL.replace(/\/+$/, "");
+        return `${base}${trimmed}`;
     }
 
     // Fallback for long base64-like payloads without header
