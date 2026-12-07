@@ -15,7 +15,8 @@ import {
 } from "react-native";
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated";
 import { useColorScheme } from "nativewind";
-import { EnrichedMarkdownText, EnrichedMarkdownTextInput } from 'react-native-enriched-markdown';
+import { EnrichedMarkdownText } from 'react-native-enriched-markdown';
+import MarkdownTextInput from '@/components/MarkdownTextInput';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { SafeAreaView } from "react-native-safe-area-context";
 import Fontisto from '@expo/vector-icons/Fontisto';
@@ -23,9 +24,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import FormInput from "@/components/form-input";
 import Entypo from "@expo/vector-icons/Entypo";
 import SkiaImageOcclusion from "@/components/SkiaImageOcclusion";
+import { SpotlightOverlay, SpotlightStepItem } from "@/components/SpotlightOverlay";
+import { DeckCreatedModal } from "@/components/DeckCreatedModal";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { OcclusionBox } from "../types";
 import { API_URL } from "../constants/api";
+import {
+    clearCreateCardDraft,
+    convertPickedAssetToPersistentImage,
+    loadCreateCardDraft,
+    normalizeImageUri,
+    saveCreateCardDraft,
+    scaleOcclusionBoxes
+} from "../utils/imageOcclusion";
 
 const api_url = API_URL;
 
@@ -66,10 +77,10 @@ import { palette, getMarkdownThemeStyle } from "@/constants/theme";
 
 const CreateCardPage = () => {
     const db = useSQLiteContext();
-    const { t } = useAppSettings();
+    const { settings, loading: settingsLoading, updateSettings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
-    const { deckId, cardId } = useLocalSearchParams<{ deckId: string; cardId: string }>();
+    const { deckId, cardId, tutorial } = useLocalSearchParams<{ deckId: string; cardId: string; tutorial?: string }>();
     const [deckTitle, setDeckTitle] = useState('');
     const [selectedDeckId, setSelectedDeckId] = useState(deckId || '');
 
@@ -139,6 +150,8 @@ const handleBackChange = (val: string) => {
     };
 
 const [imageUri, setImageUri] = useState<string | null>(null);
+    const [imageUploadUri, setImageUploadUri] = useState<string | null>(null);
+    const draftHydratedRef = useRef(false);
     const [imageFileName, setImageFileName] = useState('');
     const [imageFileType, setImageFileType] = useState('');
     const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
@@ -173,12 +186,134 @@ const aiAbortRef = useRef<AbortController | null>(null);
     const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
     const [manualBoxes, setManualBoxes] = useState<OcclusionBox[]>([]);
     const [isDrawingMode, setIsDrawingMode] = useState(false);
+    const [imageZoom, setImageZoom] = useState(1);
+    const [showOcclusionTip, setShowOcclusionTip] = useState(true);
     const [inputTrigger, setInputTrigger] = useState(0);
 
     // Keyboard avoidance: keep focused input visible above the keyboard.
     const scrollRef = useRef<ScrollView>(null);
     const scrollOffsetRef = useRef(0);
+    const [isCreateTutorialVisible, setIsCreateTutorialVisible] = useState(false);
+    const hasAutoOpenedCreateTutorialRef = useRef(false);
+    const [createdDeckPopupTitle, setCreatedDeckPopupTitle] = useState<string | null>(null);
+    const createTutorialTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const createdDeckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const deckSectionRef = useRef<View>(null);
+    const typeSectionRef = useRef<View>(null);
+    const aiButtonRef = useRef<View>(null);
+    const frontCardRef = useRef<View>(null);
+    const headerActionsRef = useRef<View>(null);
     const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+    React.useEffect(() => {
+        return () => {
+            if (createTutorialTimerRef.current) {
+                clearTimeout(createTutorialTimerRef.current);
+            }
+            if (createdDeckTimerRef.current) {
+                clearTimeout(createdDeckTimerRef.current);
+            }
+        };
+    }, []);
+
+    React.useEffect(() => {
+        if (
+            !settingsLoading &&
+            !cardId &&
+            !hasAutoOpenedCreateTutorialRef.current &&
+            (tutorial === "1" || !settings.hasSeenCreateCardTutorial)
+        ) {
+            hasAutoOpenedCreateTutorialRef.current = true;
+            Keyboard.dismiss();
+            scrollRef.current?.scrollTo({ y: 0, animated: false });
+            const timer = setTimeout(() => {
+                setIsCreateTutorialVisible(true);
+            }, 250);
+            return () => clearTimeout(timer);
+        }
+    }, [settingsLoading, cardId, tutorial, settings.hasSeenCreateCardTutorial]);
+
+    const openCreateTutorial = () => {
+        Keyboard.dismiss();
+        if (createTutorialTimerRef.current) {
+            clearTimeout(createTutorialTimerRef.current);
+        }
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+        createTutorialTimerRef.current = setTimeout(() => {
+            setIsCreateTutorialVisible(true);
+        }, 80);
+    };
+
+    const closeCreateTutorial = () => {
+        setIsCreateTutorialVisible(false);
+        if (!settings.hasSeenCreateCardTutorial) {
+            updateSettings({ hasSeenCreateCardTutorial: true });
+        }
+    };
+
+    const handleCreateTutorialStepChange = (stepIdx: number) => {
+        if (stepIdx === 3) {
+            scrollRef.current?.scrollTo({ y: 220, animated: true });
+        } else if (stepIdx <= 2) {
+            scrollRef.current?.scrollTo({ y: 0, animated: true });
+        }
+    };
+
+    const createTutorialSteps = useMemo<SpotlightStepItem[]>(
+        () => [
+            {
+                id: "deck",
+                targetRef: deckSectionRef,
+                padding: 6,
+                radius: 12,
+                icon: "folder-open-outline",
+                title: t("create_card_tutorial.step1_title"),
+                description: t("create_card_tutorial.step1_desc")
+            },
+            {
+                id: "type",
+                targetRef: typeSectionRef,
+                padding: 6,
+                radius: 12,
+                icon: "layers-outline",
+                title: t("create_card_tutorial.step2_title"),
+                description: t("create_card_tutorial.step2_desc"),
+                chips: [
+                    { icon: "help-circle-outline", label: t("create_card_tutorial.step2_chip_qa") },
+                    { icon: "text-outline", label: t("create_card_tutorial.step2_chip_cloze") },
+                    { icon: "image-outline", label: t("create_card_tutorial.step2_chip_image") }
+                ]
+            },
+            {
+                id: "ai",
+                targetRef: aiButtonRef,
+                padding: 6,
+                radius: 14,
+                icon: "sparkles-outline",
+                title: t("create_card_tutorial.step3_title"),
+                description: t("create_card_tutorial.step3_desc")
+            },
+            {
+                id: "front",
+                targetRef: frontCardRef,
+                padding: 6,
+                radius: 14,
+                icon: "create-outline",
+                title: t("create_card_tutorial.step4_title"),
+                description: t("create_card_tutorial.step4_desc")
+            },
+            {
+                id: "save",
+                targetRef: headerActionsRef,
+                padding: 6,
+                radius: 12,
+                icon: "checkmark-done-outline",
+                title: t("create_card_tutorial.step5_title"),
+                description: t("create_card_tutorial.step5_desc")
+            }
+        ],
+        [t]
+    );
 
     React.useEffect(() => {
         const showName = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
@@ -207,6 +342,7 @@ const aiAbortRef = useRef<AbortController | null>(null);
     const measureAndScrollInput = (ref: View) => {
         const scroll = scrollRef.current;
         if (!scroll) return;
+        if (Platform.OS === "web" || typeof ref.measureInWindow !== "function") return;
         ref.measureInWindow((_x, y, _width, height) => {
             const winHeight = Dimensions.get("window").height;
             const visibleBottom = winHeight - keyboardHeightRef.current;
@@ -246,6 +382,68 @@ const aiAbortRef = useRef<AbortController | null>(null);
     }, []);
 
     const frontInputWrapRef = useRef<View>(null);
+
+    React.useEffect(() => {
+        if (cardId || Platform.OS !== "web") {
+            draftHydratedRef.current = true;
+            return;
+        }
+        const draft = loadCreateCardDraft();
+        if (draft) {
+            if (draft.cardType) setCardType(draft.cardType);
+            if (!deckId && draft.deckTitle) setDeckTitle(draft.deckTitle);
+            if (draft.qnaFront) setQnaFront(draft.qnaFront);
+            if (draft.qnaBack) setQnaBack(draft.qnaBack);
+            if (draft.clozeText) setClozeText(draft.clozeText);
+            if (Array.isArray(draft.selectedTags)) setSelectedTags(draft.selectedTags);
+            if (draft.imageUri) {
+                const normDraftUri = normalizeImageUri(draft.imageUri);
+                setImageUri(normDraftUri || null);
+                setImageUploadUri(normDraftUri || null);
+            }
+            if (draft.imageFileName) setImageFileName(draft.imageFileName);
+            if (draft.imageFileType) setImageFileType(draft.imageFileType);
+            if (draft.imageDimensions && draft.imageDimensions.width > 0 && draft.imageDimensions.height > 0) {
+                setImageDimensions(draft.imageDimensions);
+            }
+            if (Array.isArray(draft.manualBoxes)) setManualBoxes(draft.manualBoxes);
+            setInputTrigger((prev) => prev + 1);
+        }
+        draftHydratedRef.current = true;
+    }, [cardId, deckId]);
+
+    React.useEffect(() => {
+        if (cardId || Platform.OS !== "web" || !draftHydratedRef.current) return;
+        const timer = setTimeout(() => {
+            saveCreateCardDraft({
+                cardType,
+                deckTitle,
+                qnaFront,
+                qnaBack,
+                clozeText,
+                selectedTags,
+                imageUri,
+                imageFileName,
+                imageFileType,
+                imageDimensions,
+                manualBoxes
+            });
+        }, 150);
+        return () => clearTimeout(timer);
+    }, [
+        cardId,
+        cardType,
+        deckTitle,
+        qnaFront,
+        qnaBack,
+        clozeText,
+        selectedTags,
+        imageUri,
+        imageFileName,
+        imageFileType,
+        imageDimensions,
+        manualBoxes
+    ]);
     const backInputWrapRef = useRef<View>(null);
 
 React.useEffect(() => {
@@ -264,7 +462,9 @@ React.useEffect(() => {
                 } else if (card.cardType === "Cloze Deletion") {
                     setClozeText(p.text || "");
                 } else if (card.cardType === "Image Occlusion") {
-                    setImageUri(p.imageUri || null);
+                    const normCardImageUri = normalizeImageUri(p.imageUri || p.ocrImage);
+                    setImageUri(normCardImageUri || null);
+                    setImageUploadUri(normCardImageUri || null);
                     setImageDimensions({
                         width: p.imageWidth || 0,
                         height: p.imageHeight || 0
@@ -306,15 +506,21 @@ const pickImage = async () => {
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
             allowsEditing: true,
-            quality: 1,
+            quality: 0.75,
+            base64: Platform.OS !== "web",
         });
         if (!result.canceled) {
-            setImageUri(result.assets[0].uri);
+            const persistentImg = await convertPickedAssetToPersistentImage(result.assets[0]);
+            setImageUri(persistentImg.uri);
+            setImageUploadUri(Platform.OS === "web" ? persistentImg.uri : result.assets[0].uri);
+            setManualBoxes([]);
+            setSelectedBoxId(null);
+            setImageZoom(1);
             setImageFileName(result.assets[0].fileName || "image.jpg");
-            setImageFileType(result.assets[0].mimeType || "image/jpeg");
+            setImageFileType(persistentImg.mimeType || result.assets[0].mimeType || "image/jpeg");
             setImageDimensions({
-                width: result.assets[0].width,
-                height: result.assets[0].height
+                width: persistentImg.width || result.assets[0].width,
+                height: persistentImg.height || result.assets[0].height
             });
         }
     };
@@ -364,6 +570,7 @@ try {
                         selectedTags.join(","),
                         resolvedDeckId
                     );
+                    clearCreateCardDraft();
                     Alert.alert(t("create_card.success"), t("create_card.card_updated"), [
                         { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
@@ -384,6 +591,7 @@ try {
                             tags: selectedTags.join(",")
                         });
                     }
+                    clearCreateCardDraft();
                     Alert.alert(t("create_card.success"), t("create_card.cards_saved"), [
                         { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
@@ -423,6 +631,7 @@ try {
                         selectedTags.join(","),
                         resolvedDeckId
                     );
+                    clearCreateCardDraft();
                     Alert.alert(t("create_card.success"), t("create_card.card_updated"), [
                         { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
@@ -438,6 +647,7 @@ try {
                             tags: selectedTags.join(",")
                         });
                     }
+                    clearCreateCardDraft();
                     Alert.alert(t("create_card.success"), t("create_card.cards_saved"), [
                         { text: t("create_card.ok"), onPress: () => router.back() }
                     ]);
@@ -472,7 +682,8 @@ try {
                     tags: selectedTags.join(",")
                 });
 
-Alert.alert(t("create_card.success"), t("create_card.card_saved"), [
+                clearCreateCardDraft();
+                Alert.alert(t("create_card.success"), t("create_card.card_saved"), [
                     { text: t("create_card.ok"), onPress: () => router.back() }
                 ]);
             }
@@ -521,6 +732,7 @@ const saveGeneratedCards = async (cards: { front: string; back: string }[]) => {
             const msg = skipped > 0
                 ? t("create_card.bulk_saved_skipped").replace("{count}", String(saved)).replace("{skipped}", String(skipped))
                 : t("create_card.bulk_saved").replace("{count}", String(saved));
+            clearCreateCardDraft();
             Alert.alert(t("create_card.success"), msg, [
                 { text: t("create_card.ok"), onPress: () => router.back() }
             ]);
@@ -583,6 +795,7 @@ const saveGeneratedClozeCards = async (cards: { front: string }[]) => {
             const msg = skipped > 0
                 ? t("create_card.bulk_saved_skipped").replace("{count}", String(saved)).replace("{skipped}", String(skipped))
                 : t("create_card.bulk_saved").replace("{count}", String(saved));
+            clearCreateCardDraft();
             Alert.alert(t("create_card.success"), msg, [
                 { text: t("create_card.ok"), onPress: () => router.back() }
             ]);
@@ -696,17 +909,27 @@ const describeAiError = (error: any): string => {
         return t("create_card.generation_offline");
     };
 
+const appendFileToFormData = async (formData: FormData, fileUri: string, fileName: string, fileType: string) => {
+        if (Platform.OS === "web") {
+            const res = await fetch(fileUri);
+            const blob = await res.blob();
+            formData.append("file", blob, fileName);
+        } else {
+            formData.append("file", {
+                uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
+                name: fileName,
+                type: fileType
+            } as any);
+        }
+    };
+
 const generateQna = async (prompt: string, fileUri: string, fileName: string, fileType: string, count = 1) => {
         const formData = new FormData();
         formData.append("prompt", prompt);
         formData.append("count", String(count));
 
 if (fileUri && fileUri.trim() !== "") {
-            formData.append("file", {
-                uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
-                name: fileName,
-                type: fileType
-            } as any);
+            await appendFileToFormData(formData, fileUri, fileName, fileType);
         }
 
 aiCancelledRef.current = false;
@@ -748,11 +971,7 @@ const generateCloze = async (prompt: string, fileUri: string, fileName: string, 
         formData.append("count", String(count));
 
 if (fileUri && fileUri.trim() !== "") {
-            formData.append("file", {
-                uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
-                name: fileName,
-                type: fileType
-            } as any);
+            await appendFileToFormData(formData, fileUri, fileName, fileType);
         }
 
 aiCancelledRef.current = false;
@@ -790,11 +1009,7 @@ const result = await response.json();
 const generateImageOcclusion = async (fileUri: string, fileName: string, fileType: string) => {
         const formData = new FormData();
         if (fileUri && fileUri.trim() !== "") {
-            formData.append("file", {
-                uri: Platform.OS === "ios" ? fileUri.replace("file://", "") : fileUri,
-                name: fileName,
-                type: fileType
-            } as any);
+            await appendFileToFormData(formData, fileUri, fileName, fileType);
         } else {
             return;
         }
@@ -811,12 +1026,29 @@ if (!response.ok) {
             }
 
 const result = await response.json();
-            setImageUri(fileUri);
-            if (result.data && result.data.dimensions) {
-                setImageDimensions(result.data.dimensions);
-            }
-            if (result.data && result.data.boxes) {
-                setManualBoxes(result.data.boxes);
+            setImageUri((prev) => prev || normalizeImageUri(fileUri));
+            const ocrDims = result.data?.dimensions;
+            const currentW = imageDimensions.width;
+            const currentH = imageDimensions.height;
+            if (Array.isArray(result.data?.boxes)) {
+                if (
+                    currentW > 0 &&
+                    currentH > 0 &&
+                    ocrDims?.width > 0 &&
+                    ocrDims?.height > 0 &&
+                    (Math.abs(currentW - ocrDims.width) > 1 || Math.abs(currentH - ocrDims.height) > 1)
+                ) {
+                    setManualBoxes(
+                        scaleOcclusionBoxes(result.data.boxes, ocrDims.width, ocrDims.height, currentW, currentH)
+                    );
+                } else {
+                    setManualBoxes(result.data.boxes);
+                    if (ocrDims?.width > 0 && ocrDims?.height > 0) {
+                        setImageDimensions(ocrDims);
+                    }
+                }
+            } else if (ocrDims?.width > 0 && ocrDims?.height > 0 && (currentW <= 0 || currentH <= 0)) {
+                setImageDimensions(ocrDims);
             }
             setAiPrompt('');
             setAiAttachment(null);
@@ -858,7 +1090,8 @@ if (label === 'Photo / Image') {
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ['images'],
                 allowsEditing: true,
-                quality: 1,
+                quality: 0.75,
+            base64: Platform.OS !== "web",
             });
 
 if (!result.canceled) {
@@ -966,6 +1199,12 @@ const handleCreateNewDeckInModal = async () => {
             setDeckTitle(created.title);
             setNewDeckInput("");
             setIsDeckModalVisible(false);
+            if (createdDeckTimerRef.current) {
+                clearTimeout(createdDeckTimerRef.current);
+            }
+            createdDeckTimerRef.current = setTimeout(() => {
+                setCreatedDeckPopupTitle(created.title);
+            }, 120);
         } catch (error) {
             Alert.alert(t("create_card.error"), t("create_card.error_deck_create"));
         }
@@ -1025,8 +1264,8 @@ const handleClozeAction = () => {
         const { start, end } = clozeSelection;
         if (start === end) return;
 
-let rawStart = getRawIndex(clozeText, start, false);
-        let rawEnd = getRawIndex(clozeText, end, true);
+let rawStart = Platform.OS === "web" ? start : getRawIndex(clozeText, start, false);
+        let rawEnd = Platform.OS === "web" ? end : getRawIndex(clozeText, end, true);
 
 const beforeSelection = clozeText.substring(0, rawStart);
         const afterSelection = clozeText.substring(rawEnd);
@@ -1086,7 +1325,7 @@ const renderFrontContent = () => {
         if (cardType === "Cloze Deletion") {
             return (
                 <View ref={frontInputWrapRef} collapsable={false}>
-                    <EnrichedMarkdownTextInput
+                    <MarkdownTextInput
                         key={"cloze-" + inputTrigger}
                         multiline
                         style={markdownInputStyle}
@@ -1107,7 +1346,7 @@ const renderFrontContent = () => {
         } else if (cardType === "Question and Answer") {
             return (
                 <View ref={frontInputWrapRef} collapsable={false}>
-                    <EnrichedMarkdownTextInput
+                    <MarkdownTextInput
                         key={"qna-front-" + inputTrigger}
                         multiline
                         style={markdownInputStyle}
@@ -1128,6 +1367,22 @@ const renderFrontContent = () => {
             if (imageUri) {
                 return (
                     <View style={{ position: "relative", width: "100%" }}>
+                        {showOcclusionTip && (
+                            <View className="flex-row items-center bg-primary-50 dark:bg-primary-950/50 border border-primary-200 dark:border-primary-800 rounded-xl px-3 py-2 mb-2.5 gap-2">
+                                <Ionicons name="information-circle-outline" size={18} color={isDark ? "#C4B5FD" : "#5F4F73"} />
+                                <Text className="flex-1 text-xs text-primary-900 dark:text-primary-200 leading-relaxed">
+                                    {t("image_occlusion.editor_tip")}
+                                </Text>
+                                <TouchableOpacity
+                                    onPress={() => setShowOcclusionTip(false)}
+                                    hitSlop={8}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("image_occlusion.a11y_dismiss_tip")}
+                                >
+                                    <Ionicons name="close" size={16} color={isDark ? "#C4B5FD" : "#5F4F73"} />
+                                </TouchableOpacity>
+                            </View>
+                        )}
                         <SkiaImageOcclusion
                             imageUri={imageUri}
                             imageWidth={imageDimensions.width}
@@ -1137,6 +1392,7 @@ const renderFrontContent = () => {
                             selectedBoxId={selectedBoxId}
                             onSelectBox={setSelectedBoxId}
                             isDrawingEnabled={isDrawingMode}
+                            onZoomChange={setImageZoom}
                         />
                         <View className="flex-row flex-wrap justify-between items-center mt-3 bg-gray-50 dark:bg-gray-800/80 p-2.5 rounded-2xl border border-gray-200 dark:border-gray-600 gap-2">
                             <View className="flex-row flex-wrap gap-2 items-center">
@@ -1146,7 +1402,7 @@ const renderFrontContent = () => {
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.a11y_add_box")}
                                 >
-                                    <Ionicons name="add" size={18} color={isDrawingMode ? "#fff" : "#655C74"} />
+                                    <Ionicons name="add" size={18} color={isDrawingMode ? "#fff" : (isDark ? "#DCD3E4" : "#655C74")} />
                                     <Text className={`font-bold text-xs ml-1 ${isDrawingMode ? "text-white" : "text-gray-700 dark:text-gray-200"}`}>
                                         {t("create_card.add_box")}
                                     </Text>
@@ -1181,7 +1437,7 @@ const renderFrontContent = () => {
                                     onPress={pickImage}
                                     className="flex-row items-center px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded-xl"
                                 >
-                                    <Ionicons name="image-outline" size={16} color="#655C74" />
+                                    <Ionicons name="image-outline" size={16} color={isDark ? "#DCD3E4" : "#655C74"} />
                                     <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs ml-1">{t("create_card.change")}</Text>
                                 </TouchableOpacity>
                             </View>
@@ -1193,7 +1449,7 @@ const renderFrontContent = () => {
 return (
                 <TouchableOpacity
                     onPress={pickImage}
-                    className="border-2 border-dashed border-gray-300 rounded-xl items-center justify-center"
+                    className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl items-center justify-center"
                     style={{ minHeight: 180 }}
                     activeOpacity={0.7}
                 >
@@ -1225,24 +1481,35 @@ return (
                     headerRight: () => (
                         <View className="flex-row items-center gap-1">
                             <TouchableOpacity
-                                onPress={handleOpenPreview}
-                                className="w-11 h-11 items-center justify-center"
+                                onPress={openCreateTutorial}
+                                className="w-11 h-11 rounded-lg items-center justify-center"
                                 activeOpacity={0.7}
                                 accessibilityRole="button"
-                                accessibilityLabel={t("create_card.a11y_preview")}
+                                accessibilityLabel={t("create_card.a11y_tutorial")}
                             >
-                                <Fontisto name="eye" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                <Ionicons name="help-circle-outline" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
                             </TouchableOpacity>
-                            <TouchableOpacity
-                                onPress={handleSave}
-                                disabled={isAiGenerating}
-                                className="w-11 h-11 items-center justify-center"
-                                activeOpacity={0.7}
-                                accessibilityRole="button"
-                                accessibilityLabel={t("create_card.a11y_save")}
-                            >
-                                <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
-                            </TouchableOpacity>
+                            <View ref={headerActionsRef} collapsable={false} className="flex-row items-center gap-1">
+                                <TouchableOpacity
+                                    onPress={handleOpenPreview}
+                                    className="w-11 h-11 rounded-lg items-center justify-center"
+                                    activeOpacity={0.7}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_card.a11y_preview")}
+                                >
+                                    <Fontisto name="eye" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    onPress={handleSave}
+                                    disabled={isAiGenerating}
+                                    className="w-11 h-11 rounded-lg items-center justify-center"
+                                    activeOpacity={0.7}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("create_card.a11y_save")}
+                                >
+                                    <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
+                                </TouchableOpacity>
+                            </View>
                         </View>
                     ),
                 }}
@@ -1253,21 +1520,23 @@ return (
                 className="flex-1 px-4 pt-4"
                 contentContainerStyle={{ paddingBottom: keyboardHeight + 96 }}
                 showsVerticalScrollIndicator={false}
-                scrollEnabled={!isDrawingMode && !selectedBoxId}
+                scrollEnabled={!isDrawingMode && !selectedBoxId && imageZoom <= 1}
                 keyboardShouldPersistTaps="handled"
                 scrollEventThrottle={16}
                 onScroll={(e) => { scrollOffsetRef.current = e.nativeEvent.contentOffset.y; }}
             >
-                <FormInput
-                    label={t("create_card.deck")}
-                    value={deckTitle}
-                    isDropdown
-                    onPress={handleOpenDeckModal}
-                    placeholder={t("create_card.select_deck_ph")}
-                    accessibilityLabel={t("create_card.a11y_select_deck")}
-                />
+                <View ref={deckSectionRef} collapsable={false}>
+                    <FormInput
+                        label={t("create_card.deck")}
+                        value={deckTitle}
+                        isDropdown
+                        onPress={handleOpenDeckModal}
+                        placeholder={t("create_card.select_deck_ph")}
+                        accessibilityLabel={t("create_card.a11y_select_deck")}
+                    />
+                </View>
 
-<View className="mb-4 w-full">
+<View ref={typeSectionRef} collapsable={false} className="mb-4 w-full">
                     <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">
                         {t("create_card.type")}
                     </Text>
@@ -1285,6 +1554,7 @@ return (
                                     onPress={() => {
                                         if (isAiGenerating) return;
                                         setCardType(type);
+                                        setImageZoom(1);
                                         setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
                                     }}
                                     className={`flex-1 min-h-[46px] rounded-md items-center justify-center ${
@@ -1314,8 +1584,9 @@ return (
                 />
 
 {!editingNoteId && (
+                <View ref={aiButtonRef} collapsable={false} className="mt-2 mb-4">
                 <TouchableOpacity
-                    className="bg-primary-800 dark:bg-primary-600 flex-row items-center justify-center py-4 rounded-xl mt-2 mb-4"
+                    className="bg-primary-800 dark:bg-primary-600 flex-row items-center justify-center py-4 rounded-xl"
                     activeOpacity={0.85}
                     disabled={isAiGenerating}
                     onPress={() => {
@@ -1325,7 +1596,7 @@ return (
                                 return;
                             }
                             generateImageOcclusion(
-                                imageUri,
+                                imageUploadUri || imageUri,
                                 imageFileName || "image.jpg",
                                 imageFileType || "image/jpeg"
                             );
@@ -1345,6 +1616,7 @@ return (
                         </>
                     )}
                 </TouchableOpacity>
+                </View>
                 )}
 
 {cardType === "Cloze Deletion" && (
@@ -1355,7 +1627,7 @@ return (
                             activeOpacity={0.85}
                         >
                             <MaterialCommunityIcons name="format-color-highlight" size={18} color="#ffffff" />
-                            <Text className="text-white font-bold ml-2">Cloze</Text>
+                            <Text className="text-white font-bold ml-2">{t("create_card.type_cloze")}</Text>
                         </TouchableOpacity>
                     </View>
                 )}
@@ -1383,6 +1655,8 @@ return (
                 )}
 
                 <View
+                    ref={frontCardRef}
+                    collapsable={false}
                     className={`bg-white dark:bg-gray-900 rounded-xl mb-4 overflow-hidden border ${
                         duplicateInfo.duplicateFront ? "border-amber-500" : "border-gray-200 dark:border-gray-700"
                     }`}
@@ -1465,7 +1739,7 @@ return (
                         {isBackExpanded && (
                             <View className="px-5 pb-5">
                                 <View ref={backInputWrapRef} collapsable={false}>
-                                    <EnrichedMarkdownTextInput
+                                    <MarkdownTextInput
                                         key={"qna-back-" + inputTrigger}
                                         multiline
                                         style={markdownInputStyle}
@@ -1644,7 +1918,7 @@ return (
                             <View className="bg-primary-100 dark:bg-primary-950/60 p-2 rounded-lg">
                                 <Ionicons name={opt.icon} size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             </View>
-                            <Text className="text-base text-gray-700 dark:text-gray-200 font-medium">{opt.label}</Text>
+                            <Text className="text-base text-gray-700 dark:text-gray-200 font-medium">{[t("create_card.attachment_photo"), t("create_card.attachment_pdf"), t("create_card.attachment_ppt"), t("create_card.attachment_file")][i]}</Text>
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -1670,8 +1944,8 @@ return (
                         </TouchableOpacity>
                     </View>
 
-<View className="flex-1 px-6 pt-6 pb-24 justify-center">
-                        <View className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 flex-1 justify-center items-center">
+<View className="flex-1 min-h-0 px-6 pt-6 pb-10 justify-center">
+                        <View className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 flex-1 min-h-0 justify-center items-center">
                             {cardType === "Question and Answer" && (
                                 <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
                                     <QnaCardView
@@ -1708,7 +1982,7 @@ return (
                                 <TouchableOpacity
                                     activeOpacity={0.8}
                                     onPress={() => setIsPreviewShowAnswer(true)}
-                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
+                                    className="shrink-0 bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-3.5 rounded-full mt-5 items-center justify-center"
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.show_answer")}
                                 >
@@ -1923,6 +2197,18 @@ return (
 </View>
                 </SafeAreaView>
             </Modal>
+            <SpotlightOverlay
+                visible={isCreateTutorialVisible}
+                steps={createTutorialSteps}
+                onClose={closeCreateTutorial}
+                onStepChange={handleCreateTutorialStepChange}
+            />
+            <DeckCreatedModal
+                visible={Boolean(createdDeckPopupTitle)}
+                deckTitle={createdDeckPopupTitle ?? ""}
+                mode="manual"
+                onClose={() => setCreatedDeckPopupTitle(null)}
+            />
         </SafeAreaView>
     );
 }

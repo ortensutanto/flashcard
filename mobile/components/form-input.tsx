@@ -1,5 +1,6 @@
 import React from "react";
-import { Text, TextInput, TouchableOpacity, View, useColorScheme } from "react-native";
+import { Text, TextInput, TouchableOpacity, View } from "react-native";
+import { useColorScheme } from "nativewind";
 import Entypo from "@expo/vector-icons/Entypo";
 
 interface FormInputProps {
@@ -21,7 +22,8 @@ const FormInput: React.FC<FormInputProps> = ({
     onPress,
     accessibilityLabel
 }) => {
-    const isDark = useColorScheme() === "dark";
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
     const Container = isDropdown ? TouchableOpacity : View;
 
     return (

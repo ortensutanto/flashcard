@@ -12,6 +12,7 @@ import { useColorScheme } from "nativewind";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { getTopTags, TagWithCount } from "../db/helpers/search";
+import { setPendingBrowseTagFilter } from "../utils/browseTagFilterBus";
 
 export default function BrowseTagsScreen() {
     const db = useSQLiteContext();
@@ -51,7 +52,7 @@ export default function BrowseTagsScreen() {
     };
 
     const apply = () => {
-        router.setParams({ selected: selected.join(","), matchAll: String(matchAll) });
+        setPendingBrowseTagFilter({ selected, matchAll });
         router.back();
     };
 
@@ -110,8 +111,11 @@ export default function BrowseTagsScreen() {
                 {loading ? (
                     <ActivityIndicator className="mt-8" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                 ) : tags.length === 0 ? (
-                    <View className="py-12 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
-                        <Text className="text-gray-500 dark:text-gray-400 text-base">{t("browse.no_tags_available")}</Text>
+                    <View className="p-6 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
+                        <Ionicons name="pricetag-outline" size={28} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                        <Text className="text-gray-700 dark:text-gray-200 text-sm text-center mt-2.5 leading-5">
+                            {t("browse.no_tags_available")}
+                        </Text>
                     </View>
                 ) : (
                     [...tags]

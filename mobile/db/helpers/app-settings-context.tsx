@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
-import { getDefaultSystemLanguage, translate, SupportedLanguage } from "./i18n";
+import { getDefaultSystemLanguage, isSupportedLanguage, translate, SupportedLanguage } from "./i18n";
 import { loginApi, registerApi, fetchMeApi, UserDTO } from "../../services/auth";
 import { clearLocalUserData } from "./db-purge";
 import { DEFAULT_SYNC_TIMEOUT_SEC, resolveSyncTimeoutSec } from "../../constants/sync";
@@ -26,6 +27,11 @@ export interface AppSettings {
     username: string;
     email: string;
     authToken: string;
+    hasSeenTutorial: boolean;
+    hasSeededTutorialDeck: boolean;
+    tutorialDeckId: string;
+    hasSeenCreateCardTutorial: boolean;
+    hasSeenFsrsTutorial: boolean;
 }
 
 interface AppSettingsContextValue {
@@ -57,7 +63,12 @@ const defaultSettings: AppSettings = {
     studyReminderTime: "20:00",
     username: "",
     email: "",
-    authToken: ""
+    authToken: "",
+    hasSeenTutorial: false,
+    hasSeededTutorialDeck: false,
+    tutorialDeckId: "",
+    hasSeenCreateCardTutorial: false,
+    hasSeenFsrsTutorial: false
 };
 
 const AppSettingsContext = createContext<AppSettingsContextValue>({
@@ -75,6 +86,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const { setColorScheme } = useColorScheme();
     const [settings, setSettings] = useState<AppSettings>(defaultSettings);
     const [loading, setLoading] = useState(true);
+    const settingsRef = useRef<AppSettings>(defaultSettings);
     const validatedTokenRef = useRef<string | null>(null);
     const setColorSchemeRef = useRef(setColorScheme);
 
@@ -82,9 +94,28 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setColorSchemeRef.current = setColorScheme;
     }, [setColorScheme]);
 
+    const applyThemeScheme = useCallback((theme: AppSettings["theme"]) => {
+        if (Platform.OS === "web" && typeof window !== "undefined") {
+            const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+            const resolved: "light" | "dark" = theme === "system" ? (prefersDark ? "dark" : "light") : theme;
+            setColorSchemeRef.current(resolved);
+            document.documentElement.classList.toggle("dark", resolved === "dark");
+            document.documentElement.style.colorScheme = resolved;
+        } else {
+            setColorSchemeRef.current(theme);
+        }
+    }, []);
+
     useEffect(() => {
-        setColorSchemeRef.current(settings.theme);
-    }, [settings.theme]);
+        applyThemeScheme(settings.theme);
+        if (Platform.OS !== "web" || settings.theme !== "system" || typeof window === "undefined" || !window.matchMedia) {
+            return;
+        }
+        const mql = window.matchMedia("(prefers-color-scheme: dark)");
+        const handleChange = () => applyThemeScheme("system");
+        mql.addEventListener("change", handleChange);
+        return () => mql.removeEventListener("change", handleChange);
+    }, [settings.theme, applyThemeScheme]);
 
     const loadSettingsFromDb = useCallback(async () => {
         try {
@@ -94,11 +125,11 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
             if (row) {
                 if (row.theme) {
-                    setColorSchemeRef.current(row.theme);
+                    applyThemeScheme(row.theme);
                 }
 
                 const sysLang = getDefaultSystemLanguage();
-                const lang: SupportedLanguage = (row.interface_language === "id" || row.interface_language === "en")
+                const lang: SupportedLanguage = isSupportedLanguage(row.interface_language)
                     ? row.interface_language
                     : sysLang;
 
@@ -108,7 +139,7 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 if (currentEmail === "user@example.com") currentEmail = "";
                 if (currentName === "Learner") currentName = "";
 
-                setSettings({
+                const loadedSettings: AppSettings = {
                     dailyGoalCards: row.daily_goal_cards ?? 50,
                     language: lang,
                     theme: row.theme ?? "system",
@@ -133,15 +164,22 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     studyReminderTime: row.study_reminder_time ?? "20:00",
                     username: currentName,
                     email: currentEmail,
-                    authToken: token
-                });
+                    authToken: token,
+                    hasSeenTutorial: Boolean(row.has_seen_tutorial ?? 0),
+                    hasSeededTutorialDeck: Boolean(row.has_seeded_tutorial_deck ?? 0),
+                    tutorialDeckId: row.tutorial_deck_id ?? "",
+                    hasSeenCreateCardTutorial: Boolean(row.has_seen_create_card_tutorial ?? 0),
+                    hasSeenFsrsTutorial: Boolean(row.has_seen_fsrs_tutorial ?? 0)
+                };
+                settingsRef.current = loadedSettings;
+                setSettings(loadedSettings);
             }
         } catch (e) {
             console.warn("Failed to load app settings from SQLite:", e);
         } finally {
             setLoading(false);
         }
-    }, [db]);
+    }, [db, applyThemeScheme]);
 
     useEffect(() => {
         loadSettingsFromDb();
@@ -162,18 +200,21 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     if (newEmail === prev.email && newUsername === prev.username) {
                         return prev;
                     }
-                    return {
+                    const next = {
                         ...prev,
                         email: newEmail,
                         username: newUsername
                     };
+                    settingsRef.current = next;
+                    return next;
                 });
             })
             .catch(() => {});
     }, [settings.authToken]);
 
     const updateSettings = async (newPartial: Partial<AppSettings>) => {
-        const updated = { ...settings, ...newPartial };
+        const updated = { ...settingsRef.current, ...newPartial };
+        settingsRef.current = updated;
         setSettings(updated);
 
         try {
@@ -184,9 +225,9 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 "card_sort_order, keep_screen_on, day_cutoff_hours, auto_sync, " +
                 "sync_metered, network_timeout_sec, font_scale, answer_button_size, " +
                 "study_reminder_enabled, study_reminder_time, username, email, " +
-                "auth_token, updated_at, is_dirty" +
+                "auth_token, has_seen_tutorial, has_seeded_tutorial_deck, tutorial_deck_id, has_seen_create_card_tutorial, has_seen_fsrs_tutorial, updated_at, is_dirty" +
                 ") VALUES (" +
-                "1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1" +
+                "1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1" +
                 ") ON CONFLICT(id) DO UPDATE SET " +
                 "daily_goal_cards = excluded.daily_goal_cards, " +
                 "interface_language = excluded.interface_language, " +
@@ -207,6 +248,11 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 "username = excluded.username, " +
                 "email = excluded.email, " +
                 "auth_token = excluded.auth_token, " +
+                "has_seen_tutorial = excluded.has_seen_tutorial, " +
+                "has_seeded_tutorial_deck = excluded.has_seeded_tutorial_deck, " +
+                "tutorial_deck_id = excluded.tutorial_deck_id, " +
+                "has_seen_create_card_tutorial = excluded.has_seen_create_card_tutorial, " +
+                "has_seen_fsrs_tutorial = excluded.has_seen_fsrs_tutorial, " +
                 "updated_at = excluded.updated_at, " +
                 "is_dirty = 1",
                 [
@@ -229,6 +275,11 @@ export const AppSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     updated.username,
                     updated.email,
                     updated.authToken,
+                    updated.hasSeenTutorial ? 1 : 0,
+                    updated.hasSeededTutorialDeck ? 1 : 0,
+                    updated.tutorialDeckId,
+                    updated.hasSeenCreateCardTutorial ? 1 : 0,
+                    updated.hasSeenFsrsTutorial ? 1 : 0,
                     Date.now()
                 ]
             );

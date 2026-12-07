@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
     View,
     Text,
@@ -10,10 +10,13 @@ import {
     Modal,
     KeyboardAvoidingView,
     Platform,
-    useColorScheme
+    Image,
+
 } from "react-native";
+import { useColorScheme } from "nativewind";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Stack, useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter, useFocusEffect, useNavigation } from "expo-router";
+import { usePreventRemove, type NavigationAction } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Entypo from "@expo/vector-icons/Entypo";
@@ -22,17 +25,20 @@ import FormInput from "@/components/form-input";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { CardInfoModal } from "@/components/CardInfoModal";
+import { DeckUpdatedModal, UnsavedDeckChangesModal } from "@/components/EditDeckModals";
 import { getMarkdownThemeStyle } from "@/constants/theme";
 import { Card, Deck } from "../types";
 import { getCardsLocal, deleteCardLocal } from "../db/helpers/cards";
-import { getDecksLocal, updateDeckTitleLocal, updateDeckMetadataLocal } from "../db/helpers/decks";
+import { getDecksLocal, updateDeckMetadataLocal } from "../db/helpers/decks";
 import { updateSharedDeckMetadata } from "../services/sharedDecks";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { isUnreachableLocalImageUriOnWeb, normalizeImageUri } from "../utils/imageOcclusion";
 
 export default function EditDeckScreen() {
     const { deckId } = useLocalSearchParams<{ deckId: string }>();
     const db = useSQLiteContext();
     const router = useRouter();
+    const navigation = useNavigation();
     const { settings, t } = useAppSettings();
 
     const [deck, setDeck] = useState<Deck | null>(null);
@@ -41,6 +47,10 @@ export default function EditDeckScreen() {
 
     const [titleInput, setTitleInput] = useState("");
     const [descriptionText, setDescriptionText] = useState("");
+    const [savedValues, setSavedValues] = useState<{ title: string; description: string }>({
+        title: "",
+        description: ""
+    });
     const [searchQuery, setSearchQuery] = useState("");
     const [isSearchVisible, setIsSearchVisible] = useState(false);
     const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
@@ -53,10 +63,35 @@ export default function EditDeckScreen() {
     const [infoModalCardId, setInfoModalCardId] = useState<string | null>(null);
     const [isInfoModalVisible, setIsInfoModalVisible] = useState(false);
 
+    const [isSavingDeck, setIsSavingDeck] = useState(false);
+    const [isSavedModalVisible, setIsSavedModalVisible] = useState(false);
+    const [savedDeckTitleForModal, setSavedDeckTitleForModal] = useState("");
+    const [isUnsavedModalVisible, setIsUnsavedModalVisible] = useState(false);
+    const [allowExit, setAllowExit] = useState(false);
+    const pendingExitActionRef = React.useRef<NavigationAction | null>(null);
+    const savedModalTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    React.useEffect(() => {
+        return () => {
+            if (savedModalTimerRef.current) {
+                clearTimeout(savedModalTimerRef.current);
+            }
+        };
+    }, []);
+
     const [isSavingListing, setIsSavingListing] = useState(false);
 
-    const colorScheme = useColorScheme();
+    const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+
+    const getCardTypeLabel = (cardType: string): string => {
+        if (cardType === "Question and Answer") return t("edit_deck.type_qna");
+        if (cardType === "Cloze Deletion") return t("edit_deck.type_cloze");
+        if (cardType === "Image Occlusion") return t("edit_deck.type_image");
+        return cardType;
+    };
+
+    const hydratedDeckIdRef = React.useRef<string | null>(null);
 
     useFocusEffect(
         React.useCallback(() => {
@@ -76,8 +111,14 @@ export default function EditDeckScreen() {
 
             if (foundDeck) {
                 setDeck(foundDeck);
-                setTitleInput(foundDeck.title);
-                setDescriptionText(foundDeck.description || "");
+                if (hydratedDeckIdRef.current !== foundDeck.id) {
+                    hydratedDeckIdRef.current = foundDeck.id;
+                    const initialTitle = foundDeck.title || "";
+                    const initialDesc = foundDeck.description || "";
+                    setTitleInput(initialTitle);
+                    setDescriptionText(initialDesc);
+                    setSavedValues({ title: initialTitle, description: initialDesc });
+                }
             }
 
             const allCards = await getCardsLocal(db);
@@ -95,25 +136,105 @@ export default function EditDeckScreen() {
 
             setCards(filteredCards);
         } catch (e: any) {
-            Alert.alert("Error", "Failed to load deck details.");
+            Alert.alert(t("edit_deck.error_title"), t("edit_deck.error_load"));
         } finally {
             setLoading(false);
         }
     };
 
-    const handleSaveDeck = async () => {
+    const hasUnsavedChanges = Boolean(
+        deck &&
+        (titleInput.trim() !== savedValues.title.trim() ||
+            descriptionText.trim() !== savedValues.description.trim())
+    );
+
+    usePreventRemove(hasUnsavedChanges && !allowExit, ({ data }) => {
+        pendingExitActionRef.current = data.action;
+        setIsUnsavedModalVisible(true);
+    });
+
+    React.useEffect(() => {
+        if (!allowExit) return;
+        const timer = setTimeout(() => {
+            const action = pendingExitActionRef.current;
+            pendingExitActionRef.current = null;
+            if (action) {
+                navigation.dispatch(action);
+            } else if (navigation.canGoBack()) {
+                navigation.goBack();
+            } else {
+                router.replace("/");
+            }
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [allowExit, navigation, router]);
+
+    const performSaveDeck = async (): Promise<boolean> => {
+        if (isSavingDeck) return false;
         if (!titleInput.trim() || !deck) {
             Alert.alert(t("shared_decks.input_required_title"), t("shared_decks.deck_name_required_msg"));
-            return;
+            return false;
         }
+        const trimmedTitle = titleInput.trim();
+        const trimmedDesc = descriptionText.trim();
+        setIsSavingDeck(true);
         try {
-            await updateDeckTitleLocal(db, deck.id, titleInput.trim());
-            Alert.alert(t("shared_decks.deck_updated_title"), t("shared_decks.deck_updated_msg"), [
-                { text: "OK", onPress: () => router.back() }
-            ]);
-        } catch (e: any) {
-            Alert.alert("Error", "Failed to update deck name.");
+            await updateDeckMetadataLocal(db, deck.id, trimmedTitle, trimmedDesc);
+            setDeck((prev) => (prev ? { ...prev, title: trimmedTitle, description: trimmedDesc } : prev));
+            setTitleInput(trimmedTitle);
+            setDescriptionText(trimmedDesc);
+            setSavedValues({ title: trimmedTitle, description: trimmedDesc });
+            setSavedDeckTitleForModal(trimmedTitle);
+            return true;
+        } catch {
+            Alert.alert(t("edit_deck.error_title"), t("edit_deck.error_update_name"));
+            return false;
+        } finally {
+            setIsSavingDeck(false);
         }
+    };
+
+    const handleSaveDeck = async () => {
+        pendingExitActionRef.current = null;
+        const saved = await performSaveDeck();
+        if (saved) {
+            setIsSavedModalVisible(true);
+        }
+    };
+
+    const handleUnsavedSave = async () => {
+        const saved = await performSaveDeck();
+        setIsUnsavedModalVisible(false);
+        if (saved) {
+            if (savedModalTimerRef.current) {
+                clearTimeout(savedModalTimerRef.current);
+            }
+            savedModalTimerRef.current = setTimeout(() => {
+                setIsSavedModalVisible(true);
+            }, 120);
+        } else {
+            pendingExitActionRef.current = null;
+        }
+    };
+
+    const handleUnsavedDiscard = () => {
+        setIsUnsavedModalVisible(false);
+        setAllowExit(true);
+    };
+
+    const handleUnsavedCancel = () => {
+        pendingExitActionRef.current = null;
+        setIsUnsavedModalVisible(false);
+    };
+
+    const handleSavedBackToDecks = () => {
+        setIsSavedModalVisible(false);
+        setAllowExit(true);
+    };
+
+    const handleSavedKeepEditing = () => {
+        pendingExitActionRef.current = null;
+        setIsSavedModalVisible(false);
     };
 
     const handleSaveListing = async () => {
@@ -154,6 +275,10 @@ export default function EditDeckScreen() {
             }
 
             await updateDeckMetadataLocal(db, deck.id, listingTitle, listingDescription);
+            setDeck((prev) => (prev ? { ...prev, title: listingTitle, description: listingDescription } : prev));
+            setTitleInput(listingTitle);
+            setDescriptionText(listingDescription);
+            setSavedValues({ title: listingTitle, description: listingDescription });
 
             Alert.alert(t("shared_decks.update_success_title"), t("shared_decks.update_success_msg"));
         } catch (e: any) {
@@ -195,7 +320,7 @@ export default function EditDeckScreen() {
             await deleteCardLocal(db, cardId);
             loadData();
         } catch (e: any) {
-            Alert.alert("Error", "Failed to delete card.");
+            Alert.alert(t("edit_deck.error_title"), t("edit_deck.error_delete_card"));
         }
     };
 
@@ -205,7 +330,7 @@ export default function EditDeckScreen() {
         } else if (card.cardType === "Cloze Deletion") {
             return (card.payload as any).text || "";
         } else if (card.cardType === "Image Occlusion") {
-            return `Image Occlusion (${(card.payload as any).boxes?.length || 0} boxes)`;
+            return t("edit_deck.image_occlusion_boxes").replace("{count}", String((card.payload as any).boxes?.length || 0));
         }
         return "";
     };
@@ -214,9 +339,9 @@ export default function EditDeckScreen() {
         if (card.cardType === "Question and Answer") {
             return (card.payload as any).back || "";
         } else if (card.cardType === "Cloze Deletion") {
-            return "[Cloze Deletion Active]";
+            return t("edit_deck.cloze_active");
         } else if (card.cardType === "Image Occlusion") {
-            return "[Occlusion Mask]";
+            return t("edit_deck.occlusion_mask");
         }
         return "";
     };
@@ -241,7 +366,7 @@ export default function EditDeckScreen() {
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
-                    title: "Edit Deck",
+                    title: t("edit_deck.title"),
                     headerShadowVisible: false,
                     headerBackTitle: '',
                     headerStyle: {
@@ -256,17 +381,27 @@ export default function EditDeckScreen() {
                         <View className="flex-row items-center gap-1">
                             <TouchableOpacity
                                 onPress={() => setIsSearchVisible(!isSearchVisible)}
-                                className="w-11 h-11 items-center justify-center"
+                                accessibilityRole="button"
+                                accessibilityLabel={t("edit_deck.search_cards")}
+                                className="w-11 h-11 rounded-lg items-center justify-center"
                                 activeOpacity={0.7}
                             >
                                 <Ionicons name="search-outline" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
                             </TouchableOpacity>
                             <TouchableOpacity
                                 onPress={handleSaveDeck}
-                                className="w-11 h-11 items-center justify-center"
+                                disabled={isSavingDeck}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: isSavingDeck }}
+                                accessibilityLabel={t("create_card.a11y_save")}
+                                className="w-11 h-11 rounded-lg items-center justify-center"
                                 activeOpacity={0.7}
                             >
-                                <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
+                                {isSavingDeck ? (
+                                    <ActivityIndicator size="small" color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                ) : (
+                                    <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
+                                )}
                             </TouchableOpacity>
                         </View>
                     ),
@@ -280,17 +415,17 @@ export default function EditDeckScreen() {
             >
             <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 <FormInput
-                    label="Deck Name"
+                    label={t("edit_deck.deck_name")}
                     value={titleInput}
                     onChangeText={setTitleInput}
-                    placeholder="Enter deck name"
+                    placeholder={t("edit_deck.deck_name_ph")}
                 />
 
                 <FormInput
-                    label="Description"
+                    label={t("edit_deck.description")}
                     value={descriptionText}
                     onChangeText={setDescriptionText}
-                    placeholder="Enter deck description"
+                    placeholder={t("edit_deck.description_ph")}
                 />
 
                 {deck?.publishedDeckId ? (
@@ -321,7 +456,7 @@ export default function EditDeckScreen() {
                 {isSearchVisible && (
                     <View className="mb-4">
                         <Text className="text-gray-500 dark:text-gray-400 text-base mb-2">
-                            Search cards
+                            {t("edit_deck.search_cards")}
                         </Text>
                         <View className="bg-gray-100 dark:bg-gray-800 rounded-lg flex-row items-center px-4 py-3">
                             <Ionicons name="search" size={22} color={isDark ? "#B4ACBE" : "#8E8496"} />
@@ -329,7 +464,7 @@ export default function EditDeckScreen() {
                                 className="text-xl text-gray-700 dark:text-gray-300 flex-1 ml-2 p-0"
                                 value={searchQuery}
                                 onChangeText={setSearchQuery}
-                                placeholder="Filter cards in deck..."
+                                placeholder={t("edit_deck.search_cards_ph")}
                                 placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
                                 autoFocus
                             />
@@ -348,17 +483,17 @@ export default function EditDeckScreen() {
                     onPress={() => router.push({ pathname: "/create-card", params: { deckId: deck?.id || deckId } })}
                 >
                     <Ionicons name="add-circle" size={22} color="white" />
-                    <Text className="text-white font-bold text-base ml-2">Add New Card</Text>
+                    <Text className="text-white font-bold text-base ml-2">{t("edit_deck.add_new_card")}</Text>
                 </TouchableOpacity>
 
                 <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold mb-3">
-                    Cards in deck ({displayCards.length})
+                    {t("edit_deck.cards_in_deck").replace("{count}", String(displayCards.length))}
                 </Text>
 
                 <View className="pb-24">
                     {displayCards.length === 0 ? (
                         <View className="py-12 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
-                            <Text className="text-gray-500 dark:text-gray-400 text-base">No cards in this deck</Text>
+                            <Text className="text-gray-500 dark:text-gray-400 text-base">{t("edit_deck.no_cards")}</Text>
                         </View>
                     ) : (
                         displayCards.map((card, idx) => {
@@ -374,7 +509,7 @@ export default function EditDeckScreen() {
                                 >
                                     <View className="flex-row justify-between items-center mb-3">
                                         <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">
-                                            {card.cardType} #{idx + 1}
+                                            {getCardTypeLabel(card.cardType)} #{idx + 1}
                                         </Text>
 
                                         <TouchableOpacity
@@ -387,13 +522,13 @@ export default function EditDeckScreen() {
                                     </View>
 
                                     {isMenuOpen && (
-                                        <View className="absolute right-3 top-10 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-1.5 w-40">
+                                        <View className="absolute right-3 top-10 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-1.5 w-44">
                                             <TouchableOpacity
                                                 onPress={() => handleOpenCardInfo(card)}
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
                                                 <Ionicons name="stats-chart-outline" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Info & Stats</Text>
+                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">{t("edit_deck.info_stats")}</Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
@@ -401,7 +536,7 @@ export default function EditDeckScreen() {
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
                                                 <Fontisto name="eye" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Preview</Text>
+                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">{t("edit_deck.preview")}</Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
@@ -409,7 +544,7 @@ export default function EditDeckScreen() {
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
                                                 <Ionicons name="pencil" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">Edit</Text>
+                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">{t("edit_deck.edit")}</Text>
                                             </TouchableOpacity>
 
                                             <View className="h-[1px] bg-gray-200 dark:border-gray-700 my-1" />
@@ -419,23 +554,39 @@ export default function EditDeckScreen() {
                                                 className="flex-row items-center gap-2 px-3 py-3 rounded-md"
                                             >
                                                 <Ionicons name="trash-outline" size={16} color="#dc2626" />
-                                                <Text className="text-rose-600 dark:text-rose-400 text-sm font-bold">Delete</Text>
+                                                <Text className="text-rose-600 dark:text-rose-400 text-sm font-bold">{t("edit_deck.delete")}</Text>
                                             </TouchableOpacity>
                                         </View>
                                     )}
 
                                     <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggleCardExpand(card.id)}>
                                         <Text className="text-gray-500 dark:text-gray-400 text-sm mb-1">
-                                            Front
+                                            {t("edit_deck.front")}
                                         </Text>
                                         <View className="mb-2">
                                             <EnrichedMarkdownText flavor="github" markdown={frontText} markdownStyle={getMarkdownThemeStyle(isDark)} />
                                         </View>
 
+                                        {card.cardType === "Image Occlusion" && (() => {
+                                            const rawUri = normalizeImageUri((card.payload as any)?.imageUri || (card.payload as any)?.ocrImage);
+                                            if (rawUri && !isUnreachableLocalImageUriOnWeb(rawUri)) {
+                                                return (
+                                                    <View className="w-full h-40 rounded-lg overflow-hidden bg-black mt-2 mb-1 items-center justify-center">
+                                                        <Image
+                                                            source={{ uri: rawUri }}
+                                                            style={{ width: "100%", height: "100%" }}
+                                                            resizeMode="contain"
+                                                        />
+                                                    </View>
+                                                );
+                                            }
+                                            return null;
+                                        })()}
+
                                         {isExpanded && (
                                             <View className="mt-4">
                                                 <Text className="text-gray-500 dark:text-gray-400 text-sm mb-1">
-                                                    Back
+                                                    {t("edit_deck.back")}
                                                 </Text>
                                                 <EnrichedMarkdownText flavor="github" markdown={backText} markdownStyle={getMarkdownThemeStyle(isDark)} />
                                             </View>
@@ -473,7 +624,7 @@ export default function EditDeckScreen() {
                             <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
                         </TouchableOpacity>
                         <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
-                            Card Preview
+                            {t("edit_deck.card_preview")}
                         </Text>
                         <TouchableOpacity
                             onPress={() => setIsPreviewModalVisible(false)}
@@ -484,8 +635,8 @@ export default function EditDeckScreen() {
                         </TouchableOpacity>
                     </View>
 
-                    <View className="flex-1 px-6 pt-6 pb-24 justify-center">
-                        <View className="bg-white dark:bg-gray-900 rounded-xl p-6 border border-gray-200 dark:border-gray-700 flex-1 justify-center items-center">
+                    <View className="flex-1 min-h-0 px-6 pt-6 pb-10 justify-center">
+                        <View className="bg-white dark:bg-gray-900 rounded-xl p-6 border border-gray-200 dark:border-gray-700 flex-1 min-h-0 justify-center items-center">
                             {previewCard?.cardType === "Question and Answer" && (
                                 <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
                                     <QnaCardView
@@ -517,10 +668,10 @@ export default function EditDeckScreen() {
                                 <TouchableOpacity
                                     activeOpacity={0.8}
                                     onPress={() => setIsPreviewShowAnswer(true)}
-                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-4 rounded-full mt-6 items-center justify-center"
+                                    className="shrink-0 bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-3.5 rounded-full mt-5 items-center justify-center"
                                 >
                                     <Text className="text-primary-800 dark:text-primary-300 font-bold text-base">
-                                        Show Answer
+                                        {t("edit_deck.show_answer")}
                                     </Text>
                                 </TouchableOpacity>
                             )}
@@ -533,6 +684,21 @@ export default function EditDeckScreen() {
                 visible={isInfoModalVisible}
                 cardId={infoModalCardId}
                 onClose={() => setIsInfoModalVisible(false)}
+            />
+
+            <DeckUpdatedModal
+                visible={isSavedModalVisible}
+                deckTitle={savedDeckTitleForModal || titleInput.trim()}
+                onBackToDecks={handleSavedBackToDecks}
+                onKeepEditing={handleSavedKeepEditing}
+            />
+
+            <UnsavedDeckChangesModal
+                visible={isUnsavedModalVisible}
+                saving={isSavingDeck}
+                onSave={handleUnsavedSave}
+                onDiscard={handleUnsavedDiscard}
+                onCancel={handleUnsavedCancel}
             />
         </SafeAreaView>
     );

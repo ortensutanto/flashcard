@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
     View,
     Text,
+    Image,
     TextInput,
     TouchableOpacity,
     ScrollView,
@@ -22,6 +23,11 @@ import {
 } from "../../services/sharedDecks";
 import { downloadAndImportSharedDeck } from "../../db/helpers/shared-decks-import";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
+import {
+    isUnreachableLocalImageUriOnWeb,
+    normalizeImageUri,
+    normalizeImportedCardType
+} from "../../utils/imageOcclusion";
 
 const CONTENT_MAX_WIDTH = 640;
 
@@ -43,6 +49,7 @@ export default function SharedDeckDetailScreen() {
     const [isReacting, setIsReacting] = useState(false);
     const [sampleQuery, setSampleQuery] = useState("");
     const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
+    const [failedPreviewIds, setFailedPreviewIds] = useState<Record<string, boolean>>({});
 
     const requestIdRef = useRef(0);
 
@@ -97,24 +104,68 @@ export default function SharedDeckDetailScreen() {
     }, []);
 
     const searchableSamples = useMemo(() => {
-        return (deckDetail?.sampleCards || []).map((card) => {
-            let payload: Record<string, unknown> = {};
+        const seenMultiKeys = new Set<string>();
+        const items: Array<{
+            card: SharedDeckDetail["sampleCards"][number];
+            cardType: string;
+            frontText: string;
+            backText: string;
+            imageUri: string;
+            boxCount: number;
+            searchBlob: string;
+        }> = [];
+
+        for (const card of deckDetail?.sampleCards || []) {
+            let payload: Record<string, any> = {};
             if (card.payload && typeof card.payload === "object") {
-                payload = card.payload as Record<string, unknown>;
+                payload = card.payload as Record<string, any>;
             } else if (typeof card.payload === "string" && card.payload.trim().length > 0) {
                 try {
-                    payload = JSON.parse(card.payload) as Record<string, unknown>;
+                    payload = JSON.parse(card.payload) as Record<string, any>;
                 } catch {
                     payload = { front: card.payload };
                 }
             }
-            const frontText = typeof payload.front === "string" ? payload.front : "";
-            const backText = typeof payload.back === "string" ? payload.back : "";
-            const searchBlob = JSON.stringify(payload).toLowerCase();
 
-            return { card, frontText, backText, searchBlob };
-        });
-    }, [deckDetail]);
+            const resolvedType = normalizeImportedCardType(card.cardType, payload);
+            if (resolvedType === "Image Occlusion" || resolvedType === "Cloze Deletion") {
+                const dedupKey = `${resolvedType}::${JSON.stringify(payload)}`;
+                if (seenMultiKeys.has(dedupKey)) {
+                    continue;
+                }
+                seenMultiKeys.add(dedupKey);
+            }
+
+            let frontText = typeof payload.front === "string" ? payload.front : "";
+            let backText = typeof payload.back === "string" ? payload.back : "";
+            let imageUri = "";
+            let boxCount = 0;
+
+            if (resolvedType === "Cloze Deletion") {
+                frontText = typeof payload.text === "string" ? payload.text : frontText;
+                backText = t("edit_deck.cloze_active");
+            } else if (resolvedType === "Image Occlusion") {
+                imageUri = normalizeImageUri(payload.imageUri || payload.ocrImage);
+                boxCount = Array.isArray(payload.boxes) ? payload.boxes.length : 0;
+                frontText = t("edit_deck.image_occlusion_boxes").replace("{count}", String(boxCount));
+                backText = t("edit_deck.occlusion_mask");
+            }
+
+            const searchBlob = `${frontText} ${backText}`.toLowerCase();
+
+            items.push({
+                card,
+                cardType: resolvedType,
+                frontText,
+                backText,
+                imageUri,
+                boxCount,
+                searchBlob
+            });
+        }
+
+        return items;
+    }, [deckDetail, t]);
 
     const filteredSamples = useMemo(() => {
         const q = sampleQuery.trim().toLowerCase();
@@ -218,7 +269,7 @@ export default function SharedDeckDetailScreen() {
 
             const newCount = await incrementSharedDeckDownloadCount(deckDetail.id);
             if (newCount !== null) {
-                setDeckDetail((prev) => prev ? { ...prev, downloadCount: newCount } : null);
+                setDeckDetail((prev) => (prev ? { ...prev, downloadCount: newCount } : null));
             }
 
             Alert.alert(
@@ -239,15 +290,16 @@ export default function SharedDeckDetailScreen() {
         }
     };
 
-    const renderReactionButton = (
-        type: "like" | "dislike",
-        
-        count: number
-    ) => {
+    const renderReactionButton = (type: "like" | "dislike", count: number) => {
         const isSelected = userReaction === type;
-        const activeColor = type === "like"
-            ? (isDark ? "#CBC5EA" : "#4A7080")
-            : (isDark ? "#fb7185" : "#e11d48");
+        const activeColor =
+            type === "like"
+                ? isDark
+                    ? "#CBC5EA"
+                    : "#4A7080"
+                : isDark
+                    ? "#fb7185"
+                    : "#e11d48";
         const label = type === "like" ? t("shared_decks.like") : t("shared_decks.dislike");
 
         return (
@@ -267,8 +319,11 @@ export default function SharedDeckDetailScreen() {
                 />
                 <Text
                     className={`text-xs font-bold mt-0.5 ${
-                        isSelected ? (type === "like" ? "text-primary-600 dark:text-primary-400" : "text-rose-600 dark:text-rose-400")
-                                  : "text-gray-500 dark:text-gray-400"
+                        isSelected
+                            ? type === "like"
+                                ? "text-primary-600 dark:text-primary-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            : "text-gray-500 dark:text-gray-400"
                     }`}
                 >
                     {count}
@@ -330,9 +385,10 @@ export default function SharedDeckDetailScreen() {
         );
     }
 
-    const cardsText = deckDetail.cardCount === 1
-        ? t("shared_decks.card_count").replace("{count}", String(deckDetail.cardCount))
-        : t("shared_decks.cards_count").replace("{count}", String(deckDetail.cardCount));
+    const cardsText =
+        deckDetail.cardCount === 1
+            ? t("shared_decks.card_count").replace("{count}", String(deckDetail.cardCount))
+            : t("shared_decks.cards_count").replace("{count}", String(deckDetail.cardCount));
 
     return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
@@ -416,10 +472,15 @@ export default function SharedDeckDetailScreen() {
                             </Text>
                         </View>
                     ) : (
-                        filteredSamples.map(({ card, frontText, backText }) => {
+                        filteredSamples.map(({ card, cardType, frontText, backText, imageUri }) => {
                             const isExpanded = Boolean(expandedCardIds[card.id]);
                             const hasFront = frontText.trim().length > 0;
                             const hasBack = backText.trim().length > 0;
+                            const canShowImage =
+                                cardType === "Image Occlusion" &&
+                                Boolean(imageUri) &&
+                                !isUnreachableLocalImageUriOnWeb(imageUri) &&
+                                !failedPreviewIds[card.id];
 
                             return (
                                 <View
@@ -455,13 +516,37 @@ export default function SharedDeckDetailScreen() {
                                     </TouchableOpacity>
 
                                     {isExpanded ? (
-                                        <View className="flex-row items-start gap-3 px-4 py-3.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-                                            <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 w-12">
-                                                {t("shared_decks.back")}
-                                            </Text>
-                                            <Text className="flex-1 text-base text-gray-800 dark:text-gray-200">
-                                                {hasBack ? backText : t("shared_decks.image_card_only")}
-                                            </Text>
+                                        <View className="px-4 py-3.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+                                            {cardType === "Image Occlusion" ? (
+                                                canShowImage ? (
+                                                    <View className="w-full h-44 rounded-lg overflow-hidden bg-black items-center justify-center">
+                                                        <Image
+                                                            source={{ uri: imageUri }}
+                                                            style={{ width: "100%", height: "100%" }}
+                                                            resizeMode="contain"
+                                                            onError={() =>
+                                                                setFailedPreviewIds((prev) => ({
+                                                                    ...prev,
+                                                                    [card.id]: true
+                                                                }))
+                                                            }
+                                                        />
+                                                    </View>
+                                                ) : (
+                                                    <Text className="text-xs text-gray-500 dark:text-gray-400">
+                                                        {t("create_card.image_unavailable_msg")}
+                                                    </Text>
+                                                )
+                                            ) : (
+                                                <View className="flex-row items-start gap-3">
+                                                    <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 w-12">
+                                                        {t("shared_decks.back")}
+                                                    </Text>
+                                                    <Text className="flex-1 text-base text-gray-800 dark:text-gray-200">
+                                                        {hasBack ? backText : t("shared_decks.image_card_only")}
+                                                    </Text>
+                                                </View>
+                                            )}
                                         </View>
                                     ) : null}
                                 </View>

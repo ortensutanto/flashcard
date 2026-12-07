@@ -1,12 +1,37 @@
 import * as Localization from "expo-localization";
 import en from "../../locales/en.json";
 import id from "../../locales/id.json";
+import ja from "../../locales/ja.json";
+import zh from "../../locales/zh.json";
+import es from "../../locales/es.json";
 
-export type SupportedLanguage = "en" | "id";
+export type SupportedLanguage = "en" | "id" | "ja" | "zh" | "es";
+
+export interface LanguageOption {
+    code: SupportedLanguage;
+    shortLabel: string;
+    nativeName: string;
+    englishName: string;
+}
+
+export const SUPPORTED_LANGUAGES: LanguageOption[] = [
+    { code: "id", shortLabel: "ID", nativeName: "Bahasa Indonesia", englishName: "Indonesian" },
+    { code: "en", shortLabel: "EN", nativeName: "English", englishName: "English" },
+    { code: "ja", shortLabel: "JA", nativeName: "日本語", englishName: "Japanese" },
+    { code: "zh", shortLabel: "ZH", nativeName: "中文 (简体)", englishName: "Chinese (Simplified)" },
+    { code: "es", shortLabel: "ES", nativeName: "Español", englishName: "Spanish" }
+];
+
+export function isSupportedLanguage(val: unknown): val is SupportedLanguage {
+    return val === "en" || val === "id" || val === "ja" || val === "zh" || val === "es";
+}
 
 const dictionaries: Record<SupportedLanguage, any> = {
     en,
-    id
+    id,
+    ja,
+    zh,
+    es
 };
 
 export function getDefaultSystemLanguage(): SupportedLanguage {
@@ -16,6 +41,15 @@ export function getDefaultSystemLanguage(): SupportedLanguage {
             const langCode = locales[0].languageCode?.toLowerCase();
             if (langCode === "id" || langCode === "in" || langCode === "ind") {
                 return "id";
+            }
+            if (langCode === "ja" || langCode === "jpn") {
+                return "ja";
+            }
+            if (langCode === "zh" || langCode === "zho" || langCode === "chi") {
+                return "zh";
+            }
+            if (langCode === "es" || langCode === "spa") {
+                return "es";
             }
         }
     } catch (e) {

@@ -115,10 +115,34 @@ export async function createCustomStudyDeckLocal(
 
     if (selectedTags.length > 0) {
         const selectedSet = new Set(selectedTags);
+        const noteTagMap = new Map<string, Set<string>>();
+        const noteIds = Array.from(new Set(finalCards.map((c) => c.noteId)));
+        if (noteIds.length > 0) {
+            const placeholders = noteIds.map(() => "?").join(",");
+            const rows = await db.getAllAsync<{ note_id: string; name: string }>(
+                `SELECT nt.note_id, t.name FROM tags t ` +
+                `JOIN note_tags nt ON t.id = nt.tag_id ` +
+                `WHERE nt.note_id IN (${placeholders}) AND t.is_deleted = 0`,
+                noteIds
+            );
+            for (const r of rows) {
+                if (!r.name) continue;
+                let tagSet = noteTagMap.get(r.note_id);
+                if (!tagSet) {
+                    tagSet = new Set<string>();
+                    noteTagMap.set(r.note_id, tagSet);
+                }
+                tagSet.add(r.name);
+            }
+        }
+
         finalCards = finalCards.filter((c) => {
-            if (!c.tags) return false;
-            const cardTags = c.tags.split(",").map((t) => t.trim());
-            return cardTags.some((t) => selectedSet.has(t));
+            const csvTags = c.tags ? c.tags.split(",").map((t) => t.trim()).filter(Boolean) : [];
+            if (csvTags.some((t) => selectedSet.has(t))) {
+                return true;
+            }
+            const relationalTags = noteTagMap.get(c.noteId);
+            return relationalTags ? Array.from(relationalTags).some((t) => selectedSet.has(t)) : false;
         });
     }
 

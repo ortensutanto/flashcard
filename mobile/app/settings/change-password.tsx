@@ -50,11 +50,11 @@ export default function ChangePasswordScreen() {
         setSubmitting(true);
         try {
             await changePasswordApi(settings.authToken, currentPassword, newPassword);
-            Alert.alert("Success", t("profile.password_updated_success"), [
-                { text: "OK", onPress: () => router.back() }
+            Alert.alert(t("create_card.success"), t("profile.password_updated_success"), [
+                { text: t("create_card.ok"), onPress: () => router.back() }
             ]);
         } catch (e: any) {
-            Alert.alert("Error", e.message || "Failed to update password.");
+            Alert.alert(t("create_card.error"), e.message || t("profile.password_update_failed"));
         } finally {
             setSubmitting(false);
         }
