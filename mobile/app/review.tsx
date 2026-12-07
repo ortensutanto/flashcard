@@ -479,10 +479,10 @@ export default function ReviewScreen() {
                                         onPress={() => handleRatingPress(r.value)}
                                         className={`flex-1 px-1 py-3.5 rounded-xl items-center justify-center ${r.color}`}
                                     >
-                                        <Text className="text-white font-bold text-base">
+                                        <Text className={`${r.text} font-bold text-base`}>
                                             {r.label}
                                         </Text>
-                                        <Text className="text-white font-medium text-xs mt-0.5">
+                                        <Text className={`${r.text} font-medium text-xs mt-0.5`}>
                                             {r.interval}
                                         </Text>
                                     </TouchableOpacity>

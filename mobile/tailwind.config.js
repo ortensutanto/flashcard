@@ -123,6 +123,59 @@ module.exports = {
                 "good-dark": "#3E6B50",
                 goodText: "#4E7D5F",
                 "goodText-dark": "#9CC9AA"
+            },
+            anki: {
+                new: {
+                    DEFAULT: "#5fa5fa",
+                    soft: "rgba(95, 165, 250, 0.2)",
+                    "soft-dark": "rgba(95, 165, 250, 0.2)",
+                    border: "#5fa5fa",
+                    "border-dark": "#5fa5fa",
+                    text: "#5fa5fa",
+                    "text-dark": "#5fa5fa"
+                },
+                learn: {
+                    DEFAULT: "#f37296",
+                    soft: "rgba(243, 114, 150, 0.2)",
+                    "soft-dark": "rgba(243, 114, 150, 0.2)",
+                    border: "#f37296",
+                    "border-dark": "#f37296",
+                    text: "#f37296",
+                    "text-dark": "#f37296"
+                },
+                review: {
+                    DEFAULT: "#4ad4c4",
+                    soft: "rgba(74, 212, 196, 0.2)",
+                    "soft-dark": "rgba(74, 212, 196, 0.2)",
+                    border: "#4ad4c4",
+                    "border-dark": "#4ad4c4",
+                    text: "#4ad4c4",
+                    "text-dark": "#4ad4c4"
+                },
+                again: {
+                    DEFAULT: "rgba(220, 38, 38, 0.2)",
+                    dark: "rgba(248, 113, 113, 0.2)",
+                    text: "#DC2626",
+                    "text-dark": "#F87171"
+                },
+                hard: {
+                    DEFAULT: "rgba(214, 61, 98, 0.2)",
+                    dark: "rgba(244, 114, 150, 0.2)",
+                    text: "#D63D62",
+                    "text-dark": "#F47296"
+                },
+                good: {
+                    DEFAULT: "rgba(23, 128, 118, 0.2)",
+                    dark: "rgba(74, 212, 196, 0.2)",
+                    text: "#178076",
+                    "text-dark": "#4AD4C5"
+                },
+                easy: {
+                    DEFAULT: "rgba(37, 99, 166, 0.2)",
+                    dark: "rgba(96, 165, 250, 0.2)",
+                    text: "#2563A6",
+                    "text-dark": "#60A5FA"
+                }
             }
         }
     },
