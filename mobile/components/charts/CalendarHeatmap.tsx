@@ -23,9 +23,23 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     const { colorScheme } = useColorScheme();
     const { t, settings } = useAppSettings();
     const isDark = colorScheme === "dark";
-    const localeTag = settings.language === "id" ? "id-ID" : "en-US";
+    const localeMap: Record<string, string> = {
+        id: "id-ID",
+        en: "en-US",
+        ja: "ja-JP",
+        zh: "zh-CN",
+        es: "es-ES"
+    };
+    const localeTag = localeMap[settings.language] || "en-US";
     const tiers = isDark ? palette.heatmap.dark : palette.heatmap.light;
-    const [selectedDay, setSelectedDay] = useState<HeatmapDay | null>(null);
+    const [selectedDateStr, setSelectedDateStr] = useState<string | null>(
+        () => (days.length > 0 ? days[days.length - 1].dateStr : null)
+    );
+    const [hasClearedSelection, setHasClearedSelection] = useState(false);
+
+    const effectiveDateStr =
+        selectedDateStr ?? (!hasClearedSelection && days.length > 0 ? days[days.length - 1].dateStr : null);
+    const selectedDay = effectiveDateStr ? days.find((d) => d.dateStr === effectiveDateStr) ?? null : null;
     const scrollRef = useRef<ScrollView>(null);
     const [viewportWidth, setViewportWidth] = useState(0);
 
@@ -135,7 +149,9 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                 </View>
                 <View className="flex-row items-center justify-between py-2.5">
                     <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">{t("stats.streak")}</Text>
-                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">{currentStreak}d</Text>
+                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">
+                        {t("stats.days_short").replace("{count}", String(currentStreak))}
+                    </Text>
                 </View>
             </View>
 
@@ -205,7 +221,10 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                                             stroke={isSelected ? (isDark ? palette.primary.dark : palette.primary.default) : "none"}
                                             strokeWidth={isSelected ? 2 : 0}
                                             accessibilityLabel={`${dayLabel(day)} — ${t("stats.cards_reviewed").replace("{count}", String(day.count))}`}
-                                            onPress={() => setSelectedDay(day)}
+                                            onPress={() => {
+                                                setHasClearedSelection(false);
+                                                setSelectedDateStr(day.dateStr);
+                                            }}
                                         />
                                     );
                                 });
@@ -228,7 +247,10 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                         </Text>
                     </View>
                     <TouchableOpacity
-                        onPress={() => setSelectedDay(null)}
+                        onPress={() => {
+                            setHasClearedSelection(true);
+                            setSelectedDateStr(null);
+                        }}
                         className="w-11 h-11 items-center justify-center"
                         activeOpacity={0.7}
                         accessibilityRole="button"

@@ -208,7 +208,12 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
         "answer_button_size TEXT DEFAULT 'normal'",
         "username TEXT DEFAULT 'Learner'",
         "email TEXT DEFAULT 'user@example.com'",
-        "auth_token TEXT DEFAULT ''"
+        "auth_token TEXT DEFAULT ''",
+        "has_seen_tutorial INTEGER DEFAULT 0",
+        "has_seeded_tutorial_deck INTEGER DEFAULT 0",
+        "tutorial_deck_id TEXT DEFAULT ''",
+        "has_seen_create_card_tutorial INTEGER DEFAULT 0",
+        "has_seen_fsrs_tutorial INTEGER DEFAULT 0"
     ];
 
     for (const col of appSettingsCols) {

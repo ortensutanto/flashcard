@@ -10,10 +10,11 @@ import {
     Alert
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { consumePendingBrowseTagFilter } from "../utils/browseTagFilterBus";
 import {
     getTopTags,
     search,
@@ -38,12 +39,12 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
     const isDark = colorScheme === "dark";
     const mutedIcon = isDark ? "#B4ACBE" : "#8E8496";
 
-const [query, setQuery] = useState("");
+    const [query, setQuery] = useState("");
     const [history, setHistory] = useState<string[]>([]);
     const [topTags, setTopTags] = useState<TagWithCount[]>([]);
     const [tagsLoading, setTagsLoading] = useState(true);
 
-const [results, setResults] = useState<{
+    const [results, setResults] = useState<{
         decks: DeckSearchResult[];
         tags: TagWithCount[];
         cards: CardSearchResult[];
@@ -53,9 +54,9 @@ const [results, setResults] = useState<{
     const [tagMatchAll, setTagMatchAll] = useState(false);
     const [resultCardIds, setResultCardIds] = useState<string[]>([]);
 
-const isSearchingActive = query.trim().length > 0 || selectedTagIds.length > 0;
+    const isSearchingActive = query.trim().length > 0 || selectedTagIds.length > 0;
 
-const loadTopTags = useCallback(async () => {
+    const loadTopTags = useCallback(async () => {
         setTagsLoading(true);
         try {
             const rows = await getTopTags(db);
@@ -67,11 +68,22 @@ const loadTopTags = useCallback(async () => {
         }
     }, [db]);
 
-useEffect(() => {
+    useEffect(() => {
         loadTopTags();
     }, [loadTopTags]);
 
-const executeSearch = useCallback(
+    useFocusEffect(
+        useCallback(() => {
+            const pending = consumePendingBrowseTagFilter();
+            if (pending) {
+                setSelectedTagIds(pending.selected);
+                setTagMatchAll(pending.matchAll);
+            }
+            loadTopTags();
+        }, [loadTopTags])
+    );
+
+    const executeSearch = useCallback(
         async (searchQuery: string, tagIds: string[], matchAll: boolean) => {
             const trimmed = searchQuery.trim();
             if (!trimmed && tagIds.length === 0) {
@@ -93,7 +105,7 @@ const executeSearch = useCallback(
         [db]
     );
 
-useEffect(() => {
+    useEffect(() => {
         if (!query.trim() && selectedTagIds.length === 0) {
             setResults({ decks: [], tags: [], cards: [] });
             setResultCardIds([]);
@@ -105,7 +117,7 @@ useEffect(() => {
         return () => clearTimeout(handle);
     }, [query, selectedTagIds, tagMatchAll, executeSearch]);
 
-const appliedTagFilterRef = useRef<string | null>(null);
+    const appliedTagFilterRef = useRef<string | null>(null);
     useEffect(() => {
         const raw = tagFilterParams.selected;
         if (raw === undefined) return;
@@ -118,13 +130,13 @@ const appliedTagFilterRef = useRef<string | null>(null);
         }
     }, [tagFilterParams.selected, tagFilterParams.matchAll]);
 
-const commitSearch = (value: string) => {
+    const commitSearch = (value: string) => {
         const trimmed = value.trim();
         if (!trimmed) return;
         setHistory((prev) => [trimmed, ...prev.filter((h) => h !== trimmed)].slice(0, MAX_HISTORY));
     };
 
-const handleSearchPress = () => {
+    const handleSearchPress = () => {
         Keyboard.dismiss();
         if (query.trim()) {
             commitSearch(query);
@@ -132,7 +144,7 @@ const handleSearchPress = () => {
         executeSearch(query, selectedTagIds, tagMatchAll);
     };
 
-const clearTextSearch = () => {
+    const clearTextSearch = () => {
         setQuery("");
         if (selectedTagIds.length === 0) {
             setResults({ decks: [], tags: [], cards: [] });
@@ -140,46 +152,46 @@ const clearTextSearch = () => {
         }
     };
 
-const handleResetAllSearch = () => {
+    const handleResetAllSearch = () => {
         setQuery("");
         setSelectedTagIds([]);
         setResults({ decks: [], tags: [], cards: [] });
         setResultCardIds([]);
     };
 
-const removeHistoryItem = (index: number) => {
+    const removeHistoryItem = (index: number) => {
         setHistory((prev) => prev.filter((_, i) => i !== index));
     };
 
-const openDeck = (deck: DeckSearchResult) => {
+    const openDeck = (deck: DeckSearchResult) => {
         if (query.trim()) commitSearch(query);
         router.push({ pathname: "/edit-deck", params: { deckId: deck.id } });
     };
 
-const openCard = (card: CardSearchResult) => {
+    const openCard = (card: CardSearchResult) => {
         if (query.trim()) commitSearch(query);
         router.push({ pathname: "/create-card", params: { deckId: card.deckId, cardId: card.id } });
     };
 
-const toggleTagSelect = (tagId: string) => {
+    const toggleTagSelect = (tagId: string) => {
         setSelectedTagIds((prev) =>
             prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
         );
     };
 
-const removeSelectedTag = (tagId: string) => {
+    const removeSelectedTag = (tagId: string) => {
         setSelectedTagIds((prev) => prev.filter((id) => id !== tagId));
     };
 
-const handleSelectTagFromSearch = (tagId: string) => {
+    const handleSelectTagFromSearch = (tagId: string) => {
         if (!selectedTagIds.includes(tagId)) {
             setSelectedTagIds((prev) => [...prev, tagId]);
         }
     };
 
-const startTagStudy = async () => {
+    const startTagStudy = async () => {
         if (resultCardIds.length === 0) {
-            Alert.alert("No cards", "No cards match the selected tags.");
+            Alert.alert(t("browse.no_cards_title"), t("browse.no_decks_for_tags"));
             return;
         }
         setSearching(true);
@@ -187,7 +199,7 @@ const startTagStudy = async () => {
             const customDeckId = await createCustomStudyFromCardIdsLocal(db, resultCardIds);
             router.push({
                 pathname: "/review",
-                params: { deckId: customDeckId, deckTitle: "Custom Study" }
+                params: { deckId: customDeckId, deckTitle: t("browse.custom_study") }
             });
         } catch (e) {
             console.warn("Failed to start custom study", e);
@@ -196,11 +208,11 @@ const startTagStudy = async () => {
         }
     };
 
-const getTagById = (tagId: string) => {
-        return topTags.find((t) => t.id === tagId) ?? { id: tagId, name: tagId, noteCount: 0 };
+    const getTagById = (tagId: string) => {
+        return topTags.find((tag) => tag.id === tagId) ?? { id: tagId, name: tagId, noteCount: 0 };
     };
 
-return (
+    return (
         <ScrollView
             className="flex-1 px-6 pt-6"
             contentContainerStyle={{ paddingBottom }}
@@ -220,7 +232,7 @@ return (
                     </TouchableOpacity>
                 )}
 
-<TextInput
+                <TextInput
                     value={query}
                     onChangeText={setQuery}
                     onSubmitEditing={handleSearchPress}
@@ -230,13 +242,13 @@ return (
                     returnKeyType="search"
                 />
 
-{query.length > 0 && (
+                {query.length > 0 && (
                     <TouchableOpacity hitSlop={8} onPress={clearTextSearch} className="pl-2" accessibilityRole="button" accessibilityLabel={t("browse.clear_all")}>
                         <Ionicons name="close-circle" size={18} color={mutedIcon} />
                     </TouchableOpacity>
                 )}
 
-<TouchableOpacity
+                <TouchableOpacity
                     hitSlop={8}
                     onPress={handleSearchPress}
                     disabled={searching}
@@ -252,7 +264,7 @@ return (
                 </TouchableOpacity>
             </View>
 
-{isSearchingActive && (
+            {isSearchingActive && (
                 <View className="mb-4">
                     <ScrollView
                         horizontal
@@ -281,7 +293,7 @@ return (
                             );
                         })}
 
-<TouchableOpacity
+                        <TouchableOpacity
                             onPress={() =>
                                 router.push({
                                     pathname: "/browse-tags",
@@ -301,7 +313,7 @@ return (
                             </Text>
                         </TouchableOpacity>
 
-{selectedTagIds.length > 1 && (
+                        {selectedTagIds.length > 1 && (
                             <TouchableOpacity
                                 onPress={() => setTagMatchAll(!tagMatchAll)}
                                 accessibilityRole="button"
@@ -310,7 +322,7 @@ return (
                                 activeOpacity={0.7}
                             >
                                 <Text className="text-gray-700 dark:text-gray-300 font-bold text-sm">
-                                    {t("browse.match_mode").replace("{mode}", tagMatchAll ? "ALL" : "ANY")}
+                                    {t("browse.match_mode").replace("{mode}", tagMatchAll ? t("browse.mode_all") : t("browse.mode_any"))}
                                 </Text>
                             </TouchableOpacity>
                         )}
@@ -318,7 +330,7 @@ return (
                 </View>
             )}
 
-{isSearchingActive ? (
+            {isSearchingActive ? (
                 <SearchResults
                     results={results}
                     searching={searching}
@@ -364,9 +376,9 @@ return (
                         </View>
                     )}
 
-<View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
-                        <View className="flex-row items-center justify-between mb-3">
-                            <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold">
+                    <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
+                        <View className="flex-row items-center justify-between mb-1">
+                            <Text className="text-gray-700 dark:text-gray-200 text-sm font-bold">
                                 {t("browse.top_tags")}
                             </Text>
                             <TouchableOpacity
@@ -379,13 +391,24 @@ return (
                                 <Text className="text-gray-500 dark:text-gray-400 text-sm font-medium">{t("browse.refresh")}</Text>
                             </TouchableOpacity>
                         </View>
+                        <Text className="text-gray-500 dark:text-gray-400 text-xs mb-3">
+                            {t("browse.top_tags_sub")}
+                        </Text>
 
-{tagsLoading ? (
+                        {tagsLoading ? (
                             <ActivityIndicator className="my-6" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                         ) : topTags.length === 0 ? (
-                            <Text className="text-gray-500 dark:text-gray-400 text-base my-4">
-                                {t("browse.no_tags_yet")}
-                            </Text>
+                            <View className="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-xl p-4 my-1 flex-row items-start gap-2.5">
+                                <Ionicons
+                                    name="pricetag-outline"
+                                    size={18}
+                                    color={isDark ? "#B7A8C6" : "#5F4F73"}
+                                    style={{ marginTop: 2 }}
+                                />
+                                <Text className="text-gray-700 dark:text-gray-200 text-sm leading-5 flex-1">
+                                    {t("browse.no_tags_yet")}
+                                </Text>
+                            </View>
                         ) : (
                             <View className="flex-row flex-wrap">
                                 {topTags.map((tag) => {
@@ -421,7 +444,7 @@ return (
                 </>
             )}
 
-</ScrollView>
+        </ScrollView>
     );
 };
 
@@ -450,11 +473,18 @@ function SearchResults({
     const mutedIcon = isDark ? "#B4ACBE" : "#8E8496";
     const total = results.cards.length + results.tags.length + results.decks.length;
 
-if (searching && total === 0) {
+    const getCardTypeLabel = (cardType: string): string => {
+        if (cardType === "Question and Answer") return t("edit_deck.type_qna");
+        if (cardType === "Cloze Deletion") return t("edit_deck.type_cloze");
+        if (cardType === "Image Occlusion") return t("edit_deck.type_image");
+        return cardType;
+    };
+
+    if (searching && total === 0) {
         return <ActivityIndicator className="my-8" color={isDark ? "#B7A8C6" : "#5F4F73"} />;
     }
 
-if (total === 0) {
+    if (total === 0) {
         return (
             <View className="bg-white dark:bg-gray-900 p-6 rounded-xl border border-gray-200 dark:border-gray-700">
                 <View className="flex-row items-center gap-2.5">
@@ -481,7 +511,7 @@ if (total === 0) {
         );
     }
 
-return (
+    return (
         <View>
             {results.decks.length > 0 && (
                 <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-4">
@@ -508,7 +538,7 @@ return (
                 </View>
             )}
 
-{onStartStudy && results.cards.length > 0 && (
+            {onStartStudy && results.cards.length > 0 && (
                 <TouchableOpacity
                     onPress={onStartStudy}
                     disabled={searching}
@@ -528,7 +558,7 @@ return (
                 </TouchableOpacity>
             )}
 
-{results.cards.length > 0 && (
+            {results.cards.length > 0 && (
                 <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-4">
                     <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
                         {t("browse.cards")} ({results.cards.length})
@@ -545,7 +575,7 @@ return (
                                 className="text-gray-800 dark:text-gray-100 font-medium text-base"
                                 numberOfLines={2}
                             >
-                                {card.frontPreview || "(no text)"}
+                                {card.frontPreview || t("browse.no_text")}
                             </Text>
                             <View className="flex-row items-center mt-2">
                                 <Ionicons name="folder-open-outline" size={14} color={mutedIcon} />
@@ -553,7 +583,7 @@ return (
                                     {card.deckTitle}
                                 </Text>
                                 <Text className="text-gray-500 dark:text-gray-400 text-sm">
-                                    {card.cardType}
+                                    {getCardTypeLabel(card.cardType)}
                                 </Text>
                             </View>
                         </TouchableOpacity>
@@ -561,7 +591,7 @@ return (
                 </View>
             )}
 
-{results.tags.length > 0 && (
+            {results.tags.length > 0 && (
                 <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
                     <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
                         {t("browse.tags")} ({results.tags.length})

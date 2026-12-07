@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -21,6 +21,8 @@ import { getDeckQueueLocal } from "../db/helpers/queue";
 import { submitReviewLocal } from "../db/helpers/reviews";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "../components/CardViewers";
 import { CardInfoModal } from "../components/CardInfoModal";
+import { FsrsGuideModal } from "../components/FsrsGuideModal";
+import { CustomStudyModals } from "../components/CustomStudyModals";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { useSync } from "../hooks/useSync";
@@ -40,14 +42,19 @@ function formatInterval(due: Date, now: Date): string {
 }
 
 export default function ReviewScreen() {
-  const { deckId, deckTitle, noReschedule } = useLocalSearchParams<{ deckId: string; deckTitle: string; noReschedule?: string }>();
+  const { deckId, deckTitle, noReschedule, sessionKey } = useLocalSearchParams<{
+    deckId: string;
+    deckTitle: string;
+    noReschedule?: string;
+    sessionKey?: string;
+  }>();
   const db = useSQLiteContext();
-  const { settings } = useAppSettings();
+  const { settings, loading: settingsLoading, updateSettings, t } = useAppSettings();
   const { triggerAutoSync } = useSync();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
 
-const [cards, setCards] = useState<Card[]>([]);
+  const [cards, setCards] = useState<Card[]>([]);
   const [initialTotalCards, setInitialTotalCards] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -55,9 +62,12 @@ const [cards, setCards] = useState<Card[]>([]);
   const [cardStartTime, setCardStartTime] = useState<number>(Date.now());
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const [isCardInfoVisible, setIsCardInfoVisible] = useState(false);
+  const [isFsrsGuideVisible, setIsFsrsGuideVisible] = useState(false);
+  const [isCustomStudyVisible, setIsCustomStudyVisible] = useState(false);
+  const hasAutoOpenedFsrsRef = useRef(false);
   const router = useRouter();
 
-useEffect(() => {
+  useEffect(() => {
     if (!loading && cards.length > 0 && currentIndex >= cards.length) {
       if (settings.autoSync && settings.authToken) {
         triggerAutoSync().catch(() => {});
@@ -65,7 +75,7 @@ useEffect(() => {
     }
   }, [loading, cards.length, currentIndex, settings.autoSync, settings.authToken, triggerAutoSync]);
 
-useFocusEffect(
+  useFocusEffect(
     useCallback(() => {
       if (settings.keepScreenOn) {
         activateKeepAwakeAsync("review-screen").catch(() => {});
@@ -76,11 +86,11 @@ useFocusEffect(
     }, [settings.keepScreenOn])
   );
 
-useEffect(() => {
+  useEffect(() => {
     setCardStartTime(Date.now());
   }, [currentIndex]);
 
-useEffect(() => {
+  useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextAppState) => {
       if (nextAppState === "active") {
         setCardStartTime(Date.now());
@@ -98,9 +108,11 @@ useEffect(() => {
     };
   }, [settings.keepScreenOn]);
 
-useFocusEffect(
+  useFocusEffect(
     useCallback(() => {
       async function loadCards() {
+        setLoading(true);
+        setShowAnswer(false);
         try {
           if (deckId) {
             const res = await getDeckQueueLocal(db, deckId, {
@@ -110,15 +122,15 @@ useFocusEffect(
             if (res.queue.length === 0) {
               if (deckId === "custom_study_deck") {
                 Alert.alert(
-                  "No Cards Available",
-                  "There are no cards in this deck that fit the selected custom study criteria.",
-                  [{ text: "OK", onPress: () => router.back() }]
+                  t("review.no_cards_title"),
+                  t("review.no_cards_custom_msg"),
+                  [{ text: t("review.ok"), onPress: () => router.back() }]
                 );
               } else {
                 Alert.alert(
-                  "Daily Study Completed",
-                  "You have finished today's scheduled study for this deck! If you want to study outside the schedule, please use Custom Study.",
-                  [{ text: "OK", onPress: () => router.back() }]
+                  t("deck_card.study_completed_title"),
+                  t("deck_card.study_completed_msg"),
+                  [{ text: t("review.ok"), onPress: () => router.back() }]
                 );
               }
               return;
@@ -128,24 +140,49 @@ useFocusEffect(
             setCurrentIndex(0);
           }
         } catch (e) {
-          Alert.alert("Error", "Failed to load cards for study.");
+          Alert.alert(t("review.error_title"), t("review.error_load"));
         } finally {
           setLoading(false);
         }
       }
       loadCards();
-    }, [db, deckId, deckTitle, settings.dayCutoffHours, settings.cardSortOrder])
+    }, [db, deckId, deckTitle, sessionKey, settings.dayCutoffHours, settings.cardSortOrder, t])
   );
 
-const uniqueCardsSeen = useMemo(() => {
+  const uniqueCardsSeen = useMemo(() => {
     const slice = cards.slice(0, currentIndex + 1);
     return new Set(slice.map((c) => c.id)).size;
   }, [cards, currentIndex]);
 
-const isCompleted = !loading && (cards.length === 0 || currentIndex >= cards.length);
-    const currentCard = !isCompleted && cards.length > 0 ? cards[currentIndex] : null;
+  const isCompleted = !loading && (cards.length === 0 || currentIndex >= cards.length);
+  const currentCard = !isCompleted && cards.length > 0 ? cards[currentIndex] : null;
 
-const fsrsCard: FSRSCard | null = useMemo(() => {
+  useEffect(() => {
+        if (
+            !settingsLoading &&
+            !loading &&
+            !isCompleted &&
+            cards.length > 0 &&
+            !settings.hasSeenFsrsTutorial &&
+            deckId !== settings.tutorialDeckId &&
+            !hasAutoOpenedFsrsRef.current
+        ) {
+            hasAutoOpenedFsrsRef.current = true;
+            const timer = setTimeout(() => {
+                setIsFsrsGuideVisible(true);
+            }, 200);
+            return () => clearTimeout(timer);
+        }
+    }, [settingsLoading, loading, isCompleted, cards.length, settings.hasSeenFsrsTutorial, settings.tutorialDeckId, deckId]);
+
+  const handleCloseFsrsGuide = () => {
+        setIsFsrsGuideVisible(false);
+        if (!settings.hasSeenFsrsTutorial) {
+            updateSettings({ hasSeenFsrsTutorial: true });
+        }
+    };
+
+  const fsrsCard: FSRSCard | null = useMemo(() => {
         if (!currentCard) return null;
         return {
             due: currentCard.due,
@@ -161,31 +198,31 @@ const fsrsCard: FSRSCard | null = useMemo(() => {
         };
     }, [currentCard]);
 
-const repeatResult = useMemo(() => {
+  const repeatResult = useMemo(() => {
         if (!fsrsCard) return null;
         return f.repeat(fsrsCard, new Date()) as any;
     }, [f, fsrsCard]);
 
-const handleRatingPress = async (rating: Rating) => {
+  const handleRatingPress = async (rating: Rating) => {
         if (!currentCard || !repeatResult) return;
         try {
             const scheduledResult = repeatResult[rating];
 
-if (currentCard.state === State.New || currentCard.state === State.Learning) {
+            if (currentCard.state === State.New || currentCard.state === State.Learning) {
                 scheduledResult.card.lapses = currentCard.lapses;
             }
 
-const isReschedule = noReschedule !== "true";
+            const isReschedule = noReschedule !== "true";
             const rawDuration = Date.now() - cardStartTime;
             const reviewDuration = Math.min(Math.max(rawDuration, 0), 60000);
 
-await submitReviewLocal(db, currentCard, scheduledResult.card, rating, isReschedule, reviewDuration);
+            await submitReviewLocal(db, currentCard, scheduledResult.card, rating, isReschedule, reviewDuration);
 
-const dueMs = scheduledResult.card.due ? new Date(scheduledResult.card.due).getTime() - Date.now() : 0;
+            const dueMs = scheduledResult.card.due ? new Date(scheduledResult.card.due).getTime() - Date.now() : 0;
             const diffHrs = Math.round(dueMs / 1000 / 60 / 60);
             const isUnderOneDay = scheduledResult.card.scheduled_days < 1 || diffHrs < 24;
 
-if (isUnderOneDay) {
+            if (isUnderOneDay) {
                 const updatedCard: Card = {
                     ...currentCard,
                     due: new Date(scheduledResult.card.due),
@@ -200,21 +237,21 @@ if (isUnderOneDay) {
                     lastReview: scheduledResult.card.last_review ? new Date(scheduledResult.card.last_review) : undefined
                 };
 
-setCards((prev) => [...prev, updatedCard]);
+                setCards((prev) => [...prev, updatedCard]);
             }
 
-setShowAnswer(false);
+            setShowAnswer(false);
             setCurrentIndex((prev) => prev + 1);
         } catch (e: any) {
-            Alert.alert("Error Saving Review", e.message);
+            Alert.alert(t("review.error_save_title"), e.message);
         }
     };
 
-const renderCardContent = () => {
+  const renderCardContent = () => {
         if (!currentCard) return null;
         const activeIdx = currentCard.activeClozeIndex || 1;
 
-if (currentCard.cardType === "Image Occlusion") {
+        if (currentCard.cardType === "Image Occlusion") {
             return (
                 <ImageOcclusionCardView
                     payload={currentCard.payload as ImageOcclusionPayload}
@@ -224,7 +261,7 @@ if (currentCard.cardType === "Image Occlusion") {
             );
         }
 
-const cardRenderers: Record<string, React.ReactNode> = {
+        const cardRenderers: Record<string, React.ReactNode> = {
             "Question and Answer": (
                 <QnaCardView payload={currentCard.payload as QnaPayload} showAnswer={showAnswer} />
             ),
@@ -233,10 +270,10 @@ const cardRenderers: Record<string, React.ReactNode> = {
             )
         };
 
-const currentView = cardRenderers[currentCard.cardType];
+        const currentView = cardRenderers[currentCard.cardType];
         if (!currentView) return null;
 
-return (
+        return (
             <ScrollView
                 className="flex-1 w-full"
                 contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
@@ -247,27 +284,27 @@ return (
         );
     };
 
-const currentRatings = useMemo(() => {
+  const currentRatings = useMemo(() => {
         if (!repeatResult) return [];
         const now = new Date();
         return [
-            { label: "Again", value: Rating.Again, color: "bg-anki-again dark:bg-anki-again-dark", text: "text-anki-again-text dark:text-anki-again-text-dark", interval: formatInterval(repeatResult[Rating.Again].card.due, now) },
-            { label: "Hard", value: Rating.Hard, color: "bg-anki-hard dark:bg-anki-hard-dark", text: "text-anki-hard-text dark:text-anki-hard-text-dark", interval: formatInterval(repeatResult[Rating.Hard].card.due, now) },
-            { label: "Good", value: Rating.Good, color: "bg-anki-good dark:bg-anki-good-dark", text: "text-anki-good-text dark:text-anki-good-text-dark", interval: formatInterval(repeatResult[Rating.Good].card.due, now) },
-            { label: "Easy", value: Rating.Easy, color: "bg-anki-easy dark:bg-anki-easy-dark", text: "text-anki-easy-text dark:text-anki-easy-text-dark", interval: formatInterval(repeatResult[Rating.Easy].card.due, now) }
+            { label: t("stats.answer_again"), value: Rating.Again, color: "bg-rose-500", interval: formatInterval(repeatResult[Rating.Again].card.due, now) },
+            { label: t("stats.answer_hard"), value: Rating.Hard, color: "bg-amber-500", interval: formatInterval(repeatResult[Rating.Hard].card.due, now) },
+            { label: t("stats.answer_good"), value: Rating.Good, color: "bg-grade-good dark:bg-grade-good-dark", interval: formatInterval(repeatResult[Rating.Good].card.due, now) },
+            { label: t("stats.answer_easy"), value: Rating.Easy, color: "bg-primary-600", interval: formatInterval(repeatResult[Rating.Easy].card.due, now) }
         ];
-    }, [repeatResult]);
+    }, [repeatResult, t]);
 
-const isLeech = Boolean(
+  const isLeech = Boolean(
         currentCard && currentCard.state === State.Review && currentCard.lapses >= 8
     );
 
-const sessionProgress = useMemo(() => {
+  const sessionProgress = useMemo(() => {
         if (initialTotalCards <= 0) return 0;
         return Math.min(1, Math.max(0, uniqueCardsSeen / initialTotalCards));
     }, [uniqueCardsSeen, initialTotalCards]);
 
-const sheetShadow = {
+  const sheetShadow = {
         shadowColor: "#000",
         shadowOpacity: isDark ? 0.5 : 0.16,
         shadowRadius: 32,
@@ -275,11 +312,11 @@ const sheetShadow = {
         elevation: 16
     };
 
-return (
+  return (
         <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
-                    title: isCompleted ? (deckTitle || "Deck completed") : (deckTitle || "Study"),
+                    title: isCompleted ? (deckTitle || t("review.completed_title")) : (deckTitle || t("review.title")),
                     headerShadowVisible: false,
                     headerBackTitle: "",
                     headerStyle: {
@@ -297,7 +334,7 @@ return (
                                 onPress={() => setIsMenuVisible(true)}
                                 activeOpacity={0.7}
                                 accessibilityRole="button"
-                                accessibilityLabel="Card options"
+                                accessibilityLabel={t("review.card_options")}
                                 className="w-12 h-12 -mr-2 items-center justify-center"
                             >
                                 <Ionicons name="ellipsis-vertical" size={22} color={isDark ? "#B7A8C6" : "#5F4F73"} />
@@ -306,7 +343,7 @@ return (
                 }}
             />
 
-{loading ? (
+            {loading ? (
                 <View className="flex-1 justify-center items-center bg-gray-50 dark:bg-gray-950">
                     <ActivityIndicator size="large" color="#5F4F73" />
                 </View>
@@ -314,45 +351,82 @@ return (
                 <View key="deck-completed-view" className="flex-1 justify-center px-6">
                     <View className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6">
                         <Text className="text-xl font-bold text-gray-700 dark:text-gray-200">
-                            Deck completed
+                            {t("review.completed_title")}
                         </Text>
                         <Text className="text-base text-gray-600 dark:text-gray-400 mt-2">
                             {deckTitle
-                                ? `You have finished today's scheduled study for ${deckTitle}.`
-                                : "You have finished today's scheduled study for this deck."}
+                                ? t("review.completed_msg_named").replace("{deck}", deckTitle)
+                                : t("review.completed_msg_default")}
                         </Text>
 
-<View className="mt-6">
+                        <View className="mt-6">
                             <View className="flex-row items-center justify-between">
-                                <Text className="text-base text-gray-500 dark:text-gray-400">Cards reviewed</Text>
+                                <Text className="text-base text-gray-500 dark:text-gray-400">{t("review.cards_reviewed")}</Text>
                                 <Text className="text-base font-bold text-gray-700 dark:text-gray-200">
                                     {uniqueCardsSeen}
                                 </Text>
                             </View>
                             <View className="mt-4 flex-row items-center justify-between">
-                                <Text className="text-base text-gray-500 dark:text-gray-400">Queued for today</Text>
+                                <Text className="text-base text-gray-500 dark:text-gray-400">{t("review.queued_today")}</Text>
                                 <Text className="text-base font-bold text-gray-700 dark:text-gray-200">
                                     {initialTotalCards}
                                 </Text>
                             </View>
                         </View>
 
-<TouchableOpacity
+                        <TouchableOpacity
                             activeOpacity={0.85}
                             onPress={() => router.replace("/")}
                             className="bg-primary-800 active:bg-primary-900 px-6 py-4 rounded-xl mt-8 items-center"
                         >
-                            <Text className="text-white font-bold text-base">Back to decks</Text>
+                            <Text className="text-white font-bold text-base">{t("review.back_to_decks")}</Text>
                         </TouchableOpacity>
+
+                        {deckId && deckId !== "custom_study_deck" && (
+                            <View className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+                                <Text className="text-xs text-gray-500 dark:text-gray-400 text-center mb-2.5">
+                                    {t("review.custom_study_hint")}
+                                </Text>
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={() => setIsCustomStudyVisible(true)}
+                                    accessibilityRole="button"
+                                    className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800 px-5 py-3.5 rounded-xl flex-row items-center justify-center gap-2"
+                                >
+                                    <Ionicons
+                                        name="sparkles-outline"
+                                        size={17}
+                                        color={isDark ? "#B7A8C6" : "#5F4F73"}
+                                    />
+                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-sm">
+                                        {t("review.custom_study_cta")}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
                     </View>
                 </View>
             ) : currentCard ? (
-                <View key="deck-study-view" className="flex-1">
+                <View key="deck-study-view" className="flex-1 min-h-0">
                     <View className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-                        <View className="px-6 py-4">
+                        <View className="px-6 py-4 flex-row items-center justify-between gap-2">
                             <Text className="text-base font-bold text-gray-600 dark:text-gray-300">
-                                Card {Math.min(uniqueCardsSeen, initialTotalCards || 1)} of {initialTotalCards || 1}
+                                {t("review.card_progress")
+                                    .replace("{current}", String(Math.min(uniqueCardsSeen, initialTotalCards || 1)))
+                                    .replace("{total}", String(initialTotalCards || 1))}
                             </Text>
+                            <TouchableOpacity
+                                activeOpacity={0.75}
+                                onPress={() => setIsFsrsGuideVisible(true)}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("review.a11y_fsrs_guide")}
+                                className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900"
+                            >
+                                <Ionicons name="help-circle-outline" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                                <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
+                                    {t("review.fsrs_guide_btn")}
+                                </Text>
+                            </TouchableOpacity>
                         </View>
                         <View className="h-[3px] w-full bg-gray-100 dark:bg-gray-800">
                             <View
@@ -362,44 +436,46 @@ return (
                         </View>
                     </View>
 
-<View className="flex-1 px-6 pt-6 pb-8">
+                    <View className="flex-1 min-h-0 px-6 pt-5 pb-6">
                         {isLeech && (
-                            <View className="mb-6 px-4 py-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 flex-row items-center gap-2.5">
+                            <View className="mb-4 shrink-0 px-4 py-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 flex-row items-center gap-2.5">
                                 <Ionicons name="warning" size={16} color={isDark ? "#fbbf24" : "#b45309"} />
                                 <Text className="text-sm font-bold text-amber-900 dark:text-amber-200 flex-1">
-                                    Fails often. Consider rewriting this card.
+                                    {t("review.leech_warning")}
                                 </Text>
                             </View>
                         )}
 
-{renderCardContent()}
+                        <View className="flex-1 min-h-0 w-full">
+                            {renderCardContent()}
+                        </View>
 
-{!showAnswer && (
-                            <View className="items-center mt-8 mb-2">
+                        {!showAnswer && (
+                            <View className="items-center mt-5 mb-1 shrink-0">
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={() => setShowAnswer(true)}
                                     accessibilityRole="button"
-                                    accessibilityLabel="Show answer"
-                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-4 rounded-full items-center justify-center"
+                                    accessibilityLabel={t("review.show_answer")}
+                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-3.5 rounded-full items-center justify-center"
                                 >
                                     <Text className="text-primary-800 dark:text-primary-300 font-bold text-lg">
-                                        Show answer
+                                        {t("review.show_answer")}
                                     </Text>
                                 </TouchableOpacity>
                             </View>
                         )}
                     </View>
 
-{showAnswer && (
+                    {showAnswer && (
                         <View className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-4 pt-4 pb-6">
                             <View className="flex-row gap-2">
                                 {currentRatings.map((r) => (
                                     <TouchableOpacity
-                                        key={r.label}
+                                        key={r.value}
                                         activeOpacity={0.85}
                                         accessibilityRole="button"
-                                        accessibilityLabel={`${r.label}, next in ${r.interval}`}
+                                        accessibilityLabel={t("review.next_in").replace("{label}", r.label).replace("{interval}", r.interval)}
                                         onPress={() => handleRatingPress(r.value)}
                                         className={`flex-1 px-1 py-3.5 rounded-xl items-center justify-center ${r.color}`}
                                     >
@@ -415,7 +491,7 @@ return (
                         </View>
                     )}
 
-<Modal
+                    <Modal
                         visible={isMenuVisible}
                         transparent={true}
                         animationType="fade"
@@ -441,12 +517,12 @@ return (
                                     className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
                                 >
                                     <Ionicons name="pencil" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Edit card</Text>
+                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">{t("review.edit_card")}</Text>
                                 </Pressable>
 
-<View className="h-[1px] bg-gray-200 dark:bg-gray-700 my-1" />
+                                <View className="h-[1px] bg-gray-200 dark:bg-gray-700 my-1" />
 
-<Pressable
+                                <Pressable
                                     onPress={() => {
                                         setIsMenuVisible(false);
                                         setIsCardInfoVisible(true);
@@ -454,19 +530,32 @@ return (
                                     className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
                                 >
                                     <Ionicons name="stats-chart" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">Show stats</Text>
+                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">{t("review.show_stats")}</Text>
                                 </Pressable>
                             </View>
                         </TouchableOpacity>
                     </Modal>
 
-<CardInfoModal
+                    <CardInfoModal
                         visible={isCardInfoVisible}
                         cardId={currentCard ? currentCard.id : null}
                         onClose={() => setIsCardInfoVisible(false)}
                     />
                 </View>
             ) : null}
+            <FsrsGuideModal
+                visible={isFsrsGuideVisible}
+                onClose={handleCloseFsrsGuide}
+            />
+            {deckId && (
+                <CustomStudyModals
+                    deckId={deckId}
+                    deckTitle={deckTitle}
+                    visible={isCustomStudyVisible}
+                    onClose={() => setIsCustomStudyVisible(false)}
+                    navigationMode="replace"
+                />
+            )}
         </SafeAreaView>
     );
 }

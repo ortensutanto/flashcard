@@ -1,14 +1,32 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { base64ToUint8Array, normalizeImageUri } from "../utils/imageOcclusion";
 import {
     View,
+    Text,
     StyleSheet,
     LayoutChangeEvent,
     GestureResponderEvent,
     ActivityIndicator,
+    TouchableOpacity,
 } from "react-native";
 import { Canvas, Image, Rect, useImage } from "@shopify/react-native-skia";
 import * as Crypto from "expo-crypto";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useColorScheme } from "nativewind";
 import { OcclusionBox } from "../types";
+import { useAppSettings } from "../db/helpers/app-settings-context";
+import {
+    clampPan,
+    clampZoom,
+    IDENTITY_VIEWPORT,
+    imageToScreenRect,
+    MAX_OCCLUSION_ZOOM,
+    MIN_OCCLUSION_ZOOM,
+    screenToImageCoords,
+    ViewportTransform,
+    ZOOM_BUTTON_STEP,
+    zoomAroundPoint,
+} from "../utils/imageOcclusionZoom";
 
 interface Props {
     imageUri: string;
@@ -19,6 +37,15 @@ interface Props {
     selectedBoxId: string | null;
     onSelectBox: (id: string | null) => void;
     isDrawingEnabled?: boolean;
+    onZoomChange?: (zoom: number) => void;
+}
+
+type HandleName = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
+interface PinchState {
+    initialDistance: number;
+    initialMid: { x: number; y: number };
+    initialTransform: ViewportTransform;
 }
 
 const SkiaImageOcclusion: React.FC<Props> = ({
@@ -30,27 +57,81 @@ const SkiaImageOcclusion: React.FC<Props> = ({
     selectedBoxId,
     onSelectBox,
     isDrawingEnabled = false,
+    onZoomChange,
 }) => {
-    const skiaImage = useImage(imageUri);
+    const { t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+    const iconColor = isDark ? "#DCD3E4" : "#5F4F73";
+
+    const resolvedSource = useMemo(() => {
+        const norm = normalizeImageUri(imageUri);
+        if (norm.startsWith("data:")) {
+            return base64ToUint8Array(norm) ?? norm;
+        }
+        return norm;
+    }, [imageUri]);
+    const skiaImage = useImage(resolvedSource);
+
     const [layoutSize, setLayoutSize] = useState({ width: 0, height: 0 });
-    const [dragMode, setDragMode] = useState<"draw" | "move" | "resize" | null>(null);
-    const [activeHandle, setActiveHandle] = useState<string | null>(null);
+    const [viewport, setViewport] = useState<ViewportTransform>(IDENTITY_VIEWPORT);
+    const [isPanMode, setIsPanMode] = useState(false);
+    const [dragMode, setDragMode] = useState<"draw" | "move" | "resize" | "pan" | "pinch" | null>(null);
+    const [activeHandle, setActiveHandle] = useState<HandleName | null>(null);
     const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
     const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
+    const [panOrigin, setPanOrigin] = useState<{ x: number; y: number; panX: number; panY: number } | null>(null);
     const [drawingBox, setDrawingBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
 
-if (!imageUri || imageWidth === 0 || imageHeight === 0) {
+    const pinchRef = useRef<PinchState | null>(null);
+    const onZoomChangeRef = useRef(onZoomChange);
+    onZoomChangeRef.current = onZoomChange;
+
+    const applyViewport = useCallback((next: ViewportTransform) => {
+        setViewport(next);
+        onZoomChangeRef.current?.(next.zoom);
+        if (next.zoom <= MIN_OCCLUSION_ZOOM) {
+            setIsPanMode(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        applyViewport(IDENTITY_VIEWPORT);
+        setIsPanMode(false);
+        pinchRef.current = null;
+    }, [imageUri, applyViewport]);
+
+    if (!imageUri || imageWidth === 0 || imageHeight === 0) {
         return null;
     }
 
-const aspectRatio = imageWidth / imageHeight;
+    const aspectRatio = imageWidth / imageHeight;
+    const imageDims = { width: imageWidth, height: imageHeight };
 
-const onLayout = (event: LayoutChangeEvent) => {
+    const onLayout = (event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;
         setLayoutSize({ width, height });
+        if (viewport.zoom > MIN_OCCLUSION_ZOOM && width > 0 && height > 0) {
+            const clamped = clampPan(viewport.panX, viewport.panY, viewport.zoom, { width, height });
+            if (clamped.panX !== viewport.panX || clamped.panY !== viewport.panY) {
+                applyViewport({ ...viewport, panX: clamped.panX, panY: clamped.panY });
+            }
+        }
     };
 
-if (!skiaImage) {
+    const handleStepZoom = (delta: number) => {
+        if (layoutSize.width <= 0 || layoutSize.height <= 0) return;
+        const center = { x: layoutSize.width / 2, y: layoutSize.height / 2 };
+        applyViewport(zoomAroundPoint(viewport, viewport.zoom + delta, center, layoutSize));
+    };
+
+    const handleResetZoom = () => {
+        applyViewport(IDENTITY_VIEWPORT);
+        setIsPanMode(false);
+        pinchRef.current = null;
+    };
+
+    if (!skiaImage) {
         return (
             <View style={[styles.loadingContainer, { aspectRatio }]}>
                 <ActivityIndicator size="large" color="#5F4F73" />
@@ -58,33 +139,59 @@ if (!skiaImage) {
         );
     }
 
-const scaleX = layoutSize.width / imageWidth;
-    const scaleY = layoutSize.height / imageHeight;
-    const invScaleX = imageWidth / layoutSize.width;
-    const invScaleY = imageHeight / layoutSize.height;
+    const getSelectedBox = () => boxes.find((b) => b.id === selectedBoxId);
 
-const getSelectedBox = () => boxes.find((b) => b.id === selectedBoxId);
+    const getTouchMetrics = (touches: GestureResponderEvent["nativeEvent"]["touches"]) => {
+        const t0 = touches[0];
+        const t1 = touches[1];
+        const distance = Math.hypot(t1.locationX - t0.locationX, t1.locationY - t0.locationY);
+        const mid = {
+            x: (t0.locationX + t1.locationX) / 2,
+            y: (t0.locationY + t1.locationY) / 2,
+        };
+        return { distance: Math.max(1, distance), mid };
+    };
 
-const handleTouchStart = (event: GestureResponderEvent) => {
-        if (layoutSize.width === 0) return;
+    const handleTouchStart = (event: GestureResponderEvent) => {
+        if (layoutSize.width === 0 || layoutSize.height === 0) return;
+        const touches = event.nativeEvent.touches;
+
+        if (touches && touches.length >= 2) {
+            const { distance, mid } = getTouchMetrics(touches);
+            pinchRef.current = {
+                initialDistance: distance,
+                initialMid: mid,
+                initialTransform: viewport,
+            };
+            setDragMode("pinch");
+            setDrawingBox(null);
+            setDragStart(null);
+            setDragOffset(null);
+            setPanOrigin(null);
+            setActiveHandle(null);
+            return;
+        }
+
         const { locationX, locationY } = event.nativeEvent;
 
-const selectedBox = getSelectedBox();
-        if (selectedBox) {
-            const bx = selectedBox.x * scaleX;
-            const by = selectedBox.y * scaleY;
-            const bw = selectedBox.width * scaleX;
-            const bh = selectedBox.height * scaleY;
-            const handleSize = 30;
+        if (isPanMode && viewport.zoom > MIN_OCCLUSION_ZOOM) {
+            setDragMode("pan");
+            setPanOrigin({ x: locationX, y: locationY, panX: viewport.panX, panY: viewport.panY });
+            return;
+        }
 
-const handles = [
-                { name: "top-left", x: bx, y: by },
-                { name: "top-right", x: bx + bw, y: by },
-                { name: "bottom-left", x: bx, y: by + bh },
-                { name: "bottom-right", x: bx + bw, y: by + bh },
+        const selectedBox = getSelectedBox();
+        if (selectedBox) {
+            const sr = imageToScreenRect(selectedBox, viewport, layoutSize, imageDims);
+            const handleSize = 30;
+            const handles: { name: HandleName; x: number; y: number }[] = [
+                { name: "top-left", x: sr.x, y: sr.y },
+                { name: "top-right", x: sr.x + sr.width, y: sr.y },
+                { name: "bottom-left", x: sr.x, y: sr.y + sr.height },
+                { name: "bottom-right", x: sr.x + sr.width, y: sr.y + sr.height },
             ];
 
-for (const handle of handles) {
+            for (const handle of handles) {
                 const dist = Math.hypot(locationX - handle.x, locationY - handle.y);
                 if (dist <= handleSize) {
                     setDragMode("resize");
@@ -95,50 +202,101 @@ for (const handle of handles) {
             }
         }
 
-for (let i = boxes.length - 1; i >= 0; i--) {
+        const imgPt = screenToImageCoords({ x: locationX, y: locationY }, viewport, layoutSize, imageDims);
+        for (let i = boxes.length - 1; i >= 0; i--) {
             const box = boxes[i];
-            const bx = box.x * scaleX;
-            const by = box.y * scaleY;
-            const bw = box.width * scaleX;
-            const bh = box.height * scaleY;
-
-if (locationX >= bx && locationX <= bx + bw && locationY >= by && locationY <= by + bh) {
+            if (
+                imgPt.x >= box.x &&
+                imgPt.x <= box.x + box.width &&
+                imgPt.y >= box.y &&
+                imgPt.y <= box.y + box.height
+            ) {
                 onSelectBox(box.id);
                 setDragMode("move");
-                setDragOffset({ x: locationX - bx, y: locationY - by });
+                setDragOffset({ x: imgPt.x - box.x, y: imgPt.y - box.y });
                 return;
             }
         }
 
-if (isDrawingEnabled) {
+        if (isDrawingEnabled) {
             onSelectBox(null);
             setDragMode("draw");
             setDragStart({ x: locationX, y: locationY });
             setDrawingBox({ x: locationX, y: locationY, width: 0, height: 0 });
+        } else if (viewport.zoom > MIN_OCCLUSION_ZOOM) {
+            onSelectBox(null);
+            setDragMode("pan");
+            setPanOrigin({ x: locationX, y: locationY, panX: viewport.panX, panY: viewport.panY });
         } else {
             onSelectBox(null);
         }
     };
 
-const handleTouchMove = (event: GestureResponderEvent) => {
+    const handleTouchMove = (event: GestureResponderEvent) => {
+        if (layoutSize.width === 0 || layoutSize.height === 0) return;
+        const touches = event.nativeEvent.touches;
+
+        if (dragMode === "pinch" || (touches && touches.length >= 2)) {
+            if (!touches || touches.length < 2) {
+                pinchRef.current = null;
+                setDragMode(null);
+                return;
+            }
+            const { distance, mid } = getTouchMetrics(touches);
+            if (!pinchRef.current) {
+                pinchRef.current = {
+                    initialDistance: distance,
+                    initialMid: mid,
+                    initialTransform: viewport,
+                };
+                setDragMode("pinch");
+                return;
+            }
+            const { initialDistance, initialMid, initialTransform } = pinchRef.current;
+            const nextZoom = clampZoom(initialTransform.zoom * (distance / initialDistance));
+            if (nextZoom <= MIN_OCCLUSION_ZOOM) {
+                applyViewport(IDENTITY_VIEWPORT);
+                return;
+            }
+            const baseZoom = initialTransform.zoom > 0 ? initialTransform.zoom : MIN_OCCLUSION_ZOOM;
+            const unzoomedX = (initialMid.x - initialTransform.panX) / baseZoom;
+            const unzoomedY = (initialMid.y - initialTransform.panY) / baseZoom;
+            const rawPanX = mid.x - unzoomedX * nextZoom;
+            const rawPanY = mid.y - unzoomedY * nextZoom;
+            const clamped = clampPan(rawPanX, rawPanY, nextZoom, layoutSize);
+            applyViewport({ zoom: nextZoom, panX: clamped.panX, panY: clamped.panY });
+            return;
+        }
+
         const { locationX, locationY } = event.nativeEvent;
 
-if (dragMode === "draw" && dragStart) {
+        if (dragMode === "pan" && panOrigin) {
+            const clamped = clampPan(
+                panOrigin.panX + (locationX - panOrigin.x),
+                panOrigin.panY + (locationY - panOrigin.y),
+                viewport.zoom,
+                layoutSize
+            );
+            applyViewport({ ...viewport, panX: clamped.panX, panY: clamped.panY });
+        } else if (dragMode === "draw" && dragStart) {
+            const x1 = Math.max(0, Math.min(layoutSize.width, dragStart.x));
+            const y1 = Math.max(0, Math.min(layoutSize.height, dragStart.y));
+            const x2 = Math.max(0, Math.min(layoutSize.width, locationX));
+            const y2 = Math.max(0, Math.min(layoutSize.height, locationY));
             setDrawingBox({
-                x: Math.min(dragStart.x, locationX),
-                y: Math.min(dragStart.y, locationY),
-                width: Math.abs(locationX - dragStart.x),
-                height: Math.abs(locationY - dragStart.y),
+                x: Math.min(x1, x2),
+                y: Math.min(y1, y2),
+                width: Math.abs(x2 - x1),
+                height: Math.abs(y2 - y1),
             });
         } else if (dragMode === "move" && dragOffset && selectedBoxId) {
+            const imgPt = screenToImageCoords({ x: locationX, y: locationY }, viewport, layoutSize, imageDims);
             const newBoxes = boxes.map((box) => {
                 if (box.id === selectedBoxId) {
-                    const newX = (locationX - dragOffset.x) * invScaleX;
-                    const newY = (locationY - dragOffset.y) * invScaleY;
                     return {
                         ...box,
-                        x: Math.max(0, Math.min(imageWidth - box.width, newX)),
-                        y: Math.max(0, Math.min(imageHeight - box.height, newY)),
+                        x: Math.max(0, Math.min(imageWidth - box.width, imgPt.x - dragOffset.x)),
+                        y: Math.max(0, Math.min(imageHeight - box.height, imgPt.y - dragOffset.y)),
                     };
                 }
                 return box;
@@ -150,46 +308,43 @@ if (dragMode === "draw" && dragStart) {
             const selBox = getSelectedBox();
             if (!selBox) return;
 
-let bx = selBox.x * scaleX;
-            let by = selBox.y * scaleY;
-            let bw = selBox.width * scaleX;
-            let bh = selBox.height * scaleY;
+            const imgPt = screenToImageCoords({ x: locationX, y: locationY }, viewport, layoutSize, imageDims);
+            const clampedX = Math.max(0, Math.min(imageWidth, imgPt.x));
+            const clampedY = Math.max(0, Math.min(imageHeight, imgPt.y));
+            const minImageSize = Math.max(8, 15 * (imageWidth / (layoutSize.width * viewport.zoom)));
 
-const minSize = 15;
+            let bx = selBox.x;
+            let by = selBox.y;
+            let bw = selBox.width;
+            let bh = selBox.height;
 
-if (activeHandle === "bottom-right") {
-                bw = Math.max(minSize, locationX - bx);
-                bh = Math.max(minSize, locationY - by);
+            if (activeHandle === "bottom-right") {
+                bw = Math.max(minImageSize, clampedX - bx);
+                bh = Math.max(minImageSize, clampedY - by);
             } else if (activeHandle === "top-left") {
                 const right = bx + bw;
                 const bottom = by + bh;
-                bx = Math.min(right - minSize, locationX);
-                by = Math.min(bottom - minSize, locationY);
+                bx = Math.min(right - minImageSize, clampedX);
+                by = Math.min(bottom - minImageSize, clampedY);
                 bw = right - bx;
                 bh = bottom - by;
             } else if (activeHandle === "top-right") {
                 const left = bx;
                 const bottom = by + bh;
-                by = Math.min(bottom - minSize, locationY);
-                bw = Math.max(minSize, locationX - left);
+                by = Math.min(bottom - minImageSize, clampedY);
+                bw = Math.max(minImageSize, clampedX - left);
                 bh = bottom - by;
             } else if (activeHandle === "bottom-left") {
                 const right = bx + bw;
                 const top = by;
-                bx = Math.min(right - minSize, locationX);
+                bx = Math.min(right - minImageSize, clampedX);
                 bw = right - bx;
-                bh = Math.max(minSize, locationY - top);
+                bh = Math.max(minImageSize, clampedY - top);
             }
 
-const newBoxes = boxes.map((box) => {
+            const newBoxes = boxes.map((box) => {
                 if (box.id === selectedBoxId) {
-                    return {
-                        ...box,
-                        x: bx * invScaleX,
-                        y: by * invScaleY,
-                        width: bw * invScaleX,
-                        height: bh * invScaleY,
-                    };
+                    return { ...box, x: bx, y: by, width: bw, height: bh };
                 }
                 return box;
             });
@@ -199,105 +354,230 @@ const newBoxes = boxes.map((box) => {
         }
     };
 
-const handleTouchEnd = () => {
-        if (dragMode === "draw" && drawingBox && drawingBox.width > 5 && drawingBox.height > 5) {
-            const newBox: OcclusionBox = {
-                id: Crypto.randomUUID(),
-                x: drawingBox.x * invScaleX,
-                y: drawingBox.y * invScaleY,
-                width: drawingBox.width * invScaleX,
-                height: drawingBox.height * invScaleY,
-            };
-            if (onBoxesChange) {
-                onBoxesChange([...boxes, newBox]);
+    const handleTouchEnd = () => {
+        if (
+            dragMode === "draw" &&
+            drawingBox &&
+            drawingBox.width > 5 &&
+            drawingBox.height > 5 &&
+            layoutSize.width > 0 &&
+            layoutSize.height > 0
+        ) {
+            const topLeft = screenToImageCoords(
+                { x: drawingBox.x, y: drawingBox.y },
+                viewport,
+                layoutSize,
+                imageDims
+            );
+            const bottomRight = screenToImageCoords(
+                { x: drawingBox.x + drawingBox.width, y: drawingBox.y + drawingBox.height },
+                viewport,
+                layoutSize,
+                imageDims
+            );
+            const x = Math.max(0, Math.min(imageWidth, topLeft.x));
+            const y = Math.max(0, Math.min(imageHeight, topLeft.y));
+            const width = Math.max(0, Math.min(imageWidth, bottomRight.x)) - x;
+            const height = Math.max(0, Math.min(imageHeight, bottomRight.y)) - y;
+
+            if (width >= 4 && height >= 4) {
+                const newBox: OcclusionBox = {
+                    id: Crypto.randomUUID(),
+                    x,
+                    y,
+                    width,
+                    height,
+                };
+                if (onBoxesChange) {
+                    onBoxesChange([...boxes, newBox]);
+                }
+                onSelectBox(newBox.id);
             }
-            onSelectBox(newBox.id);
         }
 
-setDragMode(null);
+        pinchRef.current = null;
+        setDragMode(null);
         setActiveHandle(null);
         setDragStart(null);
         setDragOffset(null);
+        setPanOrigin(null);
         setDrawingBox(null);
     };
 
-return (
-        <View
-            onLayout={onLayout}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            style={[styles.container, { aspectRatio }]}
-        >
-            <Canvas style={StyleSheet.absoluteFill}>
-                {}
-                <Image
-                    image={skiaImage}
-                    x={0}
-                    y={0}
-                    width={layoutSize.width}
-                    height={layoutSize.height}
-                    fit="contain"
-                />
+    return (
+        <View className="w-full">
+            <View className="flex-row flex-wrap items-center justify-between mb-2 bg-gray-100 dark:bg-gray-800/90 px-2.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 gap-2">
+                <View className="flex-row items-center gap-1.5">
+                    <TouchableOpacity
+                        onPress={() => handleStepZoom(-ZOOM_BUTTON_STEP)}
+                        disabled={viewport.zoom <= MIN_OCCLUSION_ZOOM}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("image_occlusion.a11y_zoom_out")}
+                        className={`w-9 h-9 rounded-lg items-center justify-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 ${
+                            viewport.zoom <= MIN_OCCLUSION_ZOOM ? "opacity-40" : ""
+                        }`}
+                    >
+                        <Ionicons name="remove" size={18} color={iconColor} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        onPress={handleResetZoom}
+                        disabled={viewport.zoom <= MIN_OCCLUSION_ZOOM}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("image_occlusion.a11y_reset_zoom")}
+                        className="px-2.5 h-9 rounded-lg items-center justify-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
+                    >
+                        <Text className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                            {Math.round(viewport.zoom * 100)}%
+                        </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        onPress={() => handleStepZoom(ZOOM_BUTTON_STEP)}
+                        disabled={viewport.zoom >= MAX_OCCLUSION_ZOOM}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("image_occlusion.a11y_zoom_in")}
+                        className={`w-9 h-9 rounded-lg items-center justify-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 ${
+                            viewport.zoom >= MAX_OCCLUSION_ZOOM ? "opacity-40" : ""
+                        }`}
+                    >
+                        <Ionicons name="add" size={18} color={iconColor} />
+                    </TouchableOpacity>
+                </View>
 
-{}
-                {boxes.map((box) => {
-                    const isSelected = box.id === selectedBoxId;
-                    return (
-                        <React.Fragment key={box.id}>
+                <View className="flex-row items-center gap-1.5">
+                    {viewport.zoom > MIN_OCCLUSION_ZOOM && (
+                        <>
+                            <TouchableOpacity
+                                onPress={() => setIsPanMode((prev) => !prev)}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("image_occlusion.a11y_pan_mode")}
+                                accessibilityState={{ selected: isPanMode }}
+                                className={`flex-row items-center px-2.5 h-9 rounded-lg border ${
+                                    isPanMode
+                                        ? "bg-primary-600 dark:bg-primary-500 border-primary-600"
+                                        : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
+                                }`}
+                            >
+                                <Ionicons
+                                    name="hand-left-outline"
+                                    size={15}
+                                    color={isPanMode ? "#ffffff" : iconColor}
+                                />
+                                <Text
+                                    className={`text-xs font-bold ml-1 ${
+                                        isPanMode ? "text-white" : "text-gray-700 dark:text-gray-200"
+                                    }`}
+                                >
+                                    {t("image_occlusion.pan_mode")}
+                                </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                onPress={handleResetZoom}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("image_occlusion.a11y_reset_zoom")}
+                                className="flex-row items-center px-2.5 h-9 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
+                            >
+                                <Ionicons name="contract-outline" size={15} color={iconColor} />
+                                <Text className="text-xs font-bold ml-1 text-gray-700 dark:text-gray-200">
+                                    {t("image_occlusion.reset_zoom")}
+                                </Text>
+                            </TouchableOpacity>
+                        </>
+                    )}
+                </View>
+            </View>
+
+            <View
+                onLayout={onLayout}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+                onTouchCancel={handleTouchEnd}
+                style={[styles.container, { aspectRatio }]}
+            >
+                <Canvas style={StyleSheet.absoluteFill}>
+                    <Image
+                        image={skiaImage}
+                        x={viewport.panX}
+                        y={viewport.panY}
+                        width={layoutSize.width * viewport.zoom}
+                        height={layoutSize.height * viewport.zoom}
+                        fit="contain"
+                    />
+
+                    {layoutSize.width > 0 &&
+                        boxes.map((box) => {
+                            const isSelected = box.id === selectedBoxId;
+                            const sr = imageToScreenRect(box, viewport, layoutSize, imageDims);
+                            return (
+                                <React.Fragment key={box.id}>
+                                    <Rect
+                                        x={sr.x}
+                                        y={sr.y}
+                                        width={sr.width}
+                                        height={sr.height}
+                                        color={isSelected ? "rgba(239, 68, 68, 0.35)" : "rgba(30, 64, 175, 0.5)"}
+                                    />
+                                    <Rect
+                                        x={sr.x}
+                                        y={sr.y}
+                                        width={sr.width}
+                                        height={sr.height}
+                                        color={isSelected ? "#ef4444" : "#5F4F73"}
+                                        style="stroke"
+                                        strokeWidth={2}
+                                    />
+                                    {isSelected && (
+                                        <>
+                                            <Rect x={sr.x - 6} y={sr.y - 6} width={12} height={12} color="#ef4444" />
+                                            <Rect
+                                                x={sr.x + sr.width - 6}
+                                                y={sr.y - 6}
+                                                width={12}
+                                                height={12}
+                                                color="#ef4444"
+                                            />
+                                            <Rect
+                                                x={sr.x - 6}
+                                                y={sr.y + sr.height - 6}
+                                                width={12}
+                                                height={12}
+                                                color="#ef4444"
+                                            />
+                                            <Rect
+                                                x={sr.x + sr.width - 6}
+                                                y={sr.y + sr.height - 6}
+                                                width={12}
+                                                height={12}
+                                                color="#ef4444"
+                                            />
+                                        </>
+                                    )}
+                                </React.Fragment>
+                            );
+                        })}
+
+                    {dragMode === "draw" && drawingBox && (
+                        <>
                             <Rect
-                                x={box.x * scaleX}
-                                y={box.y * scaleY}
-                                width={box.width * scaleX}
-                                height={box.height * scaleY}
-                                color={isSelected ? "rgba(239, 68, 68, 0.35)" : "rgba(30, 64, 175, 0.5)"}
+                                x={drawingBox.x}
+                                y={drawingBox.y}
+                                width={drawingBox.width}
+                                height={drawingBox.height}
+                                color="rgba(239, 68, 68, 0.35)"
                             />
-                            {}
                             <Rect
-                                x={box.x * scaleX}
-                                y={box.y * scaleY}
-                                width={box.width * scaleX}
-                                height={box.height * scaleY}
-                                color={isSelected ? "#ef4444" : "#5F4F73"}
+                                x={drawingBox.x}
+                                y={drawingBox.y}
+                                width={drawingBox.width}
+                                height={drawingBox.height}
+                                color="#ef4444"
                                 style="stroke"
                                 strokeWidth={2}
                             />
-                            {}
-                            {isSelected && (
-                                <>
-                                    {}
-                                    <Rect x={box.x * scaleX - 6} y={box.y * scaleY - 6} width={12} height={12} color="#ef4444" />
-                                    <Rect x={(box.x + box.width) * scaleX - 6} y={box.y * scaleY - 6} width={12} height={12} color="#ef4444" />
-                                    <Rect x={box.x * scaleX - 6} y={(box.y + box.height) * scaleY - 6} width={12} height={12} color="#ef4444" />
-                                    <Rect x={(box.x + box.width) * scaleX - 6} y={(box.y + box.height) * scaleY - 6} width={12} height={12} color="#ef4444" />
-                                </>
-                            )}
-                        </React.Fragment>
-                    );
-                })}
-
-{}
-                {dragMode === "draw" && drawingBox && (
-                    <Rect
-                        x={drawingBox.x}
-                        y={drawingBox.y}
-                        width={drawingBox.width}
-                        height={drawingBox.height}
-                        color="rgba(239, 68, 68, 0.35)"
-                    />
-                )}
-                {dragMode === "draw" && drawingBox && (
-                    <Rect
-                        x={drawingBox.x}
-                        y={drawingBox.y}
-                        width={drawingBox.width}
-                        height={drawingBox.height}
-                        color="#ef4444"
-                        style="stroke"
-                        strokeWidth={2}
-                    />
-                )}
-            </Canvas>
+                        </>
+                    )}
+                </Canvas>
+            </View>
         </View>
     );
 };
