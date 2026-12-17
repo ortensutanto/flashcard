@@ -23,45 +23,36 @@ module.exports = {
         },
         colors: {
             canvas: {
-                DEFAULT: "#F8F0FB",
-                dark: "#0B0A0C"
+                DEFAULT: "#2C3A2F",
+                dark: "#151A16"
             },
-            // The dark canvas is painted with `dark:bg-gray-950`, whose stock
-            // value (#030712) is a blue-leaning near-black (R3 G7 B18) — far
-            // colder than the violet palette it sits under. Remap only gray-950
-            // to a neutral that is a touch brighter; it is used nowhere in light
-            // mode, so light mode is untouched. The other dark grays stay at
-            // their stock values because gray-900/800/700 are also light-mode
-            // text and surface classes, and remapping them would shift the
-            // light scheme too.
             gray: {
-                950: "#0B0A0C"
+                950: "#151A16"
             },
             surface: {
-                DEFAULT: "#ffffff",
-                dark: "#2B272E",
-                subtle: "#EDE9F4",
-                "subtle-dark": "#332E36"
+                DEFAULT: "rgba(246, 240, 225, 0.05)",
+                dark: "rgba(238, 231, 214, 0.035)",
+                elevated: "#364639",
+                "elevated-dark": "#1F201C",
+                subtle: "rgba(246, 240, 225, 0.08)",
+                "subtle-dark": "rgba(238, 231, 214, 0.06)"
             },
             border: {
-                DEFAULT: "#E0D8E8",
-                dark: "#3E3842"
+                DEFAULT: "rgba(246, 240, 225, 0.14)",
+                dark: "rgba(238, 231, 214, 0.10)"
             },
-            // Brand ramp derived from primary #73628A (muted violet, hue 271°).
-            // Accents: navy #313D5A, deep teal #183642, lavender #CBC5EA,
-            // neutral #EAEAEA.
             primary: {
-                50: "#F3F0F6",
-                100: "#E9E3EE",
-                200: "#CBC5EA",
-                300: "#B7A8C6",
-                400: "#9684AC",
-                500: "#73628A",
-                600: "#5F4F73",
-                700: "#4B3C5C",
-                800: "#382C44",
-                900: "#261D2E",
-                950: "#191220"
+                50: "#EEF5EA",
+                100: "#D5E6C9",
+                200: "#C9DDBB",
+                300: "#B8D0AA",
+                400: "#A9C29A",
+                500: "#8FAD80",
+                600: "#729164",
+                700: "#58734C",
+                800: "#A9C29A",
+                900: "#2C3A2F",
+                950: "#151A16"
             },
             navy: {
                 DEFAULT: "#313D5A",

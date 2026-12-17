@@ -62,7 +62,7 @@ function RootStack() {
             screenOptions={{
                 headerShadowVisible: false,
                 headerStyle: {
-                    backgroundColor: isDark ? palette.canvas.dark : palette.surface.light
+                    backgroundColor: isDark ? palette.canvas.dark : palette.canvas.light
                 },
                 headerTintColor: isDark ? palette.text.primary.dark : palette.text.primary.light,
                 contentStyle: {

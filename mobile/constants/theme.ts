@@ -1,51 +1,71 @@
 export const palette = {
 
-canvas: {
-        light: "#F8F0FB",
-        dark: "#0B0A0C"
+    canvas: {
+        light: "#2C3A2F",
+        dark: "#151A16"
     },
     surface: {
-        light: "#ffffff",
-        dark: "#2B272E"
+        light: "rgba(246, 240, 225, 0.05)",
+        dark: "rgba(238, 231, 214, 0.035)"
+    },
+    surfaceElevated: {
+        light: "#364639",
+        dark: "#1F201C"
+    },
+    surfaceActive: {
+        light: "rgba(246, 240, 225, 0.14)",
+        dark: "rgba(238, 231, 214, 0.12)"
     },
     surfaceSubtle: {
-        light: "#EDE9F4",
-        dark: "#332E36"
+        light: "rgba(246, 240, 225, 0.08)",
+        dark: "rgba(238, 231, 214, 0.06)"
     },
     border: {
-        light: "#E0D8E8",
-        dark: "#3E3842"
+        light: "rgba(246, 240, 225, 0.14)",
+        dark: "rgba(238, 231, 214, 0.10)"
+    },
+    borderOutline: {
+        light: "rgba(246, 240, 225, 0.50)",
+        dark: "rgba(238, 231, 214, 0.45)"
     },
 
-text: {
+    text: {
         primary: {
-            light: "#0F0014",
-            dark: "#F8F0FB"
+            light: "#F6F0E1",
+            dark: "#EEE7D6"
+        },
+        emphasis: {
+            light: "#FAF6EC",
+            dark: "#F6F0E1"
         },
         secondary: {
-            light: "#655C74",
-            dark: "#C6BED0"
+            light: "#CEC6B4",
+            dark: "#BCB4A1"
         },
         muted: {
-            light: "#9A90A8",
-            dark: "#8E8496"
+            light: "#A39E8F",
+            dark: "#8F8A7B"
         }
     },
 
-primary: {
-        default: "#73628A",
-        dark: "#B7A8C6",
-        soft: "#E4DEF2",
-        softDark: "#261D2E"
+    primary: {
+        default: "#B8D0AA",
+        dark: "#A9C29A",
+        bright: "#D5E6C9",
+        brightDark: "#C9DDBB",
+        ink: "#2C3A2F",
+        inkDark: "#151A16",
+        soft: "rgba(184, 208, 170, 0.16)",
+        softDark: "rgba(169, 194, 154, 0.14)"
     },
 
-accent: {
-        light: "#313D5A",
-        dark: "#CBC5EA"
+    accent: {
+        light: "#D5E6C9",
+        dark: "#C9DDBB"
     },
     accentSoft: {
-        light: "#E4DEF2",
-        dark: "#382C44"
+        light: "rgba(213, 230, 201, 0.16)",
+        dark: "rgba(201, 221, 187, 0.14)"
     },
 
 teal: {
@@ -79,25 +99,25 @@ heatmap: {
 
     cardState: {
         new: {
-            bg: { light: "#FAFAFC", dark: "#18161D" },
-            border: { light: "#E4E1EC", dark: "#2E2938" },
-            accent: { light: "#2563A6", dark: "#60A5FA" },
-            num: { light: "#2563A6", dark: "#60A5FA" },
-            label: { light: "#655C74", dark: "#A89FB5" }
+            bg: { light: "rgba(132, 184, 232, 0.12)", dark: "rgba(111, 168, 220, 0.10)" },
+            border: { light: "rgba(132, 184, 232, 0.25)", dark: "rgba(111, 168, 220, 0.22)" },
+            accent: { light: "#84B8E8", dark: "#6FA8DC" },
+            num: { light: "#84B8E8", dark: "#6FA8DC" },
+            label: { light: "#CEC6B4", dark: "#BCB4A1" }
         },
         learning: {
-            bg: { light: "#FAFAFC", dark: "#18161D" },
-            border: { light: "#E4E1EC", dark: "#2E2938" },
-            accent: { light: "#D63D62", dark: "#F47296" },
-            num: { light: "#D63D62", dark: "#F47296" },
-            label: { light: "#655C74", dark: "#A89FB5" }
+            bg: { light: "rgba(236, 130, 130, 0.12)", dark: "rgba(224, 108, 108, 0.10)" },
+            border: { light: "rgba(236, 130, 130, 0.25)", dark: "rgba(224, 108, 108, 0.22)" },
+            accent: { light: "#EC8282", dark: "#E06C6C" },
+            num: { light: "#EC8282", dark: "#E06C6C" },
+            label: { light: "#CEC6B4", dark: "#BCB4A1" }
         },
         review: {
-            bg: { light: "#FAFAFC", dark: "#18161D" },
-            border: { light: "#E4E1EC", dark: "#2E2938" },
-            accent: { light: "#178076", dark: "#4AD4C5" },
-            num: { light: "#178076", dark: "#4AD4C5" },
-            label: { light: "#655C74", dark: "#A89FB5" }
+            bg: { light: "rgba(184, 208, 170, 0.12)", dark: "rgba(169, 194, 154, 0.10)" },
+            border: { light: "rgba(184, 208, 170, 0.25)", dark: "rgba(169, 194, 154, 0.22)" },
+            accent: { light: "#B8D0AA", dark: "#A9C29A" },
+            num: { light: "#B8D0AA", dark: "#A9C29A" },
+            label: { light: "#CEC6B4", dark: "#BCB4A1" }
         }
     },
 

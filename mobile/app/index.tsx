@@ -42,6 +42,7 @@ import { FsrsGuideModal } from "../components/FsrsGuideModal";
 import { AppGuideModal } from "../components/AppGuideModal";
 import { DeckCreatedModal } from "../components/DeckCreatedModal";
 import { API_URL } from "../constants/api";
+import { palette } from "../constants/theme";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import {
     AI_DECK_TIMEOUT_MS,
@@ -71,8 +72,19 @@ export default function HomeScreen() {
     const { settings, loading: settingsLoading, updateSettings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
     const insets = useSafeAreaInsets();
-    const bottomPadding = 130 + Math.max(insets.bottom, 16);
+    const bottomPadding = 120 + Math.max(insets.bottom, 16);
+
+    const canvasBg = palette.canvas[mode];
+    const surfaceBg = palette.surface[mode];
+    const surfaceElevated = palette.surfaceElevated[mode];
+    const surfaceActive = palette.surfaceActive[mode];
+    const primaryText = palette.text.primary[mode];
+    const emphasisText = palette.text.emphasis[mode];
+    const secondaryText = palette.text.secondary[mode];
+    const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
+    const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
 
     const [activeTab, setActiveTab] = useState<"home" | "search" | "stats" | "settings">("home");
     const [decks, setDecks] = useState<Deck[]>([]);
@@ -652,38 +664,41 @@ export default function HomeScreen() {
     const spotlightDeckId = hasDemoDeck ? settings.tutorialDeckId : sortedDecks[0]?.id;
 
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["top", "left", "right"]}>
-            <View className="px-6 pt-4 pb-5 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-                <View className="flex-row justify-between items-center">
-                    <Text className="text-3xl font-bold text-gray-800 dark:text-gray-100">
-                        {activeTab === "home"
-                            ? t("home.title")
-                            : activeTab === "search"
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["top", "left", "right"]}>
+            {activeTab === "home" ? (
+                <View className="px-6 pt-3 pb-1 flex-row justify-end items-center">
+                    <View ref={headerActionsRef} collapsable={false} className="flex-row items-center gap-2.5">
+                        <SyncButton />
+                        <TouchableOpacity
+                            activeOpacity={0.75}
+                            onPress={() => setIsAppGuideVisible(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("home.open_tutorial")}
+                            style={{ backgroundColor: emphasisText }}
+                            className="w-7 h-7 rounded-full items-center justify-center"
+                        >
+                            <Ionicons
+                                name="information"
+                                size={17}
+                                color={canvasBg}
+                            />
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            ) : (
+                <View
+                    style={{ borderBottomColor: palette.border[mode], borderBottomWidth: 1 }}
+                    className="px-6 pt-4 pb-4"
+                >
+                    <Text style={{ color: primaryText }} className="text-2xl font-bold">
+                        {activeTab === "search"
                             ? t("home.search_title")
                             : activeTab === "stats"
                             ? t("home.stats_title")
                             : t("settings.title")}
                     </Text>
-                    {activeTab === "home" && (
-                        <View ref={headerActionsRef} collapsable={false} className="flex-row items-center gap-2">
-                            <TouchableOpacity
-                                activeOpacity={0.7}
-                                onPress={() => setIsAppGuideVisible(true)}
-                                accessibilityRole="button"
-                                accessibilityLabel={t("home.open_tutorial")}
-                                className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 items-center justify-center"
-                            >
-                                <Ionicons
-                                    name="help-circle-outline"
-                                    size={22}
-                                    color={isDark ? "#B7A8C6" : "#5F4F73"}
-                                />
-                            </TouchableOpacity>
-                            <SyncButton />
-                        </View>
-                    )}
                 </View>
-            </View>
+            )}
 
             {activeTab === "stats" ? (
                 <UserStatsContent paddingBottom={bottomPadding} />
@@ -701,28 +716,28 @@ export default function HomeScreen() {
                 />
             ) : loading ? (
                 <View className="flex-1 justify-center items-center">
-                    <ActivityIndicator size="large" color="#5F4F73" />
-                    <Text className="text-gray-500 dark:text-gray-400 text-sm mt-3 font-medium">
+                    <ActivityIndicator size="large" color={highlightColor} />
+                    <Text style={{ color: secondaryText }} className="text-sm mt-3 font-medium">
                         {t("home.loading_db")}
                     </Text>
                 </View>
             ) : decks.length === 0 ? (
                 <ScrollView
                     ref={homeScrollRef}
-                    className="flex-1 px-6 pt-6"
+                    className="flex-1 px-6 pt-2"
                     contentContainerStyle={{ paddingBottom: bottomPadding }}
                     showsVerticalScrollIndicator={false}
                     refreshControl={
                         <RefreshControl
                             refreshing={refreshing}
                             onRefresh={onRefresh}
-                            colors={["#5F4F73"]}
-                            tintColor={isDark ? "#B7A8C6" : "#5F4F73"}
+                            colors={[highlightColor]}
+                            tintColor={highlightColor}
                         />
                     }
                 >
                     {dailyProgress && (
-                        <View className="mb-5">
+                        <View className="mb-6">
                             <View ref={streakCardRef} collapsable={false}>
                                 <DailyStreakProgressCard
                                     currentStreak={dailyProgress.currentStreak}
@@ -733,23 +748,39 @@ export default function HomeScreen() {
                             </View>
                         </View>
                     )}
-                    <View className="justify-center py-6">
+                    <Text style={{ color: primaryText }} className="text-lg font-bold mb-3">
+                        {t("home.title")}
+                    </Text>
+                    <View className="justify-center py-2">
                         <View
                             ref={deckTargetRef}
                             collapsable={false}
-                            className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6 w-full"
+                            style={{
+                                backgroundColor: surfaceBg,
+                                shadowColor: "#000",
+                                shadowOpacity: isDark ? 0.28 : 0.18,
+                                shadowRadius: 12,
+                                shadowOffset: { width: 0, height: 5 },
+                                elevation: 4
+                            }}
+                            className="rounded-xl p-6 w-full"
                         >
-                            <Text className="text-xl font-bold text-gray-800 dark:text-gray-100">{t("home.no_decks_title")}</Text>
-                            <Text className="text-base text-gray-600 dark:text-gray-400 mt-2">
+                            <Text style={{ color: primaryText }} className="text-lg font-bold">
+                                {t("home.no_decks_title")}
+                            </Text>
+                            <Text style={{ color: secondaryText }} className="text-sm mt-2">
                                 {t("home.no_decks_sub")}
                             </Text>
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 onPress={() => setIsModalVisible(true)}
-                                className="bg-primary-800 active:bg-primary-900 px-6 py-4 rounded-xl mt-6 self-start flex-row items-center gap-2"
+                                style={{ backgroundColor: highlightColor }}
+                                className="px-5 py-3 rounded-lg mt-5 self-start flex-row items-center gap-2"
                             >
-                                <Ionicons name="add" size={20} color="white" />
-                                <Text className="text-white font-bold text-base">{t("home.create_a_deck")}</Text>
+                                <Ionicons name="add" size={18} color={highlightInk} />
+                                <Text style={{ color: highlightInk }} className="font-medium text-sm">
+                                    {t("home.create_a_deck")}
+                                </Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -757,20 +788,20 @@ export default function HomeScreen() {
             ) : (
                 <ScrollView
                     ref={homeScrollRef}
-                    className="flex-1 px-6 pt-6"
+                    className="flex-1 px-6 pt-2"
                     contentContainerStyle={{ paddingBottom: bottomPadding }}
                     showsVerticalScrollIndicator={false}
                     refreshControl={
                         <RefreshControl
                             refreshing={refreshing}
                             onRefresh={onRefresh}
-                            colors={["#5F4F73"]}
-                            tintColor={isDark ? "#B7A8C6" : "#5F4F73"}
+                            colors={[highlightColor]}
+                            tintColor={highlightColor}
                         />
                     }
                 >
                     {dailyProgress && (
-                        <View className="mb-5">
+                        <View className="mb-6">
                             <View ref={streakCardRef} collapsable={false}>
                                 <DailyStreakProgressCard
                                     currentStreak={dailyProgress.currentStreak}
@@ -781,24 +812,35 @@ export default function HomeScreen() {
                             </View>
                         </View>
                     )}
+                    <Text style={{ color: primaryText }} className="text-lg font-bold mb-3">
+                        {t("home.title")}
+                    </Text>
                     {decks.length > 0 && (
                         <View className="mb-4 flex-row items-center relative">
                             {tags.length > 0 && (
                             <ScrollView
                                 horizontal
                                 showsHorizontalScrollIndicator={false}
-                                contentContainerStyle={{ flexDirection: "row", alignItems: "center", paddingRight: 8 }}
-                                style={{ minHeight: 48 }}
+                                contentContainerStyle={{ flexDirection: "row", alignItems: "center", paddingRight: 8, paddingVertical: 4 }}
+                                style={{ minHeight: 44 }}
                                 className="flex-1"
                             >
                                 {selectedTags.length > 0 && (
                                     <TouchableOpacity
-                                        activeOpacity={0.7}
+                                        activeOpacity={0.75}
                                         onPress={() => setSelectedTags([])}
                                         hitSlop={6}
-                                        className="w-12 h-12 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 items-center justify-center mr-2.5"
+                                        style={{
+                                            backgroundColor: surfaceBg,
+                                            shadowColor: "#000",
+                                            shadowOpacity: isDark ? 0.25 : 0.16,
+                                            shadowRadius: 8,
+                                            shadowOffset: { width: 0, height: 3 },
+                                            elevation: 3
+                                        }}
+                                        className="w-9 h-9 rounded-lg items-center justify-center mr-2.5"
                                     >
-                                        <Ionicons name="close" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                                        <Ionicons name="close" size={18} color={highlightColor} />
                                     </TouchableOpacity>
                                 )}
                                 {tags.map((tag) => {
@@ -806,18 +848,23 @@ export default function HomeScreen() {
                                     return (
                                         <TouchableOpacity
                                             key={tag.id}
-                                            activeOpacity={0.7}
+                                            activeOpacity={0.75}
                                             onPress={() => handleTagPress(tag)}
-                                            className={`rounded-lg px-4 h-12 items-center justify-center mr-2.5 border ${
-                                                isSelected
-                                                    ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
-                                                    : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                            }`}
+                                            style={{
+                                                backgroundColor: isSelected
+                                                    ? (isDark ? palette.primary.softDark : palette.primary.soft)
+                                                    : surfaceBg,
+                                                shadowColor: "#000",
+                                                shadowOpacity: isDark ? 0.25 : 0.16,
+                                                shadowRadius: 8,
+                                                shadowOffset: { width: 0, height: 3 },
+                                                elevation: 3
+                                            }}
+                                            className="rounded-lg px-5 py-2 items-center justify-center mr-2.5"
                                         >
                                             <Text
-                                                className={`text-sm font-bold ${
-                                                    isSelected ? "text-primary-800 dark:text-primary-300" : "text-gray-700 dark:text-gray-300"
-                                                }`}
+                                                style={{ color: isSelected ? highlightColor : primaryText }}
+                                                className="text-sm font-normal"
                                                 numberOfLines={1}
                                             >
                                                 {tag.name}
@@ -830,38 +877,44 @@ export default function HomeScreen() {
                             {!tags.length && <View className="flex-1" />}
                             <View className="relative ml-2">
                                 <TouchableOpacity
-                                    activeOpacity={0.7}
+                                    activeOpacity={0.75}
                                     onPress={() => setIsSortModalVisible(true)}
-                                    className={`w-12 h-12 rounded-lg items-center justify-center border ${
-                                        sortBy
-                                            ? "bg-primary-800 border-primary-800"
-                                            : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                    }`}
+                                    className="w-10 h-10 rounded-lg items-center justify-center"
                                 >
                                     <Ionicons
-                                        name="funnel-outline"
+                                        name="funnel"
                                         size={20}
-                                        color={sortBy ? "white" : (isDark ? "#B7A8C6" : "#5F4F73")}
+                                        color={sortBy ? highlightColor : primaryText}
                                     />
                                 </TouchableOpacity>
                                 {sortBy && (
-                                    <View className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-primary-800 border border-white dark:border-gray-900" />
+                                    <View
+                                        style={{ backgroundColor: highlightColor, borderColor: canvasBg, borderWidth: 1.5 }}
+                                        className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full"
+                                    />
                                 )}
                             </View>
                         </View>
                     )}
                     {selectedTags.length > 0 && (
-                        <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl px-4 py-3 mb-4 flex-row items-center justify-between">
-                            <Text className="text-primary-800 dark:text-primary-300 text-sm font-bold flex-1" numberOfLines={1}>
+                        <View
+                            style={{
+                                backgroundColor: isDark ? palette.primary.softDark : palette.primary.soft,
+                                borderColor: palette.border[mode],
+                                borderWidth: 1
+                            }}
+                            className="rounded-xl px-4 py-2.5 mb-4 flex-row items-center justify-between"
+                        >
+                            <Text style={{ color: highlightColor }} className="text-sm font-medium flex-1" numberOfLines={1}>
                                 {t("home.decks_with_all_tags").replace("{tags}", selectedTags.map((tag) => tag.name).join(", "))}
                             </Text>
-                            <Text className="text-primary-800 dark:text-primary-400 text-xs font-bold ml-2">
+                            <Text style={{ color: primaryText }} className="text-xs font-medium ml-2">
                                 {t("home.decks_count").replace("{count}", String(visibleDecks.length))}
                             </Text>
                         </View>
                     )}
                     {sortedDecks.length === 0 ? (
-                        <Text className="text-gray-500 dark:text-gray-400 text-sm text-center mt-8">
+                        <Text style={{ color: secondaryText }} className="text-sm text-center mt-8">
                             {t("home.no_decks_filter")}
                         </Text>
                     ) : sortedDecks.map((deck) => (
@@ -891,16 +944,19 @@ export default function HomeScreen() {
                     <View
                         style={{
                             position: "absolute",
-                            bottom: 76 + Math.max(insets.bottom, 8),
+                            bottom: 86 + Math.max(insets.bottom, 12),
                             alignSelf: "center",
                             zIndex: 50,
+                            backgroundColor: surfaceElevated,
+                            borderColor: palette.border[mode],
+                            borderWidth: 1,
                             shadowColor: "#000",
-                            shadowOpacity: isDark ? 0.5 : 0.16,
+                            shadowOpacity: isDark ? 0.5 : 0.22,
                             shadowRadius: 24,
                             shadowOffset: { width: 0, height: 12 },
                             elevation: 16
                         }}
-                        className="bg-white dark:bg-gray-900 rounded-xl p-2 border border-gray-200 dark:border-gray-700 w-56"
+                        className="rounded-xl p-2 w-56"
                     >
                         <TouchableOpacity
                             activeOpacity={0.8}
@@ -908,10 +964,10 @@ export default function HomeScreen() {
                                 setIsPlusMenuOpen(false);
                                 router.push("/shared-decks/" as any);
                             }}
-                            className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
+                            className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg"
                         >
-                            <Ionicons name="cloud-download-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                            <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
+                            <Ionicons name="cloud-download-outline" size={20} color={highlightColor} />
+                            <Text style={{ color: primaryText }} className="font-medium text-base">
                                 {t("home.menu_shared_decks")}
                             </Text>
                         </TouchableOpacity>
@@ -922,10 +978,10 @@ export default function HomeScreen() {
                                 setIsPlusMenuOpen(false);
                                 setIsModalVisible(true);
                             }}
-                            className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
+                            className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg"
                         >
-                            <Ionicons name="folder-open-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                            <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
+                            <Ionicons name="folder-open-outline" size={20} color={highlightColor} />
+                            <Text style={{ color: primaryText }} className="font-medium text-base">
                                 {t("home.menu_new_deck")}
                             </Text>
                         </TouchableOpacity>
@@ -936,10 +992,10 @@ export default function HomeScreen() {
                                 setIsPlusMenuOpen(false);
                                 router.push("/create-card" as any);
                             }}
-                            className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
+                            className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg"
                         >
-                            <Ionicons name="create-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                            <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
+                            <Ionicons name="create-outline" size={20} color={highlightColor} />
+                            <Text style={{ color: primaryText }} className="font-medium text-base">
                                 {t("home.menu_new_card")}
                             </Text>
                         </TouchableOpacity>
@@ -951,33 +1007,38 @@ export default function HomeScreen() {
                 ref={bottomBarRef}
                 collapsable={false}
                 style={{
-                    paddingBottom: Math.max(insets.bottom, 8),
-                    height: 64 + Math.max(insets.bottom, 8),
+                    position: "absolute",
+                    bottom: Math.max(insets.bottom, 12),
+                    left: 20,
+                    right: 20,
+                    height: 62,
+                    borderRadius: 9999,
+                    backgroundColor: surfaceElevated,
                     shadowColor: "#000",
-                    shadowOpacity: isDark ? 0.45 : 0.08,
-                    shadowRadius: 12,
-                    shadowOffset: { width: 0, height: -4 },
-                    elevation: 8
+                    shadowOpacity: isDark ? 0.42 : 0.25,
+                    shadowRadius: 16,
+                    shadowOffset: { width: 0, height: 8 },
+                    elevation: 10
                 }}
-                className="absolute bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-2 flex-row justify-around items-center z-50"
+                className="px-2 flex-row justify-around items-center z-50"
             >
                 <TouchableOpacity
                     onPress={() => {
                         setIsPlusMenuOpen(false);
                         setActiveTab("home");
                     }}
-                    className="items-center justify-center flex-1 py-1.5 rounded-xl"
+                    style={activeTab === "home" ? { backgroundColor: surfaceActive } : undefined}
+                    className="items-center justify-center flex-1 py-1.5 rounded-full mx-0.5"
                     activeOpacity={0.8}
                 >
                     <Ionicons
                         name={activeTab === "home" ? "home" : "home-outline"}
-                        size={22}
-                        color={activeTab === "home" ? (isDark ? "#B7A8C6" : "#5F4F73") : (isDark ? "#8E8496" : "#B4ACBE")}
+                        size={20}
+                        color={activeTab === "home" ? primaryText : highlightColor}
                     />
                     <Text
-                        className={`text-xs mt-1 font-bold ${
-                            activeTab === "home" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
-                        }`}
+                        style={{ color: activeTab === "home" ? primaryText : highlightColor }}
+                        className="text-xs mt-0.5 font-normal"
                     >
                         {t("tabs.home")}
                     </Text>
@@ -988,37 +1049,40 @@ export default function HomeScreen() {
                         setIsPlusMenuOpen(false);
                         setActiveTab("search");
                     }}
-                    className="items-center justify-center flex-1 py-1.5 rounded-xl"
+                    style={activeTab === "search" ? { backgroundColor: surfaceActive } : undefined}
+                    className="items-center justify-center flex-1 py-1.5 rounded-full mx-0.5"
                     activeOpacity={0.8}
                 >
                     <Ionicons
                         name={activeTab === "search" ? "search" : "search-outline"}
-                        size={22}
-                        color={activeTab === "search" ? (isDark ? "#B7A8C6" : "#5F4F73") : (isDark ? "#8E8496" : "#B4ACBE")}
+                        size={20}
+                        color={activeTab === "search" ? primaryText : highlightColor}
                     />
                     <Text
-                        className={`text-xs mt-1 font-bold ${
-                            activeTab === "search" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
-                        }`}
+                        style={{ color: activeTab === "search" ? primaryText : highlightColor }}
+                        className="text-xs mt-0.5 font-normal"
                     >
                         {t("tabs.search")}
                     </Text>
                 </TouchableOpacity>
 
-                <View ref={addButtonRef} collapsable={false} className="transform -translate-y-4">
+                <View ref={addButtonRef} collapsable={false} className="mx-1 transform -translate-y-3">
                     <TouchableOpacity
                         activeOpacity={0.85}
                         onPress={() => setIsPlusMenuOpen(!isPlusMenuOpen)}
-                        className="w-14 h-14 bg-primary-800 rounded-full justify-center items-center border-4 border-white dark:border-gray-900"
+                        className="w-13 h-13 rounded-full justify-center items-center"
                         style={{
+                            width: 52,
+                            height: 52,
+                            backgroundColor: highlightColor,
                             shadowColor: "#000",
-                            shadowOpacity: isDark ? 0.5 : 0.12,
+                            shadowOpacity: isDark ? 0.45 : 0.25,
                             shadowRadius: 8,
                             shadowOffset: { width: 0, height: 4 },
-                            elevation: 6
+                            elevation: 8
                         }}
                     >
-                        <Ionicons name={isPlusMenuOpen ? "close" : "add"} size={28} color="white" />
+                        <Ionicons name={isPlusMenuOpen ? "close" : "add"} size={28} color={emphasisText} />
                     </TouchableOpacity>
                 </View>
 
@@ -1027,18 +1091,18 @@ export default function HomeScreen() {
                         setIsPlusMenuOpen(false);
                         setActiveTab("stats");
                     }}
-                    className="items-center justify-center flex-1 py-1.5 rounded-xl"
+                    style={activeTab === "stats" ? { backgroundColor: surfaceActive } : undefined}
+                    className="items-center justify-center flex-1 py-1.5 rounded-full mx-0.5"
                     activeOpacity={0.8}
                 >
                     <Ionicons
                         name={activeTab === "stats" ? "stats-chart" : "stats-chart-outline"}
-                        size={22}
-                        color={activeTab === "stats" ? (isDark ? "#B7A8C6" : "#5F4F73") : (isDark ? "#8E8496" : "#B4ACBE")}
+                        size={20}
+                        color={activeTab === "stats" ? primaryText : highlightColor}
                     />
                     <Text
-                        className={`text-xs mt-1 font-bold ${
-                            activeTab === "stats" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
-                        }`}
+                        style={{ color: activeTab === "stats" ? primaryText : highlightColor }}
+                        className="text-xs mt-0.5 font-normal"
                     >
                         {t("tabs.stats")}
                     </Text>
@@ -1049,18 +1113,18 @@ export default function HomeScreen() {
                         setIsPlusMenuOpen(false);
                         setActiveTab("settings");
                     }}
-                    className="items-center justify-center flex-1 py-1.5 rounded-xl"
+                    style={activeTab === "settings" ? { backgroundColor: surfaceActive } : undefined}
+                    className="items-center justify-center flex-1 py-1.5 rounded-full mx-0.5"
                     activeOpacity={0.8}
                 >
                     <Ionicons
                         name={activeTab === "settings" ? "settings" : "settings-outline"}
-                        size={22}
-                        color={activeTab === "settings" ? (isDark ? "#B7A8C6" : "#5F4F73") : (isDark ? "#8E8496" : "#B4ACBE")}
+                        size={20}
+                        color={activeTab === "settings" ? primaryText : highlightColor}
                     />
                     <Text
-                        className={`text-xs mt-1 font-bold ${
-                            activeTab === "settings" ? "text-primary-800 dark:text-primary-400" : "text-gray-500 dark:text-gray-400"
-                        }`}
+                        style={{ color: activeTab === "settings" ? primaryText : highlightColor }}
+                        className="text-xs mt-0.5 font-normal"
                     >
                         {t("tabs.settings")}
                     </Text>

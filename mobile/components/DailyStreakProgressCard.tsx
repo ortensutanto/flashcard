@@ -1,6 +1,9 @@
 import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
+import Svg, { Circle } from "react-native-svg";
+import { useColorScheme } from "nativewind";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { palette } from "../constants/theme";
 
 interface DailyStreakProgressCardProps {
     currentStreak: number;
@@ -18,46 +21,89 @@ export const DailyStreakProgressCard: React.FC<DailyStreakProgressCardProps> = (
     className
 }) => {
     const { t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+
     const totalDue = dueTodayCards;
-    const progressPct = totalDue === 0
-        ? 100
-        : Math.min(100, Math.max(0, Math.round((todayReviewsCount / totalDue) * 100)));
+    const progressRatio = totalDue === 0
+        ? 1
+        : Math.min(1, Math.max(0, todayReviewsCount / totalDue));
 
-    const streakLabel = currentStreak === 1
-        ? t("home.day_streak").replace("{count}", "1")
-        : t("home.days_streak").replace("{count}", String(currentStreak));
+    const size = 58;
+    const strokeWidth = 5;
+    const radius = (size - strokeWidth) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const strokeDashoffset = circumference * (1 - progressRatio);
 
-    const cardContent = (
-        <View className={`bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 ${className ?? ""}`}>
-            <Text className="text-gray-700 dark:text-gray-300 font-bold text-lg mb-3">
-                {streakLabel}
-            </Text>
+    const streakUnit = currentStreak === 1
+        ? t("home.day_streak").replace("{count}", "").trim()
+        : t("home.days_streak").replace("{count}", "").trim();
 
-            <View className="flex-row justify-between items-center mb-2">
-                <Text className="text-base text-gray-500 dark:text-gray-400">
-                    {t("home.daily_progress_bar")}
-                </Text>
-                <Text className="text-base font-bold text-gray-800 dark:text-gray-200">
-                    {todayReviewsCount}/{totalDue}
-                </Text>
+    const trackColor = isDark ? "rgba(238, 231, 214, 0.08)" : "rgba(246, 240, 225, 0.14)";
+    const ringColor = palette.accent[mode];
+    const primaryTextColor = palette.text.primary[mode];
+    const secondaryTextColor = palette.text.secondary[mode];
+
+    const content = (
+        <View className={`flex-row items-center gap-3.5 py-1 ${className ?? ""}`}>
+            <View style={{ width: size, height: size }} className="items-center justify-center">
+                <Svg width={size} height={size} style={{ transform: [{ rotate: "-90deg" }] }}>
+                    <Circle
+                        cx={size / 2}
+                        cy={size / 2}
+                        r={radius}
+                        stroke={trackColor}
+                        strokeWidth={strokeWidth}
+                        fill="transparent"
+                    />
+                    <Circle
+                        cx={size / 2}
+                        cy={size / 2}
+                        r={radius}
+                        stroke={ringColor}
+                        strokeWidth={strokeWidth}
+                        strokeDasharray={`${circumference} ${circumference}`}
+                        strokeDashoffset={strokeDashoffset}
+                        strokeLinecap="round"
+                        fill="transparent"
+                    />
+                </Svg>
             </View>
 
-            <View className="h-2 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-                <View
-                    className="h-full bg-red-500 dark:bg-red-500 rounded-full"
-                    style={{ width: `${progressPct}%` }}
-                />
+            <View className="flex-1">
+                <View className="flex-row items-baseline gap-1.5">
+                    <Text
+                        style={{ color: ringColor }}
+                        className="text-xl font-bold"
+                    >
+                        {currentStreak}
+                    </Text>
+                    <Text
+                        style={{ color: primaryTextColor }}
+                        className="text-base font-normal"
+                    >
+                        {streakUnit}
+                    </Text>
+                </View>
+
+                <Text
+                    style={{ color: secondaryTextColor }}
+                    className="text-xs mt-0.5"
+                >
+                    {todayReviewsCount} of {totalDue} {t("home.today_goal_suffix") === "home.today_goal_suffix" ? "Today" : t("home.today_goal_suffix")}
+                </Text>
             </View>
         </View>
     );
 
     if (onPress) {
         return (
-            <TouchableOpacity activeOpacity={0.7} onPress={onPress}>
-                {cardContent}
+            <TouchableOpacity activeOpacity={0.75} onPress={onPress}>
+                {content}
             </TouchableOpacity>
         );
     }
 
-    return cardContent;
+    return content;
 };

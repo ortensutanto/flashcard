@@ -9,12 +9,17 @@ import Animated, {
     Easing,
     cancelAnimation
 } from "react-native-reanimated";
+import { useColorScheme } from "nativewind";
 import { useSync } from "../hooks/useSync";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { palette } from "../constants/theme";
 
 export const SyncButton: React.FC = () => {
     const { syncState, pendingCounts, cloudUpdatesCount, isPanelOpen, setIsPanelOpen } = useSync();
     const { settings } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
 
     const isSignedIn = Boolean(settings.authToken);
     const rotation = useSharedValue(0);
@@ -36,18 +41,18 @@ export const SyncButton: React.FC = () => {
         transform: [{ rotate: `${rotation.value}deg` }]
     }));
 
-    let iconColor = "#B4ACBE";
+    let iconColor: string = palette.text.primary[mode];
     if (isSignedIn) {
         if (syncState === "syncing") {
-            iconColor = "#73628A";
+            iconColor = isDark ? palette.primary.dark : palette.primary.default;
         } else if (syncState === "error") {
             iconColor = "#f43f5e";
         } else if (pendingCounts.total > 0) {
             iconColor = "#f59e0b";
         } else if (cloudUpdatesCount > 0) {
-            iconColor = "#73628A";
+            iconColor = isDark ? palette.primary.dark : palette.primary.default;
         } else {
-            iconColor = "#8E8496";
+            iconColor = palette.text.primary[mode];
         }
     }
 
@@ -58,8 +63,8 @@ export const SyncButton: React.FC = () => {
             onPress={() => setIsPanelOpen(!isPanelOpen)}
             accessibilityRole="button"
             accessibilityLabel={isSignedIn ? "Sync status" : "Sign in to sync"}
-            className={`w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 items-center justify-center relative ${
-                !isSignedIn ? "opacity-40" : ""
+            className={`w-10 h-10 rounded-full items-center justify-center relative ${
+                !isSignedIn ? "opacity-50" : ""
             }`}
         >
             <Animated.View style={[{ width: 24, height: 24 }, animatedStyle]} className="items-center justify-center">

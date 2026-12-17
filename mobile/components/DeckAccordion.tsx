@@ -59,11 +59,13 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onDel
     const estimatedTimeMin = Math.round(estimatedTimeSeconds / 60);
     const estimatedTimeText = estimatedTimeMin < 1 && dueToday > 0 ? "<1m" : `${estimatedTimeMin}m`;
 
-    const stateItems = [
-        { id: "new", label: t("deck_card.new"), count: newCount, colors: palette.cardState.new },
-        { id: "learning", label: t("deck_card.learning"), count: learningCount, colors: palette.cardState.learning },
-        { id: "review", label: t("deck_card.review"), count: reviewCount, colors: palette.cardState.review }
-    ];
+    const surfaceBg = palette.surface[mode];
+    const primaryText = palette.text.primary[mode];
+    const secondaryText = palette.text.secondary[mode];
+    const dividerColor = palette.border[mode];
+    const outlineBorder = palette.borderOutline[mode];
+    const highlightBg = isDark ? palette.primary.dark : palette.primary.default;
+    const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
 
     const handlePressPrimaryStudy = () => {
         if (dueToday === 0) {
@@ -99,134 +101,147 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onDel
 
     return (
         <>
-            <View className="bg-white dark:bg-gray-900 rounded-xl mb-4 border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <View
+                style={{
+                    backgroundColor: surfaceBg,
+                    shadowColor: "#000",
+                    shadowOpacity: isDark ? 0.28 : 0.18,
+                    shadowRadius: 12,
+                    shadowOffset: { width: 0, height: 5 },
+                    elevation: 4
+                }}
+                className="rounded-xl mb-3.5 overflow-hidden"
+            >
                 <TouchableOpacity
-                    activeOpacity={0.7}
+                    activeOpacity={0.75}
                     onPress={() => setIsOpen(!isOpen)}
                     onLongPress={handleLongPress}
                     delayLongPress={400}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: isOpen }}
                     accessibilityHint={t("deck_card.a11y_delete_hint")}
-                    className="p-5 bg-white dark:bg-gray-900"
+                    className="px-4 py-4 flex-row justify-between items-center"
                 >
-                    <View className="flex-row justify-between items-center">
-                        <Text className="text-gray-800 dark:text-gray-100 text-lg font-bold flex-1 pr-3" numberOfLines={1}>
-                            {deck.title}
+                    <Text
+                        style={{ color: primaryText }}
+                        className="text-base font-normal flex-1 pr-3"
+                        numberOfLines={1}
+                    >
+                        {deck.title}
+                    </Text>
+
+                    <View className="flex-row items-center gap-4">
+                        <Text
+                            style={{ color: palette.cardState.new.num[mode] }}
+                            className="text-sm font-medium min-w-[14px] text-center"
+                        >
+                            {newCount}
+                        </Text>
+                        <Text
+                            style={{ color: palette.cardState.learning.num[mode] }}
+                            className="text-sm font-medium min-w-[14px] text-center"
+                        >
+                            {learningCount}
+                        </Text>
+                        <Text
+                            style={{ color: palette.cardState.review.num[mode] }}
+                            className="text-sm font-medium min-w-[14px] text-center"
+                        >
+                            {reviewCount}
                         </Text>
                         <Ionicons
                             name={isOpen ? "chevron-up" : "chevron-down"}
-                            size={20}
-                            color={isDark ? "#B4ACBE" : "#8E8496"}
+                            size={16}
+                            color={primaryText}
                         />
-                    </View>
-
-                    <View className="flex-row gap-2.5 mt-4">
-                        {stateItems.map((item) => (
-                            <View
-                                key={item.id}
-                                style={{
-                                    backgroundColor: item.colors.bg[mode],
-                                    borderColor: item.colors.border[mode],
-                                    borderWidth: 1
-                                }}
-                                className="flex-1 flex-row rounded-lg overflow-hidden"
-                            >
-                                <View style={{ width: 3.5, backgroundColor: item.colors.accent[mode] }} />
-                                <View className="flex-1 py-2 pl-2.5 pr-2">
-                                    <Text
-                                        style={{ color: item.colors.num[mode] }}
-                                        className="text-base font-bold"
-                                    >
-                                        {item.count}
-                                    </Text>
-                                    <Text
-                                        numberOfLines={1}
-                                        style={{ color: item.colors.label[mode] }}
-                                        className="text-xs font-medium mt-0.5"
-                                    >
-                                        {item.label}
-                                    </Text>
-                                </View>
-                            </View>
-                        ))}
                     </View>
                 </TouchableOpacity>
 
                 {isOpen && (
-                    <View className="px-5 pb-5 pt-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-                        <View className="mb-5">
+                    <View className="px-4 pb-4">
+                        <View style={{ height: 1, backgroundColor: dividerColor }} className="mb-3" />
+
+                        <View className="mb-4 gap-2">
                             <View className="flex-row justify-between items-center">
-                                <Text className="text-base text-gray-500 dark:text-gray-400">
+                                <Text style={{ color: secondaryText }} className="text-sm">
                                     {t("deck_card.due_today")}
                                 </Text>
-                                <Text className="text-base font-bold text-gray-800 dark:text-gray-100">
+                                <Text style={{ color: primaryText }} className="text-sm font-medium">
                                     {dueToday}
                                 </Text>
                             </View>
-                            <View className="flex-row justify-between items-center mt-4">
-                                <Text className="text-base text-gray-500 dark:text-gray-400">
+                            <View className="flex-row justify-between items-center">
+                                <Text style={{ color: secondaryText }} className="text-sm">
                                     {t("deck_card.studied_today")}
                                 </Text>
-                                <Text className="text-base font-bold text-gray-800 dark:text-gray-100">
+                                <Text style={{ color: primaryText }} className="text-sm font-medium">
                                     {studiedToday}
                                 </Text>
                             </View>
-                            <View className="flex-row justify-between items-center mt-4">
-                                <Text className="text-base text-gray-500 dark:text-gray-400">
+                            <View className="flex-row justify-between items-center">
+                                <Text style={{ color: secondaryText }} className="text-sm">
                                     {t("deck_card.estimated_time")}
                                 </Text>
-                                <Text className="text-base font-bold text-gray-800 dark:text-gray-100">
+                                <Text style={{ color: primaryText }} className="text-sm font-medium">
                                     {estimatedTimeText}
                                 </Text>
                             </View>
                         </View>
 
-                        <View className="flex-row gap-2">
+                        <View className="flex-row gap-2.5">
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 onPress={handlePressPrimaryStudy}
                                 accessibilityRole="button"
-                                className="flex-1 bg-primary-800 py-3.5 px-2 rounded-xl items-center justify-center flex-row gap-1.5"
+                                style={{ backgroundColor: highlightBg }}
+                                className="flex-1 py-2.5 px-3 rounded-lg items-center justify-center flex-row gap-1.5"
                             >
                                 <Ionicons
                                     name={dueToday > 0 ? "play" : "sparkles-outline"}
-                                    size={15}
-                                    color="white"
+                                    size={14}
+                                    color={highlightInk}
                                 />
                                 <Text
-                                    style={{ flexShrink: 0 }}
-                                    className="text-white font-bold text-sm text-center"
+                                    style={{ color: highlightInk, flexShrink: 0 }}
+                                    className="font-medium text-sm text-center"
                                 >
                                     {t("deck_card.study")}
                                 </Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
-                                activeOpacity={0.85}
+                                activeOpacity={0.8}
                                 onPress={() => router.push({ pathname: "/edit-deck", params: { deckId: deck.id } })}
                                 accessibilityRole="button"
-                                className="flex-1 bg-gray-100 dark:bg-gray-800 py-3.5 px-2 rounded-xl items-center justify-center flex-row gap-1.5 border border-gray-200 dark:border-gray-700"
+                                style={{
+                                    borderColor: outlineBorder,
+                                    borderWidth: 1
+                                }}
+                                className="flex-1 py-2.5 px-3 rounded-lg items-center justify-center flex-row gap-1.5 bg-transparent"
                             >
-                                <Ionicons name="create-outline" size={15} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                <Ionicons name="pencil-outline" size={14} color={primaryText} />
                                 <Text
-                                    style={{ flexShrink: 0 }}
-                                    className="text-gray-700 dark:text-gray-200 font-bold text-sm text-center"
+                                    style={{ color: primaryText, flexShrink: 0 }}
+                                    className="font-normal text-sm text-center"
                                 >
                                     {t("deck_card.edit")}
                                 </Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
-                                activeOpacity={0.85}
+                                activeOpacity={0.8}
                                 onPress={() => router.push({ pathname: "/deck-options", params: { deckId: deck.id } })}
                                 accessibilityRole="button"
-                                className="flex-1 bg-gray-100 dark:bg-gray-800 py-3.5 px-2 rounded-xl items-center justify-center flex-row gap-1.5 border border-gray-200 dark:border-gray-700"
+                                style={{
+                                    borderColor: outlineBorder,
+                                    borderWidth: 1
+                                }}
+                                className="flex-1 py-2.5 px-3 rounded-lg items-center justify-center flex-row gap-1.5 bg-transparent"
                             >
-                                <Ionicons name="settings-outline" size={15} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                <Ionicons name="settings-outline" size={14} color={primaryText} />
                                 <Text
-                                    style={{ flexShrink: 0 }}
-                                    className="text-gray-700 dark:text-gray-200 font-bold text-sm text-center"
+                                    style={{ color: primaryText, flexShrink: 0 }}
+                                    className="font-normal text-sm text-center"
                                 >
                                     {t("deck_card.options")}
                                 </Text>
