@@ -252,6 +252,7 @@
     "days_streak": "{count}日連続学習",
     "day_streak": "{count}日連続学習",
     "daily_progress_bar": "今日の学習進捗",
+    "today_goal_progress": "今日 {done}/{total}",
     "open_tutorial": "アプリガイドを開く"
   },
   "deck_card": {

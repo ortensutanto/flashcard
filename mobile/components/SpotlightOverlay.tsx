@@ -17,7 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Canvas, FillType, Path, Skia } from "@shopify/react-native-skia";
+import Svg, { Path, Rect } from "react-native-svg";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { SupportedLanguage } from "../db/helpers/i18n";
 import { controlTokens } from "../constants/theme";
@@ -347,23 +347,19 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
         stepRadius >= 999 ? Math.min(cutWidth, cutHeight) / 2 : stepRadius
     );
 
-    const dimPath = Skia.Path.Make();
-    dimPath.addRect(Skia.XYWHRect(0, 0, stageWidth, stageHeight));
-    if (hasValidCutout) {
-        dimPath.addRRect(
-            Skia.RRectXY(
-                Skia.XYWHRect(cutLeft, cutTop, cutWidth, cutHeight),
-                cutRadius,
-                cutRadius
-            )
-        );
-    }
-    dimPath.setFillType(FillType.EvenOdd);
+    const safeStageW = Math.max(1, stageWidth);
+    const safeStageH = Math.max(1, stageHeight);
+    const clampedRadius = Math.max(0, Math.min(cutRadius, cutWidth / 2, cutHeight / 2));
 
-    const ringPath = hasValidCutout ? Skia.Path.Make() : null;
-    ringPath?.addRRect(
-        Skia.RRectXY(Skia.XYWHRect(cutLeft, cutTop, cutWidth, cutHeight), cutRadius, cutRadius)
-    );
+    let dimPathD = `M 0 0 H ${safeStageW} V ${safeStageH} H 0 Z`;
+    if (hasValidCutout) {
+        const x = cutLeft;
+        const y = cutTop;
+        const w = cutWidth;
+        const h = cutHeight;
+        const r = clampedRadius;
+        dimPathD += ` M ${x + r} ${y} H ${x + w - r} A ${r} ${r} 0 0 1 ${x + w} ${y + r} V ${y + h - r} A ${r} ${r} 0 0 1 ${x + w - r} ${y + h} H ${x + r} A ${r} ${r} 0 0 1 ${x} ${y + h - r} V ${y + r} A ${r} ${r} 0 0 1 ${x + r} ${y} Z`;
+    }
 
     return (
         <View
@@ -387,17 +383,22 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                         frameFadeStyle
                     ]}
                 >
-                    <Canvas style={{ flex: 1 }}>
-                        <Path path={dimPath} color="rgba(0,0,0,0.65)" />
-                        {ringPath ? (
-                            <Path
-                                path={ringPath}
-                                color={tokens.highlight}
-                                style="stroke"
+                    <Svg width={safeStageW} height={safeStageH} style={{ flex: 1 }}>
+                        <Path d={dimPathD} fill="rgba(0,0,0,0.65)" fillRule="evenodd" />
+                        {hasValidCutout ? (
+                            <Rect
+                                x={cutLeft}
+                                y={cutTop}
+                                width={cutWidth}
+                                height={cutHeight}
+                                rx={clampedRadius}
+                                ry={clampedRadius}
+                                fill="none"
+                                stroke={tokens.highlight}
                                 strokeWidth={2}
                             />
                         ) : null}
-                    </Canvas>
+                    </Svg>
                 </Animated.View>
 
                 {hasValidCutout ? (

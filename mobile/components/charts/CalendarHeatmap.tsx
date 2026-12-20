@@ -146,7 +146,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                     <View
                         key={idx}
                         style={{ backgroundColor: color }}
-                        className="w-3 h-3 rounded-xs"
+                        className="w-3 h-3 rounded-sm"
                     />
                 ))}
                 <Text style={{ color: tokens.secondaryText }} className="text-[11px]">{t("stats.more")}</Text>

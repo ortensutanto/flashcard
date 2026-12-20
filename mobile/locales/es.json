@@ -252,6 +252,7 @@
     "days_streak": "Racha de {count} días",
     "day_streak": "Racha de {count} día",
     "daily_progress_bar": "Progreso Diario",
+    "today_goal_progress": "{done} de {total} Hoy",
     "open_tutorial": "Abrir guía de la aplicación"
   },
   "deck_card": {

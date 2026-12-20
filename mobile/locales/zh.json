@@ -252,6 +252,7 @@
     "days_streak": "连续学习 {count} 天",
     "day_streak": "连续学习 {count} 天",
     "daily_progress_bar": "今日学习进度",
+    "today_goal_progress": "今日 {done}/{total}",
     "open_tutorial": "打开应用指南"
   },
   "deck_card": {

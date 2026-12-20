@@ -91,7 +91,9 @@ export const DailyStreakProgressCard: React.FC<DailyStreakProgressCardProps> = (
                     style={{ color: secondaryTextColor }}
                     className="text-base mt-0.5"
                 >
-                    {todayReviewsCount} of {totalDue} {t("home.today_goal_suffix") === "home.today_goal_suffix" ? "Today" : t("home.today_goal_suffix")}
+                    {t("home.today_goal_progress")
+                        .replace("{done}", String(todayReviewsCount))
+                        .replace("{total}", String(totalDue))}
                 </Text>
             </View>
         </View>
