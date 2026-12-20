@@ -23,36 +23,36 @@ module.exports = {
         },
         colors: {
             canvas: {
-                DEFAULT: "#2C3A2F",
+                DEFAULT: "#E4DBC7",
                 dark: "#151A16"
             },
             gray: {
                 950: "#151A16"
             },
             surface: {
-                DEFAULT: "rgba(246, 240, 225, 0.05)",
+                DEFAULT: "rgba(23, 36, 27, 0.04)",
                 dark: "rgba(238, 231, 214, 0.035)",
-                elevated: "#364639",
+                elevated: "#FBF6EA",
                 "elevated-dark": "#1F201C",
-                subtle: "rgba(246, 240, 225, 0.08)",
+                subtle: "rgba(23, 36, 27, 0.07)",
                 "subtle-dark": "rgba(238, 231, 214, 0.06)"
             },
             border: {
-                DEFAULT: "rgba(246, 240, 225, 0.14)",
+                DEFAULT: "rgba(23, 36, 27, 0.14)",
                 dark: "rgba(238, 231, 214, 0.10)"
             },
             primary: {
-                50: "#EEF5EA",
-                100: "#D5E6C9",
-                200: "#C9DDBB",
-                300: "#B8D0AA",
-                400: "#A9C29A",
-                500: "#8FAD80",
-                600: "#729164",
-                700: "#58734C",
-                800: "#A9C29A",
-                900: "#2C3A2F",
-                950: "#151A16"
+                50: "#EEF3EA",
+                100: "#DCE5D0",
+                200: "#C9D8BF",
+                300: "#AFC29D",
+                400: "#87A277",
+                500: "#6F8F66",
+                600: "#56724A",
+                700: "#48613F",
+                800: "#3E5A3A",
+                900: "#203026",
+                950: "#17241B"
             },
             navy: {
                 DEFAULT: "#313D5A",

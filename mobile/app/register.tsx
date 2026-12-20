@@ -6,51 +6,60 @@ import {
     TouchableOpacity,
     ScrollView,
     ActivityIndicator,
-    Alert
+    Alert,
+    KeyboardAvoidingView,
+    Platform
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { useColorScheme } from "nativewind";
+import { palette, controlTokens } from "../constants/theme";
+
+type Field = "displayName" | "email" | "password" | "confirmPassword";
 
 export default function RegisterScreen() {
     const router = useRouter();
     const { register, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
+    const canvasBg = palette.canvas[mode];
 
     const [displayName, setDisplayName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
+    const [focusedField, setFocusedField] = useState<Field | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
     const handleRegister = async () => {
         if (!displayName.trim()) {
-            Alert.alert(t("auth.error_required_title"), t("auth.error_name_required"));
+            setFormError(t("auth.error_name_required"));
             return;
         }
         if (!email.trim() || !email.includes("@")) {
-            Alert.alert(t("auth.error_required_title"), t("auth.error_email_required"));
+            setFormError(t("auth.error_email_required"));
             return;
         }
         if (!password || password.length < 6) {
-            Alert.alert(t("auth.error_required_title"), t("auth.error_password_short"));
+            setFormError(t("auth.error_password_short"));
             return;
         }
         if (password !== confirmPassword) {
-            Alert.alert(t("auth.error_required_title"), t("auth.error_password_mismatch"));
+            setFormError(t("auth.error_password_mismatch"));
             return;
         }
 
+        setFormError(null);
         setSubmitting(true);
         try {
             await register(displayName.trim(), email.trim(), password);
-            Alert.alert(t("auth.success_register_title"), t("auth.success_register_msg"), [
-                { text: "OK", onPress: () => router.replace("/") }
-            ]);
+            router.replace("/");
         } catch (e: any) {
             Alert.alert(t("auth.register_failed_title"), e.message || "Failed to create account.");
         } finally {
@@ -58,114 +67,228 @@ export default function RegisterScreen() {
         }
     };
 
+    const fieldStyle = (field: Field) => ({
+        backgroundColor:
+            focusedField === field ? tokens.controlFillSelected : tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    });
+
+    const focusProps = (field: Field) => ({
+        onFocus: () => setFocusedField(field),
+        onBlur: () => setFocusedField(null)
+    });
+
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
-            <Stack.Screen
-                options={{
-                    title: t("register.title"),
-                    headerShadowVisible: false
-                }}
-            />
+        <SafeAreaView
+            style={{ flex: 1, backgroundColor: canvasBg }}
+            edges={["top", "bottom", "left", "right"]}
+        >
+            <Stack.Screen options={{ headerShown: false }} />
 
-            <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
-                <View className="mb-8">
-                    <Text className="text-gray-900 dark:text-white text-3xl font-bold text-center">
-                        {t("register.heading")}
-                    </Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-sm font-semibold text-center mt-1">
-                        {t("register.subheading")}
-                    </Text>
-                </View>
-
-                <View className="mb-6">
-                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
-                        {t("register.display_name")}
-                    </Text>
-                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center mb-5">
-                        <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
-                            value={displayName}
-                            onChangeText={setDisplayName}
-                            placeholder={t("register.display_name_placeholder")}
-                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
-                        />
-                    </View>
-
-                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
-                        {t("register.email")}
-                    </Text>
-                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center mb-5">
-                        <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
-                            value={email}
-                            onChangeText={setEmail}
-                            placeholder={t("register.email_placeholder")}
-                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
-                            keyboardType="email-address"
-                            autoCapitalize="none"
-                        />
-                    </View>
-
-                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
-                        {t("register.password")}
-                    </Text>
-                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center mb-5">
-                        <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
-                            value={password}
-                            onChangeText={setPassword}
-                            placeholder={t("register.password_placeholder")}
-                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
-                            secureTextEntry={!showPassword}
-                        />
-                        <TouchableOpacity hitSlop={8} onPress={() => setShowPassword(!showPassword)}>
-                            <MaterialIcons
-                                name={showPassword ? "visibility-off" : "visibility"}
-                                size={20}
-                                color="#8E8496"
-                            />
-                        </TouchableOpacity>
-                    </View>
-
-                    <Text className="text-primary-800 dark:text-primary-400 text-base font-bold mb-2">
-                        {t("register.confirm_password")}
-                    </Text>
-                    <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3.5 flex-row items-center">
-                        <TextInput
-                            className="flex-1 text-base text-gray-900 dark:text-white p-0"
-                            value={confirmPassword}
-                            onChangeText={setConfirmPassword}
-                            placeholder={t("register.confirm_password_placeholder")}
-                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
-                            secureTextEntry={!showPassword}
-                        />
-                    </View>
-                </View>
-
-                <TouchableOpacity
-                    onPress={handleRegister}
-                    disabled={submitting}
-                    activeOpacity={0.85}
-                    className="bg-primary-800 py-4 rounded-xl items-center justify-center mb-6"
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === "ios" ? "padding" : undefined}
+            >
+                <ScrollView
+                    className="flex-1"
+                    contentContainerStyle={{ paddingBottom: 24 }}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
                 >
-                    {submitting ? (
-                        <ActivityIndicator color="white" />
-                    ) : (
-                        <Text className="text-white font-bold text-base">{t("register.submit_button")}</Text>
-                    )}
-                </TouchableOpacity>
+                    <View className="px-6">
+                        <TouchableOpacity
+                            onPress={() => router.back()}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("auth.back")}
+                            className="-ml-2.5 mt-1 mb-6 h-11 w-11 items-center justify-center"
+                        >
+                            <MaterialIcons name="arrow-back" size={24} color={tokens.primaryText} />
+                        </TouchableOpacity>
 
-                <View className="flex-row justify-center items-center gap-1.5 pb-10">
-                    <Text className="text-gray-500 dark:text-gray-400 text-sm font-semibold">
-                        {t("register.already_have_account")}
-                    </Text>
-                    <TouchableOpacity onPress={() => router.replace("/login" as any)}>
-                        <Text className="text-primary-800 dark:text-primary-400 font-bold text-sm">
-                            {t("register.sign_in_link")}
+                        <Text style={{ color: tokens.title }} className="text-[26px] font-bold">
+                            {t("register.heading")}
                         </Text>
-                    </TouchableOpacity>
-                </View>
-            </ScrollView>
+                        <Text
+                            style={{ color: tokens.secondaryText }}
+                            className="text-[15px] leading-[21px] mt-2 mb-8"
+                        >
+                            {t("register.subheading")}
+                        </Text>
+
+                        <Text
+                            style={{ color: tokens.secondaryText }}
+                            className="text-[13px] font-medium mb-2"
+                        >
+                            {t("register.display_name")}
+                        </Text>
+                        <View style={fieldStyle("displayName")} className="min-h-[52px] px-4 flex-row items-center mb-4">
+                            <TextInput
+                                style={{ color: tokens.primaryText }}
+                                className="flex-1 text-[17px] p-0"
+                                value={displayName}
+                                onChangeText={(value) => {
+                                    setDisplayName(value);
+                                    if (formError) setFormError(null);
+                                }}
+                                {...focusProps("displayName")}
+                                placeholder={t("register.display_name_placeholder")}
+                                placeholderTextColor={tokens.secondaryText}
+                                selectionColor={tokens.highlight}
+                                autoComplete="name"
+                                accessibilityLabel={t("register.display_name")}
+                            />
+                        </View>
+
+                        <Text
+                            style={{ color: tokens.secondaryText }}
+                            className="text-[13px] font-medium mb-2"
+                        >
+                            {t("register.email")}
+                        </Text>
+                        <View style={fieldStyle("email")} className="min-h-[52px] px-4 flex-row items-center mb-4">
+                            <TextInput
+                                style={{ color: tokens.primaryText }}
+                                className="flex-1 text-[17px] p-0"
+                                value={email}
+                                onChangeText={(value) => {
+                                    setEmail(value);
+                                    if (formError) setFormError(null);
+                                }}
+                                {...focusProps("email")}
+                                placeholder={t("register.email_placeholder")}
+                                placeholderTextColor={tokens.secondaryText}
+                                selectionColor={tokens.highlight}
+                                keyboardType="email-address"
+                                autoCapitalize="none"
+                                autoComplete="email"
+                                textContentType="emailAddress"
+                                accessibilityLabel={t("register.email")}
+                            />
+                        </View>
+
+                        <Text
+                            style={{ color: tokens.secondaryText }}
+                            className="text-[13px] font-medium mb-2"
+                        >
+                            {t("register.password")}
+                        </Text>
+                        <View style={fieldStyle("password")} className="min-h-[52px] pl-4 pr-1 flex-row items-center mb-4">
+                            <TextInput
+                                style={{ color: tokens.primaryText }}
+                                className="flex-1 text-[17px] p-0"
+                                value={password}
+                                onChangeText={(value) => {
+                                    setPassword(value);
+                                    if (formError) setFormError(null);
+                                }}
+                                {...focusProps("password")}
+                                placeholder={t("register.password_placeholder")}
+                                placeholderTextColor={tokens.secondaryText}
+                                selectionColor={tokens.highlight}
+                                secureTextEntry={!showPassword}
+                                autoComplete="new-password"
+                                textContentType="newPassword"
+                                accessibilityLabel={t("register.password")}
+                            />
+                            <TouchableOpacity
+                                hitSlop={8}
+                                onPress={() => setShowPassword(!showPassword)}
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                    showPassword ? t("auth.hide_password") : t("auth.show_password")
+                                }
+                                className="h-11 w-11 items-center justify-center"
+                            >
+                                <MaterialIcons
+                                    name={showPassword ? "visibility-off" : "visibility"}
+                                    size={20}
+                                    color={tokens.secondaryText}
+                                />
+                            </TouchableOpacity>
+                        </View>
+
+                        <Text
+                            style={{ color: tokens.secondaryText }}
+                            className="text-[13px] font-medium mb-2"
+                        >
+                            {t("register.confirm_password")}
+                        </Text>
+                        <View style={fieldStyle("confirmPassword")} className="min-h-[52px] pl-4 pr-1 flex-row items-center mb-4">
+                            <TextInput
+                                style={{ color: tokens.primaryText }}
+                                className="flex-1 text-[17px] p-0"
+                                value={confirmPassword}
+                                onChangeText={(value) => {
+                                    setConfirmPassword(value);
+                                    if (formError) setFormError(null);
+                                }}
+                                {...focusProps("confirmPassword")}
+                                placeholder={t("register.confirm_password_placeholder")}
+                                placeholderTextColor={tokens.secondaryText}
+                                selectionColor={tokens.highlight}
+                                secureTextEntry={!showPassword}
+                                autoComplete="new-password"
+                                textContentType="newPassword"
+                                accessibilityLabel={t("register.confirm_password")}
+                            />
+                        </View>
+
+                        {formError ? (
+                            <View
+                                accessibilityLiveRegion="polite"
+                                style={{
+                                    backgroundColor: tokens.controlFillRaise,
+                                    borderRadius: tokens.controlRadius,
+                                    ...tokens.controlShadow.chip
+                                }}
+                                className="mb-4 p-3 flex-row items-center gap-2"
+                            >
+                                <MaterialIcons name="error-outline" size={18} color={palette.rating.again[mode]} />
+                                <Text style={{ color: tokens.primaryText }} className="text-[13px] leading-[18px] flex-1">
+                                    {formError}
+                                </Text>
+                            </View>
+                        ) : null}
+
+                        <TouchableOpacity
+                            onPress={handleRegister}
+                            disabled={submitting}
+                            activeOpacity={0.85}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: submitting }}
+                            style={{
+                                backgroundColor: tokens.highlight,
+                                borderRadius: tokens.controlRadius
+                            }}
+                            className="min-h-[52px] items-center justify-center mt-4 mb-8"
+                        >
+                            {submitting ? (
+                                <ActivityIndicator color={tokens.highlightInk} />
+                            ) : (
+                                <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
+                                    {t("register.submit_button")}
+                                </Text>
+                            )}
+                        </TouchableOpacity>
+
+                        <View className="flex-row justify-center items-center gap-1.5 pb-10">
+                            <Text style={{ color: tokens.secondaryText }} className="text-[15px]">
+                                {t("register.already_have_account")}
+                            </Text>
+                            <TouchableOpacity
+                                onPress={() => router.replace("/login" as any)}
+                                accessibilityRole="link"
+                                hitSlop={12}
+                            >
+                                <Text style={{ color: tokens.title }} className="text-[15px] font-bold">
+                                    {t("register.sign_in_link")}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }

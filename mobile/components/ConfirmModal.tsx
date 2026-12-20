@@ -39,7 +39,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
     const controlRadius = palette.control.radius;
     const primaryText = palette.text.primary[mode];
     const secondaryText = palette.text.secondary[mode];
-    const titleColor = palette.primary.brightDark;
+    const titleColor = isDark ? palette.primary.brightDark : palette.primary.bright;
     const dangerColor = palette.danger[mode];
 
     if (!visible) {

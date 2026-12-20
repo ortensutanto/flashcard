@@ -93,7 +93,7 @@ export default function EditDeckScreen() {
     const hairline = palette.border[mode];
     const dangerColor = palette.danger[mode];
     // Deck names and screen titles share the client-pinned C9DDBB.
-    const deckTitleColor = palette.primary.brightDark;
+    const deckTitleColor = isDark ? palette.primary.brightDark : palette.primary.bright;
     const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
     const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
 

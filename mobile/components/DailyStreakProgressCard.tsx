@@ -40,7 +40,7 @@ export const DailyStreakProgressCard: React.FC<DailyStreakProgressCardProps> = (
         ? t("home.day_streak").replace("{count}", "").trim()
         : t("home.days_streak").replace("{count}", "").trim();
 
-    const trackColor = isDark ? "rgba(238, 231, 214, 0.08)" : "rgba(246, 240, 225, 0.14)";
+    const trackColor = palette.border[mode];
     const ringColor = palette.accent[mode];
     const primaryTextColor = palette.text.primary[mode];
     const secondaryTextColor = palette.text.secondary[mode];

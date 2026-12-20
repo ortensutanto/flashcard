@@ -1,23 +1,24 @@
 export const palette = {
 
     canvas: {
-        light: "#2C3A2F",
+        // Daylight Reading Room: warm flax paper, not white.
+        light: "#E4DBC7",
         dark: "#151A16"
     },
     surface: {
-        light: "rgba(246, 240, 225, 0.05)",
+        light: "rgba(23, 36, 27, 0.04)",
         dark: "rgba(238, 231, 214, 0.035)"
     },
     surfaceElevated: {
-        light: "#364639",
+        light: "#FBF6EA",
         dark: "#1F201C"
     },
     surfaceActive: {
-        light: "rgba(246, 240, 225, 0.14)",
+        light: "rgba(23, 36, 27, 0.10)",
         dark: "rgba(238, 231, 214, 0.12)"
     },
     surfaceSubtle: {
-        light: "rgba(246, 240, 225, 0.08)",
+        light: "rgba(23, 36, 27, 0.07)",
         dark: "rgba(238, 231, 214, 0.06)"
     },
 
@@ -31,31 +32,31 @@ export const palette = {
         // Figma's 5 unit radius: deck rows, tag chips, and the plus menu.
         radius: 5,
         fill: {
-            light: "#313F34",
+            light: "#F4EEDC",
             dark: "#1B201C"
         },
         // A control sitting on top of another control (deck's Edit / Options).
         fillRaise: {
-            light: "#364439",
+            light: "#FBF6EA",
             dark: "#212622"
         },
         // Selected tag chip: the accent tint, pre-composited the same way.
         fillSelected: {
-            light: "#425243",
+            light: "#DCE5D0",
             dark: "#2A3228"
         },
         shadow: {
             light: {
                 card: {
-                    shadowColor: "#000",
-                    shadowOpacity: 0.24,
+                    shadowColor: "#2A2A20",
+                    shadowOpacity: 0.18,
                     shadowRadius: 14,
                     shadowOffset: { width: 0, height: 6 },
                     elevation: 5
                 },
                 chip: {
-                    shadowColor: "#000",
-                    shadowOpacity: 0.2,
+                    shadowColor: "#2A2A20",
+                    shadowOpacity: 0.14,
                     shadowRadius: 9,
                     shadowOffset: { width: 0, height: 3 },
                     elevation: 3
@@ -80,50 +81,51 @@ export const palette = {
         }
     },
     border: {
-        light: "rgba(246, 240, 225, 0.14)",
+        light: "rgba(23, 36, 27, 0.14)",
         dark: "rgba(238, 231, 214, 0.10)"
     },
     borderOutline: {
-        light: "rgba(246, 240, 225, 0.50)",
+        light: "rgba(23, 36, 27, 0.45)",
         dark: "rgba(238, 231, 214, 0.45)"
     },
 
     text: {
         primary: {
-            light: "#F6F0E1",
+            light: "#203026",
             dark: "#EEE7D6"
         },
         emphasis: {
-            light: "#FAF6EC",
+            light: "#17241B",
             dark: "#F6F0E1"
         },
         secondary: {
-            light: "#CEC6B4",
+            light: "#475242",
             dark: "#BCB4A1"
         },
         muted: {
-            light: "#A39E8F",
+            light: "#5C6354",
             dark: "#8F8A7B"
         }
     },
 
     primary: {
-        default: "#B8D0AA",
+        // Deep sage for the paper theme; the pale sage stays on the night theme.
+        default: "#56724A",
         dark: "#A9C29A",
-        bright: "#D5E6C9",
+        bright: "#3E5A3A",
         brightDark: "#C9DDBB",
-        ink: "#2C3A2F",
+        ink: "#FBF6EA",
         inkDark: "#151A16",
-        soft: "rgba(184, 208, 170, 0.16)",
+        soft: "rgba(86, 114, 74, 0.14)",
         softDark: "rgba(169, 194, 154, 0.14)"
     },
 
     accent: {
-        light: "#D5E6C9",
+        light: "#56724A",
         dark: "#C9DDBB"
     },
     accentSoft: {
-        light: "rgba(213, 230, 201, 0.16)",
+        light: "rgba(86, 114, 74, 0.14)",
         dark: "rgba(201, 221, 187, 0.14)"
     },
 
@@ -140,14 +142,14 @@ teal: {
         dark: "#3A3438"
     },
     green: {
-        light: "#4E7D5F",
+        light: "#3E6547",
         dark: "#9CC9AA"
     },
 
-    // Solid "Good" grade fill. It carries a white label at 700 weight, so the
-    // dark value steps down from the palette green to keep that label legible.
+    // Solid "Good" grade fill. It carries a light label at 700 weight; both
+    // values stay dark enough for that label, regardless of theme.
     gradeGood: {
-        light: "#4E7D5F",
+        light: "#3E6547",
         dark: "#3E6B50"
     },
 
@@ -155,67 +157,68 @@ teal: {
     // accent. Reading volume, so the empty cell must stay quieter than the card
     // and the top tier must be the palette's sage, not a second hue.
     heatmap: {
-        light: ["#3E4C3F", "#506552", "#687F61", "#8EA67F", "#B8D0AA"],
+        light: ["#E1D9C5", "#CBD6BC", "#AFC29D", "#87A277", "#56724A"],
         dark: ["#2A312B", "#3B503D", "#56745B", "#7FA07E", "#A9C29A"]
     },
 
     cardState: {
         new: {
-            bg: { light: "rgba(132, 184, 232, 0.12)", dark: "rgba(111, 168, 220, 0.10)" },
-            border: { light: "rgba(132, 184, 232, 0.25)", dark: "rgba(111, 168, 220, 0.22)" },
-            accent: { light: "#84B8E8", dark: "#6FA8DC" },
-            num: { light: "#84B8E8", dark: "#6FA8DC" },
-            label: { light: "#CEC6B4", dark: "#BCB4A1" }
+            bg: { light: "#E8EEF4", dark: "rgba(111, 168, 220, 0.10)" },
+            border: { light: "#C9D8E6", dark: "rgba(111, 168, 220, 0.22)" },
+            accent: { light: "#2F6FA8", dark: "#6FA8DC" },
+            num: { light: "#2F6FA8", dark: "#6FA8DC" },
+            label: { light: "#475242", dark: "#BCB4A1" }
         },
         learning: {
-            bg: { light: "rgba(236, 130, 130, 0.12)", dark: "rgba(224, 108, 108, 0.10)" },
-            border: { light: "rgba(236, 130, 130, 0.25)", dark: "rgba(224, 108, 108, 0.22)" },
-            accent: { light: "#EC8282", dark: "#E06C6C" },
-            num: { light: "#EC8282", dark: "#E06C6C" },
-            label: { light: "#CEC6B4", dark: "#BCB4A1" }
+            bg: { light: "#F4E7E3", dark: "rgba(224, 108, 108, 0.10)" },
+            border: { light: "#E3C9C3", dark: "rgba(224, 108, 108, 0.22)" },
+            accent: { light: "#B4463F", dark: "#E06C6C" },
+            num: { light: "#B4463F", dark: "#E06C6C" },
+            label: { light: "#475242", dark: "#BCB4A1" }
         },
         review: {
-            bg: { light: "rgba(184, 208, 170, 0.12)", dark: "rgba(169, 194, 154, 0.10)" },
-            border: { light: "rgba(184, 208, 170, 0.25)", dark: "rgba(169, 194, 154, 0.22)" },
-            accent: { light: "#B8D0AA", dark: "#A9C29A" },
-            num: { light: "#B8D0AA", dark: "#A9C29A" },
-            label: { light: "#CEC6B4", dark: "#BCB4A1" }
+            bg: { light: "#E6EDE1", dark: "rgba(169, 194, 154, 0.10)" },
+            border: { light: "#C9D8BF", dark: "rgba(169, 194, 154, 0.22)" },
+            accent: { light: "#3E6547", dark: "#A9C29A" },
+            num: { light: "#3E6547", dark: "#A9C29A" },
+            label: { light: "#475242", dark: "#BCB4A1" }
         }
     },
 
 maturity: {
-        new: { light: "#2563A6", dark: "#60A5FA" },
-        learning: { light: "#D63D62", dark: "#F47296" },
-        young: { light: "#2CA398", dark: "#6EE2D5" },
-        mature: { light: "#178076", dark: "#4AD4C5" }
+        new: { light: "#2F6FA8", dark: "#60A5FA" },
+        learning: { light: "#B4463F", dark: "#F47296" },
+        young: { light: "#2E7D72", dark: "#6EE2D5" },
+        mature: { light: "#245F58", dark: "#4AD4C5" }
     },
 
 success: {
-        light: "#4E7D5F",
+        light: "#3E6547",
         dark: "#9CC9AA"
     },
-    // Rating inks. The light theme sits on the forest fill, so the tonal red and
-    // amber step up to stay legible as text and as a data mark (>=4.5 / 3:1).
+    // Rating inks. On the day theme the warm paper takes deep, saturated reds
+    // and ambers; on the night theme the forest takes the lifted tones. Both
+    // are text/mark inks, never the solid grade fills.
     rating: {
         again: {
-            light: "#FCA5A5",
+            light: "#A4291E",
             dark: "#F87171"
         },
         hard: {
-            light: "#FDBA74",
+            light: "#9A4E0A",
             dark: "#FB923C"
         },
         good: {
-            light: "#9CC9AA",
+            light: "#3E6547",
             dark: "#9CC9AA"
         }
     },
     warning: {
-        light: "#ea580c",
+        light: "#9A4E0A",
         dark: "#fb923c"
     },
     danger: {
-        light: "#dc2626",
+        light: "#A4291E",
         dark: "#f87171"
     }
 } as const;
@@ -243,7 +246,7 @@ export const controlTokens = (isDark: boolean) => {
         hairline: palette.border[mode],
         danger: palette.danger[mode],
         warning: palette.warning[mode],
-        title: palette.primary.brightDark,
+        title: isDark ? palette.primary.brightDark : palette.primary.bright,
         highlight: isDark ? palette.primary.dark : palette.primary.default,
         highlightInk: isDark ? palette.primary.inkDark : palette.primary.ink
     };

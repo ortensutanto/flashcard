@@ -92,7 +92,7 @@ const CreateCardPage = () => {
     const dangerColor = palette.danger[mode];
     const warningColor = palette.warning[mode];
     // Deck and screen titles share the client-pinned C9DDBB.
-    const deckTitleColor = palette.primary.brightDark;
+    const deckTitleColor = isDark ? palette.primary.brightDark : palette.primary.bright;
     const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
     const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
     const { deckId, cardId, tutorial } = useLocalSearchParams<{ deckId: string; cardId: string; tutorial?: string }>();
@@ -2383,19 +2383,9 @@ return (
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F9FAFB' },
     backdrop: {
         ...StyleSheet.absoluteFillObject,
         backgroundColor: 'rgba(0,0,0,0.45)',
-    },
-    textInput: {
-        minHeight: 120,
-        backgroundColor: "#F3F4F6",
-        padding: 12,
-        borderRadius: 12,
-        width: "100%",
-        fontSize: 16,
-        color: "#1F2937",
     },
 });
 

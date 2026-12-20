@@ -83,11 +83,9 @@ export default function HomeScreen() {
     const controlFillRaise = palette.control.fillRaise[mode];
     const controlShadow = palette.control.shadow[mode];
     const controlRadius = palette.control.radius;
-    // Client-pinned deck name color (C9DDBB) in both themes.
-    const deckTitleColor = palette.primary.brightDark;
+    const deckTitleColor = isDark ? palette.primary.brightDark : palette.primary.bright;
     const surfaceActive = palette.surfaceActive[mode];
     const primaryText = palette.text.primary[mode];
-    const emphasisText = palette.text.emphasis[mode];
     const secondaryText = palette.text.secondary[mode];
     const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
     const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
@@ -721,21 +719,20 @@ export default function HomeScreen() {
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["top", "left", "right"]}>
             {activeTab === "home" ? (
-                <View className="px-6 pt-3 pb-1 flex-row justify-end items-center">
-                    <View ref={headerActionsRef} collapsable={false} className="flex-row items-center gap-2.5">
+                <View className="px-6 pt-5 pb-2 flex-row justify-end items-center">
+                    <View ref={headerActionsRef} collapsable={false} className="flex-row items-center gap-3">
                         <SyncButton />
                         <TouchableOpacity
                             activeOpacity={0.75}
                             onPress={() => setIsAppGuideVisible(true)}
                             accessibilityRole="button"
                             accessibilityLabel={t("home.open_tutorial")}
-                            style={{ backgroundColor: emphasisText }}
-                            className="w-7 h-7 rounded-full items-center justify-center"
+                            className="h-10 w-10 items-center justify-center"
                         >
                             <MaterialIcons
                                 name="info"
-                                size={17}
-                                color={canvasBg}
+                                size={32}
+                                color={palette.text.primary[mode]}
                             />
                         </TouchableOpacity>
                     </View>
@@ -1062,8 +1059,8 @@ export default function HomeScreen() {
                     height: 62,
                     borderRadius: 9999,
                     backgroundColor: controlFill,
-                    shadowColor: "#000",
-                    shadowOpacity: isDark ? 0.42 : 0.25,
+                    shadowColor: "#2A2A20",
+                    shadowOpacity: isDark ? 0.42 : 0.18,
                     shadowRadius: 16,
                     shadowOffset: { width: 0, height: 8 },
                     elevation: 10
@@ -1128,14 +1125,14 @@ export default function HomeScreen() {
                             width: 52,
                             height: 52,
                             backgroundColor: highlightColor,
-                            shadowColor: "#000",
-                            shadowOpacity: isDark ? 0.45 : 0.25,
+                            shadowColor: "#2A2A20",
+                            shadowOpacity: isDark ? 0.45 : 0.2,
                             shadowRadius: 8,
                             shadowOffset: { width: 0, height: 4 },
                             elevation: 8
                         }}
                     >
-                        <MaterialIcons name={isPlusMenuOpen ? "close" : "add"} size={28} color={emphasisText} />
+                        <MaterialIcons name={isPlusMenuOpen ? "close" : "add"} size={28} color={highlightInk} />
                     </TouchableOpacity>
                 </View>
 

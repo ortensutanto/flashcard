@@ -38,25 +38,25 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
             id: "again",
             label: t("stats.answer_again"),
             desc: t("fsrs_guide.rating_again_desc"),
-            fill: palette.danger.dark
+            fill: palette.danger[mode]
         },
         {
             id: "hard",
             label: t("stats.answer_hard"),
             desc: t("fsrs_guide.rating_hard_desc"),
-            fill: palette.warning.dark
+            fill: palette.warning[mode]
         },
         {
             id: "good",
             label: t("stats.answer_good"),
             desc: t("fsrs_guide.rating_good_desc"),
-            fill: palette.primary.dark
+            fill: isDark ? palette.primary.dark : palette.rating.good.light
         },
         {
             id: "easy",
             label: t("stats.answer_easy"),
             desc: t("fsrs_guide.rating_easy_desc"),
-            fill: palette.accent.dark
+            fill: palette.accent[mode]
         }
     ];
 
@@ -195,7 +195,7 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
                                             className="py-1.5 px-2 items-center justify-center"
                                         >
                                             <Text
-                                                style={{ color: palette.primary.inkDark }}
+                                                style={{ color: tokens.highlightInk }}
                                                 className="font-medium text-xs"
                                                 numberOfLines={1}
                                             >

@@ -3,6 +3,7 @@ import "../global.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Platform, Text, TouchableOpacity, View } from "react-native";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { SQLiteProvider } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import * as SplashScreen from "expo-splash-screen";
@@ -12,7 +13,7 @@ import { AppSettingsProvider, useAppSettings } from "@/db/helpers/app-settings-c
 import { getDefaultSystemLanguage, translate } from "@/db/helpers/i18n";
 import { SyncProvider } from "@/hooks/useSync";
 import { initNotificationHandler, reconcileDailyReminder } from "@/services/notifications";
-import { palette } from "@/constants/theme";
+import { palette, controlTokens } from "@/constants/theme";
 
 if (Platform.OS === "web" && typeof window !== "undefined") {
     Alert.alert = (title, message, buttons) => {
@@ -58,18 +59,22 @@ function RootStack() {
     const isDark = colorScheme === "dark";
 
     return (
-        <Stack
-            screenOptions={{
-                headerShadowVisible: false,
-                headerStyle: {
-                    backgroundColor: isDark ? palette.canvas.dark : palette.canvas.light
-                },
-                headerTintColor: isDark ? palette.text.primary.dark : palette.text.primary.light,
-                contentStyle: {
-                    backgroundColor: isDark ? palette.canvas.dark : palette.canvas.light
-                }
-            }}
-        >
+        <>
+            <StatusBar style={isDark ? "light" : "dark"} />
+            <Stack
+                screenOptions={{
+                    headerShadowVisible: false,
+                    headerStyle: {
+                        backgroundColor: isDark ? palette.canvas.dark : palette.canvas.light
+                    },
+                    headerTintColor: isDark
+                        ? palette.text.primary.dark
+                        : palette.text.primary.light,
+                    contentStyle: {
+                        backgroundColor: isDark ? palette.canvas.dark : palette.canvas.light
+                    }
+                }}
+            >
             <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen name="create-card" options={{ title: t("create_card.create_title") }} />
             <Stack.Screen name="review" options={{ title: t("review.title") }} />
@@ -80,6 +85,7 @@ function RootStack() {
             <Stack.Screen name="shared-decks/[id]" options={{ title: t("shared_decks.title") }} />
             <Stack.Screen name="shared-decks/upload" options={{ title: t("shared_decks.upload_title") }} />
         </Stack>
+        </>
     );
 }
 
@@ -114,6 +120,9 @@ function RootContent() {
 function DatabaseErrorScreen({ error, onRetry }: { error: Error; onRetry: () => void }) {
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
+    const canvasBg = palette.canvas[mode];
     const lang = getDefaultSystemLanguage();
 
     const msg = error.message || "";
@@ -129,19 +138,41 @@ function DatabaseErrorScreen({ error, onRetry }: { error: Error; onRetry: () => 
     const reloadLabel = translate("db_error.reload", lang);
 
     return (
-        <View className="flex-1 bg-gray-50 dark:bg-gray-950 justify-center items-center px-6">
-            <View className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
-                <View className="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center mb-4">
+        <View
+            style={{ flex: 1, backgroundColor: canvasBg }}
+            className="justify-center items-center px-6"
+        >
+            <View
+                style={{
+                    width: "100%",
+                    maxWidth: 380,
+                    backgroundColor: tokens.controlFill,
+                    borderRadius: tokens.controlRadius,
+                    ...tokens.controlShadow.card
+                }}
+                className="p-6"
+            >
+                <View
+                    style={{
+                        backgroundColor: tokens.controlFillRaise,
+                        borderRadius: tokens.controlRadius,
+                        ...tokens.controlShadow.chip
+                    }}
+                    className="w-11 h-11 items-center justify-center mb-4"
+                >
                     <MaterialIcons
                         name={isOpfsLock ? "layers" : "error-outline"}
-                        size={24}
-                        color={isDark ? "#B7A8C6" : "#5F4F73"}
+                        size={22}
+                        color={tokens.highlight}
                     />
                 </View>
-                <Text className="text-xl font-bold text-gray-900 dark:text-gray-100">
+                <Text style={{ color: tokens.emphasisText }} className="text-[20px] font-bold">
                     {title}
                 </Text>
-                <Text className="text-sm text-gray-600 dark:text-gray-300 mt-2 leading-5">
+                <Text
+                    style={{ color: tokens.secondaryText }}
+                    className="text-[15px] leading-[21px] mt-2"
+                >
                     {description}
                 </Text>
                 <TouchableOpacity
@@ -149,10 +180,16 @@ function DatabaseErrorScreen({ error, onRetry }: { error: Error; onRetry: () => 
                     onPress={onRetry}
                     accessibilityRole="button"
                     accessibilityLabel={reloadLabel}
-                    className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl items-center justify-center mt-6 flex-row gap-2"
+                    style={{
+                        backgroundColor: tokens.highlight,
+                        borderRadius: tokens.controlRadius
+                    }}
+                    className="min-h-[48px] items-center justify-center mt-6 flex-row gap-2"
                 >
-                    <MaterialIcons name="refresh" size={18} color="#ffffff" />
-                    <Text className="text-white font-bold text-sm">{reloadLabel}</Text>
+                    <MaterialIcons name="refresh" size={18} color={tokens.highlightInk} />
+                    <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
+                        {reloadLabel}
+                    </Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -166,89 +203,20 @@ const WEB_HOVER_CSS = `
 button:not(:disabled),
 a[href] {
     cursor: pointer;
-    transition-property: background-color, border-color, color, opacity, box-shadow !important;
+    transition-property: filter, opacity, box-shadow !important;
     transition-duration: 140ms !important;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
+/* The wash comes from the control fill itself; hover only lifts the paper. */
 [data-hovered="true"] {
-    background-color: rgba(95, 79, 115, 0.14) !important;
+    filter: brightness(1.06);
 }
 .dark [data-hovered="true"] {
-    background-color: rgba(183, 168, 198, 0.18) !important;
-}
-
-.bg-white[data-hovered="true"],
-.bg-gray-50[data-hovered="true"],
-[data-hovered="true"] > .bg-white {
-    background-color: #EAE4F2 !important;
-    border-color: #8E7AA6 !important;
-}
-.dark .dark\\:bg-gray-900[data-hovered="true"],
-.dark [data-hovered="true"] > .dark\\:bg-gray-900 {
-    background-color: #282232 !important;
-    border-color: #73628A !important;
-}
-
-.bg-gray-100[data-hovered="true"] {
-    background-color: #DFD8EA !important;
-    border-color: #8E7AA6 !important;
-}
-.bg-gray-200[data-hovered="true"] {
-    background-color: #CFC6DF !important;
-    border-color: #73628A !important;
-}
-.dark .dark\\:bg-gray-800[data-hovered="true"],
-.dark .dark\\:bg-gray-800\\/90[data-hovered="true"],
-.dark .dark\\:bg-gray-800\\/80[data-hovered="true"] {
-    background-color: #362E42 !important;
-    border-color: #8E7AA6 !important;
-}
-.dark .dark\\:bg-gray-700[data-hovered="true"] {
-    background-color: #4A405A !important;
-    border-color: #9684AC !important;
-}
-
-.bg-primary-800[data-hovered="true"],
-.bg-primary-600[data-hovered="true"] {
-    background-color: #73628A !important;
-    box-shadow: 0 4px 12px rgba(95, 79, 115, 0.35) !important;
-}
-.dark .bg-primary-800[data-hovered="true"],
-.dark .dark\\:bg-primary-600[data-hovered="true"],
-.dark .dark\\:bg-primary-500[data-hovered="true"] {
-    background-color: #8673A1 !important;
-    box-shadow: 0 4px 14px rgba(183, 168, 198, 0.3) !important;
-}
-
-.bg-primary-50[data-hovered="true"] {
-    background-color: #DDD3EC !important;
-    border-color: #73628A !important;
-}
-.dark .dark\\:bg-primary-950\\/60[data-hovered="true"],
-.dark .dark\\:bg-primary-950\\/50[data-hovered="true"],
-.dark .dark\\:bg-primary-950\\/70[data-hovered="true"] {
-    background-color: #352847 !important;
-    border-color: #9684AC !important;
-}
-
-.bg-rose-500[data-hovered="true"] {
-    background-color: #E11D48 !important;
-}
-.bg-amber-500[data-hovered="true"] {
-    background-color: #D97706 !important;
-}
-.bg-grade-good[data-hovered="true"],
-.dark .dark\\:bg-grade-good-dark[data-hovered="true"] {
-    background-color: #355E44 !important;
-}
-.bg-red-100[data-hovered="true"] {
-    background-color: #FECACA !important;
-}
-.dark .dark\\:bg-red-950\\/60[data-hovered="true"] {
-    background-color: #7F1D1D !important;
+    filter: brightness(1.12);
 }
 `;
+
 
 function useWebHoverFeedback() {
     useEffect(() => {

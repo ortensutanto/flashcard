@@ -88,6 +88,9 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
     const stageTitle = palette.text.primary[stageMode];
     const stageBody = palette.text.secondary[stageMode];
     const zoomIconColor = stageMode === "dark" ? palette.primary.dark : palette.primary.default;
+    const warningColor = palette.warning[stageMode];
+    const dangerColor = palette.danger[stageMode];
+    const successColor = palette.success[stageMode];
     const normalizedUri = useMemo(
         () => normalizeImageUri(payload?.imageUri || (payload as any)?.ocrImage),
         [payload]
@@ -584,16 +587,16 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
                                     {boxes.map((box, idx) => {
                                         const isQuestioned = idx === activeIdx;
 
-                                        let boxFill = "rgba(234, 179, 8, 1.0)";
-                                        let boxStroke = "#eab308";
+                                        let boxFill: string = warningColor;
+                                        let boxStroke: string = warningColor;
 
                                         if (isQuestioned) {
                                             if (showAnswer) {
-                                                boxFill = "rgba(16, 185, 129, 0.3)";
-                                                boxStroke = "#73628A";
+                                                boxFill = `${successColor}4D`;
+                                                boxStroke = successColor;
                                             } else {
-                                                boxFill = "rgba(239, 68, 68, 1.0)";
-                                                boxStroke = "#ef4444";
+                                                boxFill = dangerColor;
+                                                boxStroke = dangerColor;
                                             }
                                         }
 

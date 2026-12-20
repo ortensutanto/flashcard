@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, Image, Dimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { palette } from '../constants/theme';
 
 const { width, height } = Dimensions.get('window');
 
@@ -22,14 +23,14 @@ const ImageOverlayPage = () => {
             cx="50"
             cy="50"
             r="20"
-            stroke="white"
+            stroke={palette.text.emphasis.dark}
             strokeWidth="2"
-            fill="rgba(255, 255, 255, 0.3)"
+            fill={`${palette.text.emphasis.dark}4D`}
           />
           {}
           <Path
             d="M50 25 L58 40 L75 40 L62 50 L67 65 L50 55 L33 65 L38 50 L25 40 L42 40 Z"
-            fill="gold"
+            fill={palette.primary.dark}
           />
         </Svg>
       </View>
@@ -40,7 +41,7 @@ const ImageOverlayPage = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: palette.canvas.dark,
   },
   backgroundImage: {
     width: width,

@@ -9,6 +9,7 @@ import { getDeckQueueLocal, DeckCounts } from "../db/helpers/queue";
 import { deleteDeckLocal } from "../db/helpers/decks";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { palette } from "../constants/theme";
+import ConfirmModal from "./ConfirmModal";
 import { CustomStudyModals } from "./CustomStudyModals";
 
 interface DeckAccordionProps {
@@ -21,6 +22,7 @@ interface DeckAccordionProps {
 export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onDeleteDeck }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [isCustomStudyVisible, setIsCustomStudyVisible] = useState(false);
+    const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false);
     const db = useSQLiteContext();
     const router = useRouter();
     const { settings, t } = useAppSettings();
@@ -64,7 +66,7 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onDel
     const controlShadow = palette.control.shadow[mode];
     const controlRadius = palette.control.radius;
     // Client-pinned deck name color (C9DDBB) in both themes.
-    const deckTitleColor = palette.primary.brightDark;
+    const deckTitleColor = isDark ? palette.primary.brightDark : palette.primary.bright;
     const primaryText = palette.text.primary[mode];
     const secondaryText = palette.text.secondary[mode];
     const dividerColor = palette.border[mode];
@@ -80,27 +82,19 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onDel
     };
 
     const handleLongPress = () => {
-        Alert.alert(
-            t("deck_card.delete_title").replace("{title}", deck.title),
-            t("deck_card.delete_msg"),
-            [
-                { text: t("deck_card.cancel"), style: "cancel" },
-                {
-                    text: t("deck_card.delete_confirm"),
-                    style: "destructive",
-                    onPress: async () => {
-                        try {
-                            await deleteDeckLocal(db, deck.id);
-                            if (onDeleteDeck) {
-                                onDeleteDeck();
-                            }
-                        } catch {
-                            Alert.alert(t("deck_card.error_title"), t("deck_card.delete_error"));
-                        }
-                    }
-                }
-            ]
-        );
+        setIsDeleteConfirmVisible(true);
+    };
+
+    const confirmDeleteDeck = async () => {
+        setIsDeleteConfirmVisible(false);
+        try {
+            await deleteDeckLocal(db, deck.id);
+            if (onDeleteDeck) {
+                onDeleteDeck();
+            }
+        } catch {
+            Alert.alert(t("deck_card.error_title"), t("deck_card.delete_error"));
+        }
     };
 
     return (
@@ -267,6 +261,16 @@ export const DeckAccordion: React.FC<DeckAccordionProps> = ({ deck, cards, onDel
                     refreshCounts();
                     onDeleteDeck?.();
                 }}
+            />
+
+            <ConfirmModal
+                visible={isDeleteConfirmVisible}
+                title={t("deck_card.delete_title").replace("{title}", deck.title)}
+                message={t("deck_card.delete_msg")}
+                confirmLabel={t("deck_card.delete_confirm")}
+                cancelLabel={t("deck_card.cancel")}
+                onConfirm={confirmDeleteDeck}
+                onCancel={() => setIsDeleteConfirmVisible(false)}
             />
         </>
     );

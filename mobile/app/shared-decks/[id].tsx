@@ -27,6 +27,7 @@ import {
     normalizeImageUri,
     normalizeImportedCardType
 } from "../../utils/imageOcclusion";
+import { palette, controlTokens } from "../../constants/theme";
 
 const CONTENT_MAX_WIDTH = 640;
 
@@ -38,6 +39,9 @@ export default function SharedDeckDetailScreen() {
     const { settings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
+    const canvasBg = palette.canvas[mode];
 
     const isSignedIn = Boolean(settings.authToken);
 
@@ -292,13 +296,7 @@ export default function SharedDeckDetailScreen() {
     const renderReactionButton = (type: "like" | "dislike", count: number) => {
         const isSelected = userReaction === type;
         const activeColor =
-            type === "like"
-                ? isDark
-                    ? "#CBC5EA"
-                    : "#4A7080"
-                : isDark
-                    ? "#fb7185"
-                    : "#e11d48";
+            type === "like" ? tokens.highlight : palette.rating.again[mode];
         const label = type === "like" ? t("shared_decks.like") : t("shared_decks.dislike");
 
         return (
@@ -309,21 +307,16 @@ export default function SharedDeckDetailScreen() {
                 accessibilityLabel={`${label}, ${count}`}
                 accessibilityState={{ selected: isSelected, disabled: isReacting }}
                 onPress={() => handleReaction(type)}
-                className="items-center min-w-[48px] py-1"
+                className="items-center justify-center min-w-[44px] min-h-[44px] px-1"
             >
                 <MaterialIcons
                     name={type === "like" ? "thumb-up" : "thumb-down"}
-                    size={24}
-                    color={isSelected ? activeColor : "#9A90A8"}
+                    size={22}
+                    color={isSelected ? activeColor : tokens.secondaryText}
                 />
                 <Text
-                    className={`text-xs font-bold mt-0.5 ${
-                        isSelected
-                            ? type === "like"
-                                ? "text-primary-600 dark:text-primary-400"
-                                : "text-rose-600 dark:text-rose-400"
-                            : "text-gray-500 dark:text-gray-400"
-                    }`}
+                    style={{ color: isSelected ? activeColor : tokens.secondaryText }}
+                    className="text-[13px] font-medium mt-0.5"
                 >
                     {count}
                 </Text>
@@ -333,11 +326,25 @@ export default function SharedDeckDetailScreen() {
 
     if (loading) {
         return (
-            <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
-                <Stack.Screen options={{ title: t("shared_decks.title"), headerShadowVisible: false }} />
+            <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
+            <Stack.Screen
+                options={{
+                    title: t("shared_decks.title"),
+                    headerShadowVisible: false,
+                    headerTintColor: tokens.primaryText,
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: tokens.title
+                    }
+                }}
+            />
                 <View className="flex-1 items-center justify-center">
-                    <ActivityIndicator size="large" color="#5F4F73" />
-                    <Text className="text-gray-500 dark:text-gray-400 text-sm mt-3">
+                    <ActivityIndicator size="large" color={tokens.highlight} />
+                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-3">
                         {t("shared_decks.loading")}
                     </Text>
                 </View>
@@ -347,14 +354,34 @@ export default function SharedDeckDetailScreen() {
 
     if (!deckDetail) {
         return (
-            <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
-                <Stack.Screen options={{ title: t("shared_decks.title"), headerShadowVisible: false }} />
+            <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
+            <Stack.Screen
+                options={{
+                    title: t("shared_decks.title"),
+                    headerShadowVisible: false,
+                    headerTintColor: tokens.primaryText,
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: tokens.title
+                    }
+                }}
+            />
                 <View className="flex-1 items-center justify-center px-6">
-                    <MaterialIcons name="error-outline" size={40} color={isDark ? "#B4ACBE" : "#8E8496"} />
-                    <Text className="text-lg font-bold text-gray-800 dark:text-gray-100 mt-3 text-center">
+                    <MaterialIcons name="error-outline" size={32} color={tokens.secondaryText} />
+                    <Text
+                        style={{ color: tokens.emphasisText }}
+                        className="text-[20px] font-bold mt-3 text-center"
+                    >
                         {t("shared_decks.not_found_title")}
                     </Text>
-                    <Text className="text-base text-gray-500 dark:text-gray-400 text-center mt-1.5">
+                    <Text
+                        style={{ color: tokens.secondaryText }}
+                        className="text-[15px] leading-[21px] text-center mt-1.5"
+                    >
                         {t("shared_decks.not_found_msg")}
                     </Text>
                     <View className="flex-row gap-3 mt-6">
@@ -362,9 +389,13 @@ export default function SharedDeckDetailScreen() {
                             activeOpacity={0.85}
                             accessibilityRole="button"
                             onPress={() => router.back()}
-                            className="h-12 px-5 items-center justify-center rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
+                            style={{
+                                backgroundColor: tokens.controlFillRaise,
+                                borderRadius: tokens.controlRadius
+                            }}
+                            className="min-h-[44px] px-5 items-center justify-center"
                         >
-                            <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
+                            <Text style={{ color: tokens.primaryText }} className="text-[15px] font-medium">
                                 {t("shared_decks.go_back")}
                             </Text>
                         </TouchableOpacity>
@@ -372,9 +403,13 @@ export default function SharedDeckDetailScreen() {
                             activeOpacity={0.85}
                             accessibilityRole="button"
                             onPress={() => loadDeckDetail()}
-                            className="h-12 px-5 items-center justify-center rounded-xl bg-primary-800"
+                            style={{
+                                backgroundColor: tokens.highlight,
+                                borderRadius: tokens.controlRadius
+                            }}
+                            className="min-h-[44px] px-5 items-center justify-center"
                         >
-                            <Text className="text-white font-bold text-base">
+                            <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
                                 {t("shared_decks.retry")}
                             </Text>
                         </TouchableOpacity>
@@ -389,22 +424,50 @@ export default function SharedDeckDetailScreen() {
             ? t("shared_decks.card_count").replace("{count}", String(deckDetail.cardCount))
             : t("shared_decks.cards_count").replace("{count}", String(deckDetail.cardCount));
 
+    const cardSurface = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.card
+    };
+    const fieldSurface = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
+
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
-            <Stack.Screen options={{ title: t("shared_decks.title"), headerShadowVisible: false }} />
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
+            <Stack.Screen
+                options={{
+                    title: t("shared_decks.title"),
+                    headerShadowVisible: false,
+                    headerTintColor: tokens.primaryText,
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: tokens.title
+                    }
+                }}
+            />
 
             <ScrollView
                 className="flex-1"
-                contentContainerStyle={{ paddingBottom: 88 + Math.max(insets.bottom, 16) }}
+                contentContainerStyle={{ paddingBottom: 112 + Math.max(insets.bottom, 16) }}
                 showsVerticalScrollIndicator={false}
             >
                 <View className="w-full self-center px-6" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
-                    <View className="flex-row items-start mt-2 mb-4">
+                    <View className="flex-row items-start mt-3 mb-5">
                         <View className="flex-1 pr-3">
-                            <Text className="text-xl font-bold text-gray-900 dark:text-white">
+                            <Text
+                                style={{ color: tokens.emphasisText }}
+                                className="text-[26px] font-bold leading-[32px]"
+                            >
                                 {deckDetail.title}
                             </Text>
-                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-1.5">
                                 {deckDetail.fileSizeMb
                                     ? `${t("shared_decks.file_size").replace("{size}", String(deckDetail.fileSizeMb))} · `
                                     : ""}
@@ -412,152 +475,214 @@ export default function SharedDeckDetailScreen() {
                             </Text>
                         </View>
 
-                        <View className="flex-row items-center gap-2">
+                        <View className="flex-row items-center gap-1">
                             {renderReactionButton("like", deckDetail.likes ?? 0)}
                             {renderReactionButton("dislike", deckDetail.dislikes ?? 0)}
                         </View>
                     </View>
 
                     <View className="mb-6">
-                        <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-1">
+                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium mb-1.5">
                             {t("shared_decks.description")}
                         </Text>
-                        <Text className="text-base text-gray-700 dark:text-gray-300 leading-relaxed">
+                        <Text
+                            style={{ color: tokens.primaryText }}
+                            className="text-[17px] leading-[25px]"
+                        >
                             {deckDetail.description?.trim()
                                 ? deckDetail.description
                                 : t("shared_decks.no_description")}
                         </Text>
                     </View>
 
-                    <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-2">
+                    <Text style={{ color: tokens.emphasisText }} className="text-[20px] font-bold mb-3">
                         {t("shared_decks.sample")}
                     </Text>
 
-                    <View className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-3.5 h-12 mb-3">
+                    <View style={fieldSurface} className="flex-row items-center pl-4 pr-1 h-[52px] mb-3">
                         <MaterialIcons
                             name="search"
                             size={18}
-                            color={isDark ? "#B4ACBE" : "#8E8496"}
-                            style={{ marginRight: 8 }}
+                            color={tokens.secondaryText}
+                            style={{ marginRight: 10 }}
                         />
                         <TextInput
+                            style={{ color: tokens.primaryText }}
                             value={sampleQuery}
                             onChangeText={setSampleQuery}
                             placeholder={t("shared_decks.sample_search_placeholder")}
-                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                            placeholderTextColor={tokens.secondaryText}
+                            selectionColor={tokens.highlight}
                             accessibilityLabel={t("shared_decks.sample_search_label")}
                             accessibilityHint={t("shared_decks.sample_search_hint")}
                             returnKeyType="search"
                             autoCorrect={false}
-                            className="flex-1 text-base text-gray-900 dark:text-white"
+                            className="flex-1 text-[17px] p-0"
                         />
                         {sampleQuery.length > 0 ? (
                             <TouchableOpacity
                                 activeOpacity={0.7}
-                                hitSlop={12}
                                 accessibilityRole="button"
                                 accessibilityLabel={t("browse.clear_all")}
                                 onPress={() => setSampleQuery("")}
+                                className="h-11 w-11 items-center justify-center"
                             >
-                                <MaterialIcons name="cancel" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                <MaterialIcons name="cancel" size={20} color={tokens.secondaryText} />
                             </TouchableOpacity>
                         ) : null}
                     </View>
 
                     {filteredSamples.length === 0 ? (
                         <View className="items-center py-10">
-                            <Text className="text-base text-gray-500 dark:text-gray-400 text-center">
+                            <Text
+                                style={{ color: tokens.secondaryText }}
+                                className="text-[15px] text-center"
+                            >
                                 {t("shared_decks.no_sample_match").replace("{query}", sampleQuery.trim())}
                             </Text>
                         </View>
                     ) : (
-                        filteredSamples.map(({ card, cardType, frontText, backText, imageUri }) => {
-                            const isExpanded = Boolean(expandedCardIds[card.id]);
-                            const hasFront = frontText.trim().length > 0;
-                            const hasBack = backText.trim().length > 0;
-                            const canShowImage =
-                                cardType === "Image Occlusion" &&
-                                Boolean(imageUri) &&
-                                !isUnreachableLocalImageUriOnWeb(imageUri) &&
-                                !failedPreviewIds[card.id];
+                        <View style={cardSurface}>
+                            <View
+                                style={{ borderRadius: tokens.controlRadius }}
+                                className="overflow-hidden"
+                            >
+                            {filteredSamples.map(
+                                ({ card, cardType, frontText, backText, imageUri }, index) => {
+                                    const isExpanded = Boolean(expandedCardIds[card.id]);
+                                    const hasFront = frontText.trim().length > 0;
+                                    const hasBack = backText.trim().length > 0;
+                                    const isLast = index === filteredSamples.length - 1;
+                                    const canShowImage =
+                                        cardType === "Image Occlusion" &&
+                                        Boolean(imageUri) &&
+                                        !isUnreachableLocalImageUriOnWeb(imageUri) &&
+                                        !failedPreviewIds[card.id];
 
-                            return (
-                                <View
-                                    key={card.id}
-                                    className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl mb-2 overflow-hidden"
-                                >
-                                    <TouchableOpacity
-                                        activeOpacity={0.7}
-                                        accessibilityRole="button"
-                                        accessibilityState={{ expanded: isExpanded }}
-                                        accessibilityLabel={
-                                            hasFront
-                                                ? `${t("shared_decks.front")}: ${frontText}`
-                                                : t("shared_decks.image_card_only")
-                                        }
-                                        onPress={() => toggleExpand(card.id)}
-                                        className="flex-row items-start gap-3 px-4 py-3.5"
-                                    >
-                                        <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 w-12">
-                                            {t("shared_decks.front")}
-                                        </Text>
-                                        <Text
-                                            className="flex-1 text-base text-gray-800 dark:text-gray-200"
-                                            numberOfLines={isExpanded ? undefined : 2}
+                                    return (
+                                        <View
+                                            key={card.id}
+                                            style={
+                                                isLast
+                                                    ? {}
+                                                    : {
+                                                          borderBottomWidth: 1,
+                                                          borderBottomColor: tokens.hairline
+                                                      }
+                                            }
                                         >
-                                            {hasFront ? frontText : t("shared_decks.image_card_only")}
-                                        </Text>
-                                        <MaterialIcons
-                                            name={isExpanded ? "expand-less" : "expand-more"}
-                                            size={18}
-                                            color={isDark ? "#B4ACBE" : "#8E8496"}
-                                        />
-                                    </TouchableOpacity>
+                                            <TouchableOpacity
+                                                activeOpacity={0.7}
+                                                accessibilityRole="button"
+                                                accessibilityState={{ expanded: isExpanded }}
+                                                accessibilityLabel={
+                                                    hasFront
+                                                        ? `${t("shared_decks.front")}: ${frontText}`
+                                                        : t("shared_decks.image_card_only")
+                                                }
+                                                onPress={() => toggleExpand(card.id)}
+                                                className="min-h-[56px] flex-row items-start gap-3 px-4 py-3.5"
+                                            >
+                                                <Text
+                                                    style={{ color: tokens.secondaryText }}
+                                                    className="text-[13px] font-medium w-10 mt-0.5"
+                                                >
+                                                    {t("shared_decks.front")}
+                                                </Text>
+                                                <Text
+                                                    style={{ color: tokens.primaryText }}
+                                                    className="flex-1 text-[17px] leading-[23px]"
+                                                    numberOfLines={isExpanded ? undefined : 2}
+                                                >
+                                                    {hasFront
+                                                        ? frontText
+                                                        : t("shared_decks.image_card_only")}
+                                                </Text>
+                                                <MaterialIcons
+                                                    name={isExpanded ? "expand-less" : "expand-more"}
+                                                    size={20}
+                                                    color={tokens.secondaryText}
+                                                />
+                                            </TouchableOpacity>
 
-                                    {isExpanded ? (
-                                        <View className="px-4 py-3.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-                                            {cardType === "Image Occlusion" ? (
-                                                canShowImage ? (
-                                                    <View className="w-full h-44 rounded-lg overflow-hidden bg-black items-center justify-center">
-                                                        <Image
-                                                            source={{ uri: imageUri }}
-                                                            style={{ width: "100%", height: "100%" }}
-                                                            resizeMode="contain"
-                                                            onError={() =>
-                                                                setFailedPreviewIds((prev) => ({
-                                                                    ...prev,
-                                                                    [card.id]: true
-                                                                }))
-                                                            }
-                                                        />
-                                                    </View>
-                                                ) : (
-                                                    <Text className="text-xs text-gray-500 dark:text-gray-400">
-                                                        {t("create_card.image_unavailable_msg")}
-                                                    </Text>
-                                                )
-                                            ) : (
-                                                <View className="flex-row items-start gap-3">
-                                                    <Text className="text-sm font-bold text-gray-500 dark:text-gray-400 w-12">
-                                                        {t("shared_decks.back")}
-                                                    </Text>
-                                                    <Text className="flex-1 text-base text-gray-800 dark:text-gray-200">
-                                                        {hasBack ? backText : t("shared_decks.image_card_only")}
-                                                    </Text>
+                                            {isExpanded ? (
+                                                <View
+                                                    style={{
+                                                        backgroundColor: tokens.controlFillRaise,
+                                                        borderTopWidth: 1,
+                                                        borderTopColor: tokens.hairline
+                                                    }}
+                                                    className="px-4 py-3.5"
+                                                >
+                                                    {cardType === "Image Occlusion" ? (
+                                                        canShowImage ? (
+                                                            <View
+                                                                style={{ borderRadius: tokens.controlRadius }}
+                                                                className="w-full h-44 overflow-hidden bg-black items-center justify-center"
+                                                            >
+                                                                <Image
+                                                                    source={{ uri: imageUri }}
+                                                                    style={{ width: "100%", height: "100%" }}
+                                                                    resizeMode="contain"
+                                                                    onError={() =>
+                                                                        setFailedPreviewIds((prev) => ({
+                                                                            ...prev,
+                                                                            [card.id]: true
+                                                                        }))
+                                                                    }
+                                                                />
+                                                            </View>
+                                                        ) : (
+                                                            <Text
+                                                                style={{ color: tokens.secondaryText }}
+                                                                className="text-[13px]"
+                                                            >
+                                                                {t("create_card.image_unavailable_msg")}
+                                                            </Text>
+                                                        )
+                                                    ) : (
+                                                        <View className="flex-row items-start gap-3">
+                                                            <Text
+                                                                style={{ color: tokens.secondaryText }}
+                                                                className="text-[13px] font-medium w-10 mt-0.5"
+                                                            >
+                                                                {t("shared_decks.back")}
+                                                            </Text>
+                                                            <Text
+                                                                style={{ color: tokens.primaryText }}
+                                                                className="flex-1 text-[17px] leading-[23px]"
+                                                            >
+                                                                {hasBack
+                                                                    ? backText
+                                                                    : t("shared_decks.image_card_only")}
+                                                            </Text>
+                                                        </View>
+                                                    )}
                                                 </View>
-                                            )}
+                                            ) : null}
                                         </View>
-                                    ) : null}
-                                </View>
-                            );
-                        })
+                                    );
+                                }
+                            )}
+                            </View>
+                        </View>
                     )}
                 </View>
             </ScrollView>
 
             <View
-                style={{ bottom: Math.max(insets.bottom, 16) }}
-                className="absolute left-0 right-0 px-6 z-50"
+                style={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    backgroundColor: canvasBg,
+                    borderTopWidth: 1,
+                    borderTopColor: tokens.hairline,
+                    paddingTop: 12,
+                    paddingBottom: Math.max(insets.bottom, 16)
+                }}
+                className="px-6"
             >
                 <View className="w-full self-center" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
                     <TouchableOpacity
@@ -566,14 +691,17 @@ export default function SharedDeckDetailScreen() {
                         accessibilityState={{ disabled: downloading }}
                         onPress={handleDownload}
                         disabled={downloading}
-                        className={`h-14 rounded-xl items-center justify-center ${
-                            downloading ? "bg-gray-300 dark:bg-gray-700" : "bg-primary-800"
-                        }`}
+                        style={{
+                            backgroundColor: tokens.highlight,
+                            borderRadius: tokens.controlRadius,
+                            ...tokens.controlShadow.card
+                        }}
+                        className="min-h-[52px] items-center justify-center"
                     >
                         {downloading ? (
-                            <ActivityIndicator color="#ffffff" />
+                            <ActivityIndicator color={tokens.highlightInk} />
                         ) : (
-                            <Text className="text-white font-bold text-base">
+                            <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
                                 {t("shared_decks.download")}
                             </Text>
                         )}

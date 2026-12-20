@@ -6,7 +6,9 @@ import {
     TouchableOpacity,
     ScrollView,
     ActivityIndicator,
-    Alert
+    Alert,
+    Modal,
+    Pressable
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
@@ -19,6 +21,7 @@ import { getCardsForDeckLocal, getDeckCardCountsLocal } from "../../db/helpers/c
 import { publishSharedDeck, updateSharedDeckMetadata } from "../../services/sharedDecks";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { ensurePortableImageUri, scaleOcclusionBoxes } from "../../utils/imageOcclusion";
+import { palette, controlTokens } from "../../constants/theme";
 
 const CONTENT_MAX_WIDTH = 640;
 
@@ -40,6 +43,9 @@ export default function UploadSharedDeckScreen() {
     const { settings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
+    const canvasBg = palette.canvas[mode];
 
     const [userDecks, setUserDecks] = useState<DeckWithCardCount[]>([]);
     const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
@@ -47,8 +53,11 @@ export default function UploadSharedDeckScreen() {
     const [deckDescriptions, setDeckDescriptions] = useState<Record<string, string>>({});
     const [loadingDecks, setLoadingDecks] = useState(true);
     const [uploading, setUploading] = useState(false);
-
-    const selectedColor = isDark ? "#B7A8C6" : "#5F4F73";
+    const [descriptionFocused, setDescriptionFocused] = useState(false);
+    const [duplicatePrompt, setDuplicatePrompt] = useState<{
+        existingDeckId: string;
+        payload: PublishPayload;
+    } | null>(null);
 
     const loadUserDecks = useCallback(async () => {
         setLoadingDecks(true);
@@ -255,21 +264,7 @@ export default function UploadSharedDeckScreen() {
 
             if (result.existingDeckId) {
                 setUploading(false);
-                Alert.alert(
-                    t("shared_decks.duplicate_title"),
-                    t("shared_decks.duplicate_msg").replace("{title}", payload.title),
-                    [
-                        { text: t("shared_decks.cancel"), style: "cancel" },
-                        {
-                            text: t("shared_decks.duplicate_publish_new"),
-                            onPress: () => publishListing(payload, true)
-                        },
-                        {
-                            text: t("shared_decks.duplicate_update_existing"),
-                            onPress: () => updateExistingListing(result.existingDeckId!, payload)
-                        }
-                    ]
-                );
+                setDuplicatePrompt({ existingDeckId: result.existingDeckId, payload });
                 return;
             }
 
@@ -300,12 +295,38 @@ export default function UploadSharedDeckScreen() {
         }
     };
 
+    const cardSurface = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.card
+    };
+    const noticeSurface = {
+        backgroundColor: tokens.controlFillRaise,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
+    const descriptionSurface = {
+        backgroundColor: descriptionFocused ? tokens.controlFillSelected : tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
+    const publishDisabled = uploading || userDecks.length === 0;
+
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: t("shared_decks.upload_title"),
-                    headerShadowVisible: false
+                    headerShadowVisible: false,
+                    headerTintColor: tokens.primaryText,
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: tokens.title
+                    }
                 }}
             />
 
@@ -316,29 +337,36 @@ export default function UploadSharedDeckScreen() {
                 keyboardShouldPersistTaps="handled"
             >
                 <View className="w-full self-center px-6" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
-                    <Text className="text-gray-500 dark:text-gray-400 text-base mt-4 mb-2">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium mt-5 mb-2">
                         {t("shared_decks.select_deck")}
                     </Text>
 
                     {loadingDecks ? (
                         <View className="items-center py-12">
-                            <ActivityIndicator size="large" color="#5F4F73" />
-                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-3">
+                            <ActivityIndicator size="large" color={tokens.highlight} />
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-3">
                                 {t("shared_decks.loading_decks")}
                             </Text>
                         </View>
                     ) : userDecks.length === 0 ? (
-                        <View className="items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl py-10 px-6">
-                            <MaterialIcons name="folder-open" size={32} color={isDark ? "#B4ACBE" : "#8E8496"} />
-                            <Text className="text-base font-bold text-gray-800 dark:text-gray-100 mt-3">
+                        <View style={noticeSurface} className="items-center py-10 px-6">
+                            <MaterialIcons name="folder-open" size={28} color={tokens.secondaryText} />
+                            <Text style={{ color: tokens.emphasisText }} className="text-[17px] font-medium mt-3">
                                 {t("shared_decks.no_decks_title")}
                             </Text>
-                            <Text className="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">
+                            <Text
+                                style={{ color: tokens.secondaryText }}
+                                className="text-[15px] leading-[21px] text-center mt-1.5"
+                            >
                                 {t("shared_decks.no_decks_msg")}
                             </Text>
                         </View>
                     ) : (
-                        <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                        <View style={cardSurface}>
+                            <View
+                                style={{ borderRadius: tokens.controlRadius }}
+                                className="overflow-hidden"
+                            >
                             {userDecks.map((deck, index) => {
                                 const isSelected = selectedDeckId === deck.id;
                                 const isLast = index === userDecks.length - 1;
@@ -353,18 +381,28 @@ export default function UploadSharedDeckScreen() {
                                             .replace("{title}", deck.title)
                                             .replace("{cards}", String(deck.cardCount))}
                                         onPress={() => handleSelectDeck(deck)}
-                                        className={`flex-row items-center gap-3 px-4 py-4 ${
-                                            isLast ? "" : "border-b border-gray-200 dark:border-gray-700"
-                                        }`}
+                                        style={{
+                                            backgroundColor: isSelected
+                                                ? tokens.controlFillSelected
+                                                : tokens.controlFill,
+                                            ...(isLast
+                                                ? {}
+                                                : {
+                                                      borderBottomWidth: 1,
+                                                      borderBottomColor: tokens.hairline
+                                                  })
+                                        }}
+                                        className="min-h-[56px] flex-row items-center gap-3 px-4 py-3.5"
                                     >
                                         <View className="flex-1 pr-2">
                                             <Text
-                                                className="text-base font-medium text-gray-800 dark:text-gray-100"
+                                                style={{ color: tokens.emphasisText }}
+                                                className="text-[17px]"
                                                 numberOfLines={2}
                                             >
                                                 {deck.title}
                                             </Text>
-                                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5">
                                                 {deck.cardCount === 1
                                                     ? t("shared_decks.card_count").replace("{count}", String(deck.cardCount))
                                                     : t("shared_decks.cards_count").replace("{count}", String(deck.cardCount))}
@@ -373,53 +411,162 @@ export default function UploadSharedDeckScreen() {
                                         <MaterialIcons
                                             name={isSelected ? "check-circle" : "radio-button-unchecked"}
                                             size={22}
-                                            color={isSelected ? selectedColor : (isDark ? "#655C74" : "#B4ACBE")}
+                                            color={isSelected ? tokens.highlight : tokens.mutedText}
                                         />
                                     </TouchableOpacity>
                                 );
                             })}
+                            </View>
                         </View>
                     )}
 
-                    <Text className="text-gray-500 dark:text-gray-400 text-base mt-6 mb-2">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium mt-6 mb-2">
                         {t("shared_decks.deck_description")}
                     </Text>
-                    <Text className="text-sm text-gray-500 dark:text-gray-400 mb-2">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] leading-[18px] mb-2">
                         {t("shared_decks.deck_description_sub")}
                     </Text>
-                    <TextInput
-                        value={description}
-                        onChangeText={handleDescriptionChange}
-                        placeholder={t("shared_decks.description_placeholder")}
-                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
-                        accessibilityLabel={t("shared_decks.deck_description")}
-                        multiline
-                        textAlignVertical="top"
-                        className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 text-base text-gray-900 dark:text-white min-h-[100px]"
-                    />
+                    <View style={descriptionSurface}>
+                        <TextInput
+                            style={{ color: tokens.primaryText }}
+                            value={description}
+                            onChangeText={handleDescriptionChange}
+                            onFocus={() => setDescriptionFocused(true)}
+                            onBlur={() => setDescriptionFocused(false)}
+                            placeholder={t("shared_decks.description_placeholder")}
+                            placeholderTextColor={tokens.secondaryText}
+                            selectionColor={tokens.highlight}
+                            accessibilityLabel={t("shared_decks.deck_description")}
+                            multiline
+                            textAlignVertical="top"
+                            className="p-4 min-h-[120px] text-[17px] leading-[24px]"
+                        />
+                    </View>
 
                     <TouchableOpacity
                         activeOpacity={0.85}
                         accessibilityRole="button"
-                        accessibilityState={{ disabled: uploading || userDecks.length === 0 }}
+                        accessibilityState={{ disabled: publishDisabled }}
                         onPress={handleUpload}
-                        disabled={uploading || userDecks.length === 0}
-                        className={`h-14 rounded-xl items-center justify-center mt-6 mb-6 ${
-                            uploading || userDecks.length === 0
-                                ? "bg-gray-300 dark:bg-gray-700"
-                                : "bg-primary-800"
-                        }`}
+                        disabled={publishDisabled}
+                        style={{
+                            backgroundColor: userDecks.length === 0 ? tokens.controlFillRaise : tokens.highlight,
+                            borderRadius: tokens.controlRadius
+                        }}
+                        className="min-h-[52px] items-center justify-center mt-6 mb-6"
                     >
                         {uploading ? (
-                            <ActivityIndicator color="#ffffff" />
+                            <ActivityIndicator color={tokens.highlightInk} />
                         ) : (
-                            <Text className="text-white font-bold text-base">
+                            <Text
+                                style={{ color: userDecks.length === 0 ? tokens.mutedText : tokens.highlightInk }}
+                                className="text-[15px] font-medium"
+                            >
                                 {t("shared_decks.publish_button")}
                             </Text>
                         )}
                     </TouchableOpacity>
                 </View>
             </ScrollView>
+
+            <Modal
+                visible={Boolean(duplicatePrompt)}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setDuplicatePrompt(null)}
+            >
+                <View className="flex-1 bg-black/50 justify-center items-center px-6">
+                    <Pressable
+                        className="absolute inset-0"
+                        onPress={() => setDuplicatePrompt(null)}
+                        accessible={false}
+                    />
+                    <View
+                        accessibilityViewIsModal
+                        style={cardSurface}
+                        className="w-full max-w-[380px] p-5"
+                    >
+                        <View className="flex-row items-center justify-between pb-1">
+                            <Text style={{ color: tokens.title }} className="text-[20px] font-bold flex-1 pr-2">
+                                {t("shared_decks.duplicate_title")}
+                            </Text>
+                            <TouchableOpacity
+                                onPress={() => setDuplicatePrompt(null)}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("settings.close")}
+                                style={{ width: 44, height: 44, marginRight: -10 }}
+                                className="items-center justify-center"
+                            >
+                                <MaterialIcons name="close" size={22} color={tokens.primaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <Text
+                            style={{ color: tokens.secondaryText }}
+                            className="text-[15px] leading-[21px] mt-1 mb-5"
+                        >
+                            {t("shared_decks.duplicate_msg").replace(
+                                "{title}",
+                                duplicatePrompt?.payload.title ?? ""
+                            )}
+                        </Text>
+
+                        <View className="gap-2.5">
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() => {
+                                    if (!duplicatePrompt) return;
+                                    const prompt = duplicatePrompt;
+                                    setDuplicatePrompt(null);
+                                    void updateExistingListing(prompt.existingDeckId, prompt.payload);
+                                }}
+                                accessibilityRole="button"
+                                style={{
+                                    backgroundColor: tokens.highlight,
+                                    borderRadius: tokens.controlRadius
+                                }}
+                                className="min-h-[48px] items-center justify-center"
+                            >
+                                <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
+                                    {t("shared_decks.duplicate_update_existing")}
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() => {
+                                    if (!duplicatePrompt) return;
+                                    const prompt = duplicatePrompt;
+                                    setDuplicatePrompt(null);
+                                    void publishListing(prompt.payload, true);
+                                }}
+                                accessibilityRole="button"
+                                style={{
+                                    backgroundColor: tokens.controlFillRaise,
+                                    borderRadius: tokens.controlRadius,
+                                    ...tokens.controlShadow.chip
+                                }}
+                                className="min-h-[48px] items-center justify-center"
+                            >
+                                <Text style={{ color: tokens.primaryText }} className="text-[15px] font-medium">
+                                    {t("shared_decks.duplicate_publish_new")}
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() => setDuplicatePrompt(null)}
+                                accessibilityRole="button"
+                                className="min-h-[44px] items-center justify-center"
+                            >
+                                <Text style={{ color: tokens.primaryText }} className="text-[15px] font-medium">
+                                    {t("shared_decks.cancel")}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }

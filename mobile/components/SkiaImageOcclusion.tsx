@@ -72,6 +72,10 @@ const SkiaImageOcclusion: React.FC<Props> = ({
     const primaryText = palette.text.primary[mode];
     const mutedText = palette.text.muted[mode];
     const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
+    const selectedTextColor = isDark ? palette.primary.brightDark : palette.primary.bright;
+    const dangerColor = palette.danger[mode];
+    const warningColor = palette.warning[mode];
+    const canvasBg = palette.canvas[mode];
 
     const resolvedSource = useMemo(() => {
         const norm = normalizeImageUri(imageUri);
@@ -142,8 +146,13 @@ const SkiaImageOcclusion: React.FC<Props> = ({
 
     if (!skiaImage) {
         return (
-            <View style={[styles.loadingContainer, { aspectRatio }]}>
-                <ActivityIndicator size="large" color="#5F4F73" />
+            <View
+                style={[
+                    styles.loadingContainer,
+                    { aspectRatio, backgroundColor: canvasBg, borderRadius: controlRadius }
+                ]}
+            >
+                <ActivityIndicator size="large" color={highlightColor} />
             </View>
         );
     }
@@ -486,10 +495,10 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                                 <MaterialIcons
                                     name="pan-tool"
                                     size={15}
-                                    color={isPanMode ? highlightColor : primaryText}
+                                    color={isPanMode ? selectedTextColor : primaryText}
                                 />
                                 <Text
-                                    style={{ color: isPanMode ? highlightColor : primaryText }}
+                                    style={{ color: isPanMode ? selectedTextColor : primaryText }}
                                     className="text-xs font-medium ml-1.5"
                                 >
                                     {t("image_occlusion.pan_mode")}
@@ -518,7 +527,10 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
                 onTouchCancel={handleTouchEnd}
-                style={[styles.container, { aspectRatio }]}
+                style={[
+                    styles.container,
+                    { aspectRatio, backgroundColor: canvasBg, borderRadius: controlRadius }
+                ]}
             >
                 <Canvas style={StyleSheet.absoluteFill}>
                     <Image
@@ -541,40 +553,44 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                                         y={sr.y}
                                         width={sr.width}
                                         height={sr.height}
-                                        color={isSelected ? "rgba(239, 68, 68, 0.35)" : "rgba(30, 64, 175, 0.5)"}
+                                        color={
+                                            isSelected
+                                                ? `${dangerColor}59`
+                                                : `${warningColor}80`
+                                        }
                                     />
                                     <Rect
                                         x={sr.x}
                                         y={sr.y}
                                         width={sr.width}
                                         height={sr.height}
-                                        color={isSelected ? "#ef4444" : "#5F4F73"}
+                                        color={isSelected ? dangerColor : warningColor}
                                         style="stroke"
                                         strokeWidth={2}
                                     />
                                     {isSelected && (
                                         <>
-                                            <Rect x={sr.x - 6} y={sr.y - 6} width={12} height={12} color="#ef4444" />
+                                            <Rect x={sr.x - 6} y={sr.y - 6} width={12} height={12} color={dangerColor} />
                                             <Rect
                                                 x={sr.x + sr.width - 6}
                                                 y={sr.y - 6}
                                                 width={12}
                                                 height={12}
-                                                color="#ef4444"
+                                                color={dangerColor}
                                             />
                                             <Rect
                                                 x={sr.x - 6}
                                                 y={sr.y + sr.height - 6}
                                                 width={12}
                                                 height={12}
-                                                color="#ef4444"
+                                                color={dangerColor}
                                             />
                                             <Rect
                                                 x={sr.x + sr.width - 6}
                                                 y={sr.y + sr.height - 6}
                                                 width={12}
                                                 height={12}
-                                                color="#ef4444"
+                                                color={dangerColor}
                                             />
                                         </>
                                     )}
@@ -589,14 +605,14 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                                 y={drawingBox.y}
                                 width={drawingBox.width}
                                 height={drawingBox.height}
-                                color="rgba(239, 68, 68, 0.35)"
+                                color={`${dangerColor}59`}
                             />
                             <Rect
                                 x={drawingBox.x}
                                 y={drawingBox.y}
                                 width={drawingBox.width}
                                 height={drawingBox.height}
-                                color="#ef4444"
+                                color={dangerColor}
                                 style="stroke"
                                 strokeWidth={2}
                             />
@@ -611,15 +627,11 @@ const SkiaImageOcclusion: React.FC<Props> = ({
 const styles = StyleSheet.create({
     container: {
         width: "100%",
-        backgroundColor: "#111",
-        borderRadius: 16,
         overflow: "hidden",
         position: "relative",
     },
     loadingContainer: {
         width: "100%",
-        backgroundColor: "#111",
-        borderRadius: 16,
         justifyContent: "center",
         alignItems: "center",
     },

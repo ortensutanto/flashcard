@@ -16,7 +16,7 @@ import { palette } from "../constants/theme";
 
 export const SyncButton: React.FC = () => {
     const { syncState, pendingCounts, cloudUpdatesCount, isPanelOpen, setIsPanelOpen } = useSync();
-    const { settings } = useAppSettings();
+    const { settings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
     const mode = isDark ? "dark" : "light";
@@ -46,9 +46,9 @@ export const SyncButton: React.FC = () => {
         if (syncState === "syncing") {
             iconColor = isDark ? palette.primary.dark : palette.primary.default;
         } else if (syncState === "error") {
-            iconColor = "#f43f5e";
+            iconColor = palette.rating.again[mode];
         } else if (pendingCounts.total > 0) {
-            iconColor = "#f59e0b";
+            iconColor = palette.rating.hard[mode];
         } else if (cloudUpdatesCount > 0) {
             iconColor = isDark ? palette.primary.dark : palette.primary.default;
         } else {
@@ -62,12 +62,12 @@ export const SyncButton: React.FC = () => {
             disabled={!isSignedIn}
             onPress={() => setIsPanelOpen(!isPanelOpen)}
             accessibilityRole="button"
-            accessibilityLabel={isSignedIn ? "Sync status" : "Sign in to sync"}
+            accessibilityLabel={isSignedIn ? t("sync.sync_status") : t("profile.sign_in")}
             className={`w-10 h-10 rounded-full items-center justify-center relative ${
                 !isSignedIn ? "opacity-50" : ""
             }`}
         >
-            <Animated.View style={[{ width: 24, height: 24 }, animatedStyle]} className="items-center justify-center">
+            <Animated.View style={[{ width: 28, height: 28 }, animatedStyle]} className="items-center justify-center">
                 <MaterialIcons
                     name={
                         !isSignedIn
@@ -80,16 +80,25 @@ export const SyncButton: React.FC = () => {
                             ? "cloud-download"
                             : "sync"
                     }
-                    size={20}
+                    size={24}
                     color={iconColor}
                 />
             </Animated.View>
 
-            {isSignedIn && (
-                pendingCounts.total > 0 ? (
-                    <View className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 bg-amber-500 rounded-full items-center justify-center border-2 border-white dark:border-gray-900">
+            {isSignedIn &&
+                (pendingCounts.total > 0 ? (
+                    <View
+                        style={{
+                            backgroundColor: palette.rating.hard[mode],
+                            borderColor: palette.canvas[mode]
+                        }}
+                        className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full items-center justify-center border-2"
+                    >
                         <Text
-                            className="text-white text-xs leading-none font-bold"
+                            style={{
+                                color: isDark ? palette.primary.inkDark : palette.primary.ink
+                            }}
+                            className="text-[11px] leading-none font-bold"
                             numberOfLines={1}
                             allowFontScaling={false}
                         >
@@ -97,11 +106,22 @@ export const SyncButton: React.FC = () => {
                         </Text>
                     </View>
                 ) : cloudUpdatesCount > 0 ? (
-                    <View className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-primary-500 rounded-full border-2 border-white dark:border-gray-900" />
+                    <View
+                        style={{
+                            backgroundColor: isDark ? palette.primary.dark : palette.primary.default,
+                            borderColor: palette.canvas[mode]
+                        }}
+                        className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2"
+                    />
                 ) : syncState === "error" ? (
-                    <View className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-rose-500 rounded-full border-2 border-white dark:border-gray-900" />
-                ) : null
-            )}
+                    <View
+                        style={{
+                            backgroundColor: palette.rating.again[mode],
+                            borderColor: palette.canvas[mode]
+                        }}
+                        className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2"
+                    />
+                ) : null)}
         </TouchableOpacity>
     );
 };

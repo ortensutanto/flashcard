@@ -5,7 +5,9 @@ import {
     TouchableOpacity,
     ScrollView,
     Switch,
-    Alert
+    Alert,
+    Modal,
+    Pressable
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useFocusEffect } from "expo-router";
@@ -36,6 +38,9 @@ export default function NotificationsSettingsScreen() {
     const canvasBg = palette.canvas[mode];
 
     const [badgeData, setBadgeData] = useState<BadgeData | null>(null);
+    const [isCustomTimeVisible, setIsCustomTimeVisible] = useState(false);
+    const [customHour, setCustomHour] = useState(20);
+    const [customMinute, setCustomMinute] = useState(0);
 
     useFocusEffect(
         useCallback(() => {
@@ -99,6 +104,27 @@ export default function NotificationsSettingsScreen() {
         }
     };
 
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const formatTime = (h: number, m: number) => `${pad(h)}:${pad(m)}`;
+    const isPresetTime = REMINDER_TIMES.includes(settings.studyReminderTime);
+
+    const openCustomTime = () => {
+        const [rawHour, rawMinute] = (settings.studyReminderTime || "20:00").split(":").map(Number);
+        const hour = Number.isFinite(rawHour) ? Math.min(23, Math.max(0, rawHour)) : 20;
+        const minute = Number.isFinite(rawMinute) ? Math.min(55, Math.max(0, Math.round(rawMinute / 5) * 5)) : 0;
+        setCustomHour(hour);
+        setCustomMinute(minute);
+        setIsCustomTimeVisible(true);
+    };
+
+    const stepHour = (delta: number) => setCustomHour((prev) => (prev + delta + 24) % 24);
+    const stepMinute = (delta: number) => setCustomMinute((prev) => (prev + delta + 60) % 60);
+
+    const saveCustomTime = () => {
+        setIsCustomTimeVisible(false);
+        void handleSelectTime(formatTime(customHour, customMinute));
+    };
+
     const todayReviews = badgeData?.todayReviewsCount ?? 0;
     const goalCards = settings.dailyGoalCards || 50;
     const progressPct = Math.min(Math.round((todayReviews / goalCards) * 100), 100);
@@ -107,6 +133,11 @@ export default function NotificationsSettingsScreen() {
         backgroundColor: tokens.controlFill,
         borderRadius: tokens.controlRadius,
         ...tokens.controlShadow.card
+    };
+    const raisedSurface = {
+        backgroundColor: tokens.controlFillRaise,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
     };
 
     return (
@@ -216,7 +247,7 @@ export default function NotificationsSettingsScreen() {
                     </View>
 
                     {settings.studyReminderEnabled ? (
-                        <View className="flex-row gap-2 px-4 pb-4">
+                        <View className="flex-row gap-2 px-4 pb-3">
                             {REMINDER_TIMES.map((timeStr) => {
                                 const isSelected = settings.studyReminderTime === timeStr;
 
@@ -247,8 +278,164 @@ export default function NotificationsSettingsScreen() {
                             })}
                         </View>
                     ) : null}
+
+                    {settings.studyReminderEnabled ? (
+                        <TouchableOpacity
+                            activeOpacity={0.7}
+                            onPress={openCustomTime}
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                                isPresetTime
+                                    ? t("notifications.custom_time")
+                                    : `${t("notifications.custom_time")}: ${settings.studyReminderTime}`
+                            }
+                            style={{
+                                backgroundColor: tokens.controlFillRaise,
+                                borderRadius: tokens.controlRadius
+                            }}
+                            className="mx-4 mb-4 min-h-[48px] px-4 flex-row items-center gap-3"
+                        >
+                            <MaterialIcons name="schedule" size={18} color={tokens.secondaryText} />
+                            <Text style={{ color: tokens.primaryText }} className="flex-1 text-[15px]">
+                                {t("notifications.custom_time")}
+                            </Text>
+                            <Text
+                                style={{ color: isPresetTime ? tokens.secondaryText : tokens.highlight }}
+                                className="text-[15px] font-medium"
+                            >
+                                {isPresetTime ? t("notifications.custom_time_set") : settings.studyReminderTime}
+                            </Text>
+                            <MaterialIcons name="chevron-right" size={18} color={tokens.secondaryText} />
+                        </TouchableOpacity>
+                    ) : null}
                 </View>
             </ScrollView>
+
+            <Modal
+                visible={isCustomTimeVisible}
+                transparent
+                animationType="fade"
+                statusBarTranslucent
+                onRequestClose={() => setIsCustomTimeVisible(false)}
+            >
+                <View className="flex-1 bg-black/50 justify-center items-center px-6">
+                    <Pressable
+                        className="absolute inset-0"
+                        onPress={() => setIsCustomTimeVisible(false)}
+                        accessible={false}
+                    />
+                    <View
+                        accessibilityViewIsModal
+                        style={{
+                            width: "100%",
+                            maxWidth: 380,
+                            backgroundColor: tokens.controlFill,
+                            borderRadius: tokens.controlRadius,
+                            ...tokens.controlShadow.card
+                        }}
+                        className="p-6"
+                    >
+                        <View className="flex-row justify-between items-center pb-3">
+                            <Text style={{ color: tokens.title }} className="text-[20px] font-bold flex-1 pr-2">
+                                {t("notifications.custom_time_title")}
+                            </Text>
+                            <TouchableOpacity
+                                onPress={() => setIsCustomTimeVisible(false)}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("settings.close")}
+                                style={{ width: 44, height: 44, marginRight: -8, alignItems: "center", justifyContent: "center" }}
+                            >
+                                <MaterialIcons name="close" size={22} color={tokens.primaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} className="mb-2" />
+
+                        <Text style={{ color: tokens.emphasisText }} className="text-[26px] font-bold text-center my-4">
+                            {formatTime(customHour, customMinute)}
+                        </Text>
+
+                        <View className="flex-row gap-3 mb-5">
+                            <View style={raisedSurface} className="flex-1 p-3 items-center">
+                                <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium">
+                                    {t("notifications.custom_hour")}
+                                </Text>
+                                <View className="flex-row gap-2 mt-2">
+                                    <TouchableOpacity
+                                        onPress={() => stepHour(-1)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${t("notifications.custom_hour")} −`}
+                                        style={{ width: 44, height: 44, borderRadius: tokens.controlRadius, backgroundColor: tokens.controlFill }}
+                                        className="items-center justify-center"
+                                    >
+                                        <MaterialIcons name="remove" size={20} color={tokens.primaryText} />
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        onPress={() => stepHour(1)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${t("notifications.custom_hour")} +`}
+                                        style={{ width: 44, height: 44, borderRadius: tokens.controlRadius, backgroundColor: tokens.controlFill }}
+                                        className="items-center justify-center"
+                                    >
+                                        <MaterialIcons name="add" size={20} color={tokens.primaryText} />
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            <View style={raisedSurface} className="flex-1 p-3 items-center">
+                                <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium">
+                                    {t("notifications.custom_minute")}
+                                </Text>
+                                <View className="flex-row gap-2 mt-2">
+                                    <TouchableOpacity
+                                        onPress={() => stepMinute(-5)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${t("notifications.custom_minute")} −`}
+                                        style={{ width: 44, height: 44, borderRadius: tokens.controlRadius, backgroundColor: tokens.controlFill }}
+                                        className="items-center justify-center"
+                                    >
+                                        <MaterialIcons name="remove" size={20} color={tokens.primaryText} />
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        onPress={() => stepMinute(5)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${t("notifications.custom_minute")} +`}
+                                        style={{ width: 44, height: 44, borderRadius: tokens.controlRadius, backgroundColor: tokens.controlFill }}
+                                        className="items-center justify-center"
+                                    >
+                                        <MaterialIcons name="add" size={20} color={tokens.primaryText} />
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        </View>
+
+                        <View className="flex-row gap-3">
+                            <TouchableOpacity
+                                onPress={() => setIsCustomTimeVisible(false)}
+                                activeOpacity={0.85}
+                                accessibilityRole="button"
+                                style={raisedSurface}
+                                className="flex-1 min-h-[48px] items-center justify-center"
+                            >
+                                <Text style={{ color: tokens.primaryText }} className="text-[15px] font-medium">
+                                    {t("notifications.cancel")}
+                                </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                onPress={saveCustomTime}
+                                activeOpacity={0.85}
+                                accessibilityRole="button"
+                                style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                                className="flex-1 min-h-[48px] items-center justify-center"
+                            >
+                                <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
+                                    {t("notifications.save")}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }

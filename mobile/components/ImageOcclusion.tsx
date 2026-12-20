@@ -7,7 +7,9 @@ import {
   GestureResponderEvent,
 } from 'react-native';
 import Svg, { Polygon, Rect } from 'react-native-svg';
+import { useColorScheme } from 'nativewind';
 import { OcclusionBox } from '../types';
+import { palette } from '../constants/theme';
 
 interface Props {
   imageUri: string;
@@ -42,6 +44,12 @@ const ImageOcclusion: React.FC<Props> = ({
   const [layoutSize, setLayoutSize] = useState({ width: 0, height: 0 });
   const [startPoint, setStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [drawingBox, setDrawingBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const { colorScheme } = useColorScheme();
+  const mode = colorScheme === "dark" ? "dark" : "light";
+  const warningColor = palette.warning[mode];
+  const dangerColor = palette.danger[mode];
+  const canvasBg = palette.canvas[mode];
+  const controlRadius = palette.control.radius;
 
 if (!imageUri || imageWidth === 0 || imageHeight === 0) {
     return null;
@@ -98,16 +106,16 @@ setStartPoint(null);
     setDrawingBox(null);
   };
 
-const layoutScaleX = layoutSize.width / imageWidth;
-  const layoutScaleY = layoutSize.height / imageHeight;
-
 return (
     <View
       onLayout={onLayout}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      style={[styles.container, { aspectRatio }]}
+      style={[
+        styles.container,
+        { aspectRatio, backgroundColor: canvasBg, borderRadius: controlRadius },
+      ]}
     >
       <Image
         source={{ uri: imageUri }}
@@ -127,8 +135,8 @@ return (
             <Polygon
               key={`poly-${index}`}
               points={points}
-              fill="rgba(30,64,175,0.72)"
-              stroke="#5F4F73"
+              fill={`${warningColor}B8`}
+              stroke={warningColor}
               strokeWidth="2"
             />
           ))}
@@ -141,8 +149,8 @@ return (
               y={box.y}
               width={box.width}
               height={box.height}
-              fill="rgba(30,64,175,0.72)"
-              stroke="#5F4F73"
+              fill={`${warningColor}B8`}
+              stroke={warningColor}
               strokeWidth="2"
             />
           ))}
@@ -159,8 +167,8 @@ return (
             width: drawingBox.width,
             height: drawingBox.height,
             borderWidth: 2,
-            borderColor: '#ef4444',
-            backgroundColor: 'rgba(239, 68, 68, 0.3)',
+            borderColor: dangerColor,
+            backgroundColor: `${dangerColor}4D`,
           }}
         />
       )}
@@ -171,8 +179,6 @@ return (
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    backgroundColor: '#111',
-    borderRadius: 16,
     overflow: 'hidden',
     position: 'relative',
   },

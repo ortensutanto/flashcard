@@ -509,18 +509,17 @@ export default function ReviewScreen() {
                         >
                             <View className="flex-row gap-2">
                                 {currentRatings.map((r) => {
-                                    // Grade fills stay on the dark values in both themes: they
-                                    // sit on the canvas, and #151A16 reads at 6.6:1 or better
-                                    // on every one of them.
                                     const fill =
                                         r.value === Rating.Again
-                                            ? palette.danger.dark
+                                            ? palette.danger[mode]
                                             : r.value === Rating.Hard
-                                            ? palette.warning.dark
+                                            ? palette.warning[mode]
                                             : r.value === Rating.Good
-                                            ? palette.primary.dark
-                                            : palette.accent.dark;
-                                    const ink = palette.primary.inkDark;
+                                            ? isDark
+                                                ? palette.primary.dark
+                                                : palette.rating.good.light
+                                            : palette.accent[mode];
+                                    const ink = highlightInk;
 
                                     return (
                                         <TouchableOpacity

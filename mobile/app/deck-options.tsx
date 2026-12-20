@@ -114,7 +114,7 @@ export default function DeckOptionsScreen() {
     const secondaryText = palette.text.secondary[mode];
     const hairline = palette.border[mode];
     const dangerColor = palette.danger[mode];
-    const titleColor = palette.primary.brightDark;
+    const titleColor = isDark ? palette.primary.brightDark : palette.primary.bright;
     const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
     const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
 

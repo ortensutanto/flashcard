@@ -12,6 +12,7 @@ import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useSync } from "../hooks/useSync";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { palette, controlTokens } from "../constants/theme";
 
 export const SyncStatusPanel: React.FC = () => {
     const router = useRouter();
@@ -29,6 +30,8 @@ export const SyncStatusPanel: React.FC = () => {
     const { settings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
 
     const isSignedIn = Boolean(settings.authToken);
 
@@ -44,11 +47,10 @@ export const SyncStatusPanel: React.FC = () => {
         if (diffMin < 60) return t("sync_panel.minutes_ago").replace("{count}", String(diffMin));
         const diffHours = Math.floor(diffMin / 60);
         if (diffHours < 24) return t("sync_panel.hours_ago").replace("{count}", String(diffHours));
-        return new Date(lastSyncAt).toLocaleDateString();
+        return new Date(lastSyncAt).toLocaleDateString(settings.language);
     };
 
     const isSyncing = syncState === "syncing";
-    const mutedIcon = isDark ? "#B4ACBE" : "#8E8496";
 
     const rows = [
         { key: "cards", icon: "content-copy" as const, label: t("sync_panel.cards"), pending: pendingCounts.cards },
@@ -61,6 +63,17 @@ export const SyncStatusPanel: React.FC = () => {
         }
     ];
 
+    const panelSurface = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.card
+    };
+    const raisedSurface = {
+        backgroundColor: tokens.controlFillRaise,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
+
     return (
         <Modal
             transparent
@@ -69,53 +82,79 @@ export const SyncStatusPanel: React.FC = () => {
             onRequestClose={() => setIsPanelOpen(false)}
         >
             <Pressable
-                className="flex-1 bg-black/50"
+                className="flex-1 bg-black/55"
                 onPress={() => setIsPanelOpen(false)}
-                accessibilityLabel={t("sync.title")}
+                accessibilityRole="button"
+                accessibilityLabel={t("settings.close")}
             >
                 <View className="pt-20 px-6 items-end">
                     <Pressable
                         onPress={(e) => e.stopPropagation()}
                         accessibilityViewIsModal
-                        className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5"
-                        style={{
-                            shadowColor: "#000",
-                            shadowOpacity: isDark ? 0.5 : 0.16,
-                            shadowRadius: 32,
-                            shadowOffset: { width: 0, height: 12 },
-                            elevation: 16
-                        }}
+                        style={panelSurface}
+                        className="w-full max-w-[380px] p-5"
                     >
-                        <View className="pb-4 border-b border-gray-200 dark:border-gray-700 mb-4">
-                            <View className="flex-row items-center gap-2">
-                                <MaterialIcons name="cloud-done" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                                <Text className="text-gray-800 dark:text-gray-100 font-bold text-lg">
+                        <View className="flex-row items-center justify-between">
+                            <View className="flex-row items-center gap-2 flex-1 pr-2">
+                                <MaterialIcons name="cloud-done" size={20} color={tokens.highlight} />
+                                <Text style={{ color: tokens.title }} className="text-[20px] font-bold flex-1">
                                     {t("sync.sync_status")}
                                 </Text>
                             </View>
-                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                                {t("sync_panel.last_sync").replace("{value}", formatLastSync())}
-                            </Text>
+                            <TouchableOpacity
+                                onPress={() => setIsPanelOpen(false)}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("settings.close")}
+                                style={{ width: 44, height: 44, marginRight: -10 }}
+                                className="items-center justify-center"
+                            >
+                                <MaterialIcons name="close" size={22} color={tokens.primaryText} />
+                            </TouchableOpacity>
                         </View>
 
-                        <View className="mb-5">
-                            {rows.map((row, idx) => (
+                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] -mt-1">
+                            {t("sync_panel.last_sync").replace("{value}", formatLastSync())}
+                        </Text>
+
+                        <View
+                            style={{ height: 1, backgroundColor: tokens.hairline }}
+                            className="my-4"
+                        />
+
+                        <View className="mb-4">
+                            {rows.map((row) => (
                                 <View
                                     key={row.key}
-                                    className={`flex-row justify-between items-center py-3 `}
+                                    className="min-h-[40px] flex-row justify-between items-center gap-3 py-1.5"
                                 >
-                                    <View className="flex-row items-center gap-2.5">
-                                        <MaterialIcons name={row.icon} size={18} color={mutedIcon} />
-                                        <Text className="text-gray-800 dark:text-gray-100 font-medium text-base">
+                                    <View className="flex-row items-center gap-2.5 flex-1 pr-2">
+                                        <MaterialIcons
+                                            name={row.icon}
+                                            size={18}
+                                            color={tokens.secondaryText}
+                                        />
+                                        <Text
+                                            style={{ color: tokens.primaryText }}
+                                            className="text-[15px] flex-1"
+                                        >
                                             {row.label}
                                         </Text>
                                     </View>
                                     {row.pending > 0 ? (
-                                        <Text className="text-amber-700 dark:text-amber-300 font-bold text-base">
-                                            {t("sync_panel.pending").replace("{count}", String(row.pending))}
+                                        <Text
+                                            style={{ color: palette.rating.hard[mode] }}
+                                            className="text-[15px] font-medium"
+                                        >
+                                            {t("sync_panel.pending").replace(
+                                                "{count}",
+                                                String(row.pending)
+                                            )}
                                         </Text>
                                     ) : (
-                                        <Text className="text-primary-700 dark:text-primary-400 font-medium text-base">
+                                        <Text
+                                            style={{ color: palette.rating.good[mode] }}
+                                            className="text-[15px] font-medium"
+                                        >
                                             {t("sync_panel.up_to_date")}
                                         </Text>
                                     )}
@@ -124,26 +163,32 @@ export const SyncStatusPanel: React.FC = () => {
                         </View>
 
                         {cloudUpdatesCount > 0 && (
-                            <View className="bg-primary-50 dark:bg-primary-950/60 p-3.5 rounded-xl border border-primary-200 dark:border-primary-900 mb-4 flex-row justify-between items-center gap-3">
-                                <View className="flex-row items-center gap-2 flex-1">
-                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-base flex-1">
-                                        {t("sync_panel.updates_available")}
-                                    </Text>
-                                </View>
+                            <View
+                                style={raisedSurface}
+                                className="p-3.5 mb-4 flex-row items-center gap-3"
+                            >
+                                <Text
+                                    style={{ color: tokens.title }}
+                                    className="text-[15px] font-medium flex-1"
+                                >
+                                    {t("sync_panel.updates_available")}
+                                </Text>
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={importUpdates}
                                     disabled={isSyncing}
                                     accessibilityRole="button"
                                     accessibilityState={{ disabled: isSyncing }}
-                                    className={`h-11 px-4 rounded-lg items-center justify-center ${
-                                        isSyncing ? "bg-gray-100 dark:bg-gray-800" : "bg-primary-800"
-                                    }`}
+                                    style={{
+                                        backgroundColor: tokens.highlight,
+                                        borderRadius: tokens.controlRadius,
+                                        opacity: isSyncing ? 0.5 : 1
+                                    }}
+                                    className="min-h-[44px] px-4 items-center justify-center"
                                 >
                                     <Text
-                                        className={`text-sm font-bold ${
-                                            isSyncing ? "text-gray-500 dark:text-gray-400" : "text-white"
-                                        }`}
+                                        style={{ color: tokens.highlightInk }}
+                                        className="text-[15px] font-medium"
                                     >
                                         {t("sync_panel.import")}
                                     </Text>
@@ -152,9 +197,19 @@ export const SyncStatusPanel: React.FC = () => {
                         )}
 
                         {lastError && (
-                            <View className="bg-rose-50 dark:bg-rose-950/60 p-3.5 rounded-xl border border-rose-200 dark:border-rose-900 mb-4 flex-row items-start gap-2">
-                                <MaterialIcons name="error-outline" size={18} color={isDark ? "#fb7185" : "#e11d48"} />
-                                <Text className="text-rose-800 dark:text-rose-300 text-base flex-1">
+                            <View
+                                style={raisedSurface}
+                                className="p-3.5 mb-4 flex-row items-start gap-2"
+                            >
+                                <MaterialIcons
+                                    name="error-outline"
+                                    size={18}
+                                    color={palette.rating.again[mode]}
+                                />
+                                <Text
+                                    style={{ color: tokens.primaryText }}
+                                    className="text-[15px] leading-[21px] flex-1"
+                                >
                                     {lastError}
                                 </Text>
                             </View>
@@ -167,21 +222,35 @@ export const SyncStatusPanel: React.FC = () => {
                                 activeOpacity={0.85}
                                 accessibilityRole="button"
                                 accessibilityState={{ disabled: isSyncing }}
-                                className={`h-14 rounded-xl items-center justify-center flex-row gap-2 ${
-                                    isSyncing ? "bg-gray-100 dark:bg-gray-800" : "bg-primary-800"
-                                }`}
+                                style={{
+                                    backgroundColor: tokens.highlight,
+                                    borderRadius: tokens.controlRadius
+                                }}
+                                className="min-h-[52px] items-center justify-center flex-row gap-2"
                             >
                                 {isSyncing ? (
                                     <>
-                                        <ActivityIndicator color={mutedIcon} size="small" />
-                                        <Text className="text-gray-600 dark:text-gray-300 font-bold text-base">
+                                        <ActivityIndicator color={tokens.highlightInk} size="small" />
+                                        <Text
+                                            style={{ color: tokens.highlightInk }}
+                                            className="text-[15px] font-medium"
+                                        >
                                             {t("sync.status_syncing")}
                                         </Text>
                                     </>
                                 ) : (
                                     <>
-                                        <MaterialIcons name="sync" size={18} color="#ffffff" />
-                                        <Text className="text-white font-bold text-base">{t("sync.sync_now")}</Text>
+                                        <MaterialIcons
+                                            name="sync"
+                                            size={18}
+                                            color={tokens.highlightInk}
+                                        />
+                                        <Text
+                                            style={{ color: tokens.highlightInk }}
+                                            className="text-[15px] font-medium"
+                                        >
+                                            {t("sync.sync_now")}
+                                        </Text>
                                     </>
                                 )}
                             </TouchableOpacity>
@@ -193,9 +262,18 @@ export const SyncStatusPanel: React.FC = () => {
                                 }}
                                 activeOpacity={0.85}
                                 accessibilityRole="button"
-                                className="h-14 bg-primary-800 rounded-xl items-center justify-center"
+                                style={{
+                                    backgroundColor: tokens.highlight,
+                                    borderRadius: tokens.controlRadius
+                                }}
+                                className="min-h-[52px] items-center justify-center"
                             >
-                                <Text className="text-white font-bold text-base">{t("sync_panel.sign_in")}</Text>
+                                <Text
+                                    style={{ color: tokens.highlightInk }}
+                                    className="text-[15px] font-medium"
+                                >
+                                    {t("sync_panel.sign_in")}
+                                </Text>
                             </TouchableOpacity>
                         )}
                     </Pressable>

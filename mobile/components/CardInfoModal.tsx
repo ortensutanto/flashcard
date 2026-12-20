@@ -105,13 +105,16 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
     const getRatingLabel = (rating: number) => {
         switch (rating) {
             case 1:
-                return { text: t("stats.answer_again"), color: palette.danger.dark };
+                return { text: t("stats.answer_again"), color: palette.rating.again[isDark ? "dark" : "light"] };
             case 2:
-                return { text: t("stats.answer_hard"), color: palette.warning.dark };
+                return { text: t("stats.answer_hard"), color: palette.rating.hard[isDark ? "dark" : "light"] };
             case 3:
-                return { text: t("stats.answer_good"), color: palette.primary.dark };
+                return { text: t("stats.answer_good"), color: palette.rating.good[isDark ? "dark" : "light"] };
             case 4:
-                return { text: t("stats.answer_easy"), color: palette.accent.dark };
+                return {
+                    text: t("stats.answer_easy"),
+                    color: isDark ? palette.accent.dark : palette.accent.light
+                };
             default:
                 return { text: t("card_info.state_review"), color: tokens.secondaryText };
         }

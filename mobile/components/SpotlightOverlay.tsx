@@ -438,8 +438,8 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                         tooltipAnimatedStyle,
                         {
                             zIndex: 20,
-                            shadowColor: "#000",
-                            shadowOpacity: isDark ? 0.55 : 0.24,
+                            shadowColor: "#2A2A20",
+                            shadowOpacity: isDark ? 0.55 : 0.2,
                             shadowRadius: 28,
                             shadowOffset: { width: 0, height: 12 },
                             elevation: 20

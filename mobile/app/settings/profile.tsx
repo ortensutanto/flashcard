@@ -6,7 +6,9 @@ import {
     TouchableOpacity,
     ScrollView,
     Alert,
-    ActivityIndicator
+    ActivityIndicator,
+    Modal,
+    Pressable
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
@@ -30,6 +32,8 @@ export default function ProfileSettingsScreen() {
     const [usernameInput, setUsernameInput] = useState(settings.username);
     const [emailInput, setEmailInput] = useState(settings.email);
     const [isSaving, setIsSaving] = useState(false);
+    const [isLogoutVisible, setIsLogoutVisible] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
 
     useEffect(() => {
         setUsernameInput(settings.username);
@@ -42,15 +46,16 @@ export default function ProfileSettingsScreen() {
         }
 
         if (!usernameInput.trim()) {
-            Alert.alert(t("auth.error_required_title"), t("auth.error_name_required"));
+            setFormError(t("auth.error_name_required"));
             return;
         }
 
         if (!emailInput.trim() || !emailInput.includes("@")) {
-            Alert.alert(t("auth.error_required_title"), t("auth.error_email_required"));
+            setFormError(t("auth.error_email_required"));
             return;
         }
 
+        setFormError(null);
         setIsSaving(true);
         try {
             await updateProfileApi(settings.authToken, usernameInput.trim(), emailInput.trim());
@@ -69,29 +74,14 @@ export default function ProfileSettingsScreen() {
     };
 
     const handleLogout = () => {
-        Alert.alert(t("profile.log_out_confirm_title"), t("profile.log_out_confirm_msg"), [
-            { text: t("profile.cancel"), style: "cancel" },
-            {
-                text: t("profile.log_out_keep_data"),
-                style: "default",
-                onPress: async () => {
-                    await logout({ clearLocalData: false });
-                    setUsernameInput("");
-                    setEmailInput("");
-                    Alert.alert(t("profile.log_out_confirm_title"), t("profile.logged_out_msg"));
-                }
-            },
-            {
-                text: t("profile.log_out_clear_data"),
-                style: "destructive",
-                onPress: async () => {
-                    await logout({ clearLocalData: true });
-                    setUsernameInput("");
-                    setEmailInput("");
-                    Alert.alert(t("profile.log_out_confirm_title"), t("profile.logged_out_cleared_msg"));
-                }
-            }
-        ]);
+        setIsLogoutVisible(true);
+    };
+
+    const performLogout = async (clearLocalData: boolean) => {
+        setIsLogoutVisible(false);
+        await logout({ clearLocalData });
+        setUsernameInput("");
+        setEmailInput("");
     };
 
     const cardSurface = {
@@ -180,7 +170,10 @@ export default function ProfileSettingsScreen() {
                                     style={{ color: tokens.primaryText }}
                                     className="flex-1 text-[15px] p-0"
                                     value={usernameInput}
-                                    onChangeText={setUsernameInput}
+                                    onChangeText={(value) => {
+                                        setUsernameInput(value);
+                                        if (formError) setFormError(null);
+                                    }}
                                     placeholder={t("profile.username_placeholder")}
                                     placeholderTextColor={tokens.secondaryText}
                                     accessibilityLabel={t("profile.username")}
@@ -197,7 +190,10 @@ export default function ProfileSettingsScreen() {
                                     style={{ color: tokens.primaryText }}
                                     className="flex-1 text-[15px] p-0"
                                     value={emailInput}
-                                    onChangeText={setEmailInput}
+                                    onChangeText={(value) => {
+                                        setEmailInput(value);
+                                        if (formError) setFormError(null);
+                                    }}
                                     keyboardType="email-address"
                                     autoCapitalize="none"
                                     placeholder={t("profile.email_placeholder")}
@@ -225,6 +221,30 @@ export default function ProfileSettingsScreen() {
                             </View>
                             <MaterialIcons name="chevron-right" size={18} color={tokens.secondaryText} />
                         </TouchableOpacity>
+
+                        {formError ? (
+                            <View
+                                accessibilityLiveRegion="polite"
+                                style={{
+                                    backgroundColor: tokens.controlFillRaise,
+                                    borderRadius: tokens.controlRadius,
+                                    ...tokens.controlShadow.chip
+                                }}
+                                className="mb-4 p-3 flex-row items-center gap-2"
+                            >
+                                <MaterialIcons
+                                    name="error-outline"
+                                    size={18}
+                                    color={palette.rating.again[mode]}
+                                />
+                                <Text
+                                    style={{ color: tokens.primaryText }}
+                                    className="text-[13px] leading-[18px] flex-1"
+                                >
+                                    {formError}
+                                </Text>
+                            </View>
+                        ) : null}
 
                         <TouchableOpacity
                             onPress={handleSave}
@@ -261,6 +281,100 @@ export default function ProfileSettingsScreen() {
                     </>
                 ) : null}
             </ScrollView>
+
+            <Modal
+                visible={isLogoutVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setIsLogoutVisible(false)}
+            >
+                <View className="flex-1 bg-black/50 justify-center items-center px-6">
+                    <Pressable
+                        className="absolute inset-0"
+                        onPress={() => setIsLogoutVisible(false)}
+                        accessible={false}
+                    />
+                    <View
+                        accessibilityViewIsModal
+                        style={cardSurface}
+                        className="w-full max-w-sm p-5"
+                    >
+                        <View className="flex-row items-center justify-between pb-1">
+                            <Text style={{ color: tokens.title }} className="text-[20px] font-bold flex-1 pr-2">
+                                {t("profile.log_out_confirm_title")}
+                            </Text>
+                            <TouchableOpacity
+                                onPress={() => setIsLogoutVisible(false)}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("settings.close")}
+                                style={{ width: 44, height: 44, marginRight: -10 }}
+                                className="items-center justify-center"
+                            >
+                                <MaterialIcons name="close" size={22} color={tokens.primaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <Text
+                            style={{ color: tokens.secondaryText }}
+                            className="text-[15px] leading-[21px] mt-1 mb-5"
+                        >
+                            {t("profile.log_out_confirm_msg")}
+                        </Text>
+
+                        <View className="gap-2.5">
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() => performLogout(false)}
+                                accessibilityRole="button"
+                                style={{
+                                    backgroundColor: tokens.highlight,
+                                    borderRadius: tokens.controlRadius
+                                }}
+                                className="min-h-[48px] items-center justify-center"
+                            >
+                                <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
+                                    {t("profile.log_out_keep_data")}
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() => performLogout(true)}
+                                accessibilityRole="button"
+                                style={{
+                                    backgroundColor: tokens.controlFillRaise,
+                                    borderRadius: tokens.controlRadius,
+                                    ...tokens.controlShadow.chip
+                                }}
+                                className="min-h-[48px] px-4 flex-row items-center justify-center gap-2"
+                            >
+                                <MaterialIcons
+                                    name="delete-forever"
+                                    size={17}
+                                    color={palette.rating.again[mode]}
+                                />
+                                <Text
+                                    style={{ color: palette.rating.again[mode] }}
+                                    className="text-[15px] font-medium"
+                                >
+                                    {t("profile.log_out_clear_data")}
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() => setIsLogoutVisible(false)}
+                                accessibilityRole="button"
+                                className="min-h-[44px] items-center justify-center"
+                            >
+                                <Text style={{ color: tokens.primaryText }} className="text-[15px] font-medium">
+                                    {t("profile.cancel")}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }

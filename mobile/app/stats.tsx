@@ -25,7 +25,7 @@ export default function UserStatsScreen() {
                     headerTitleStyle: {
                         fontSize: 20,
                         fontWeight: "700",
-                        color: palette.primary.brightDark
+                        color: mode === "dark" ? palette.primary.brightDark : palette.primary.bright
                     }
                 }}
             />

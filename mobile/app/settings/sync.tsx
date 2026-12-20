@@ -38,21 +38,16 @@ export default function SyncSettingsScreen() {
         borderRadius: tokens.controlRadius,
         ...tokens.controlShadow.card
     };
-    const raisedSurface = {
-        backgroundColor: tokens.controlFillRaise,
-        borderRadius: tokens.controlRadius,
-        ...tokens.controlShadow.chip
-    };
 
     const formatLastSync = () => {
         if (!lastSyncAt) return null;
         const diffSec = Math.floor((Date.now() - lastSyncAt) / 1000);
-        if (diffSec < 60) return "Just now";
+        if (diffSec < 60) return t("sync_panel.just_now");
         const diffMin = Math.floor(diffSec / 60);
-        if (diffMin < 60) return `${diffMin}m ago`;
+        if (diffMin < 60) return t("sync_panel.minutes_ago").replace("{count}", String(diffMin));
         const diffHours = Math.floor(diffMin / 60);
-        if (diffHours < 24) return `${diffHours}h ago`;
-        return new Date(lastSyncAt).toLocaleDateString();
+        if (diffHours < 24) return t("sync_panel.hours_ago").replace("{count}", String(diffHours));
+        return new Date(lastSyncAt).toLocaleDateString(settings.language);
     };
 
     const lastSyncText = formatLastSync();
@@ -68,10 +63,10 @@ export default function SyncSettingsScreen() {
         : syncState === "syncing"
         ? t("sync.status_syncing")
         : syncState === "error"
-        ? lastError || "Sync failed"
+        ? lastError || t("sync.status_error")
         : pendingCounts.total > 0
         ? `${pendingCounts.total} ${t("sync.status_pending")}`
-        : `${t("sync.status_connected")}${lastSyncText ? ` • ${lastSyncText}` : ""}`;
+        : `${t("sync.status_connected")}${lastSyncText ? ` · ${lastSyncText}` : ""}`;
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
@@ -92,15 +87,6 @@ export default function SyncSettingsScreen() {
             />
 
             <ScrollView className="flex-1 px-6 pt-5" showsVerticalScrollIndicator={false}>
-                {!isSignedIn && (
-                    <View style={raisedSurface} className="p-4 mb-5 flex-row items-center gap-3">
-                        <MaterialIcons name="info-outline" size={20} color={palette.rating.hard[mode]} />
-                        <Text style={{ color: tokens.primaryText }} className="text-[15px] flex-1">
-                            {t("sync.sync_disabled_hint")}
-                        </Text>
-                    </View>
-                )}
-
                 <View style={cardSurface} className="p-4 mb-5">
                     <View className="flex-row justify-between items-center">
                         <View className="flex-row items-center gap-3 flex-1 pr-3">
@@ -241,7 +227,7 @@ export default function SyncSettingsScreen() {
                                     key={sec}
                                     disabled={isDisabled}
                                     onPress={() => updateSettings({ networkTimeoutSec: sec })}
-                                    accessibilityRole="button"
+                                    accessibilityRole="radio"
                                     accessibilityState={{ selected: isSelected, disabled: isDisabled }}
                                     style={{
                                         backgroundColor: isSelected

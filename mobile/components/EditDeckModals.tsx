@@ -31,7 +31,7 @@ const useModalTokens = () => {
         controlRadius: palette.control.radius,
         primaryText: palette.text.primary[mode],
         secondaryText: palette.text.secondary[mode],
-        deckTitleColor: palette.primary.brightDark,
+        deckTitleColor: isDark ? palette.primary.brightDark : palette.primary.bright,
         highlightColor: isDark ? palette.primary.dark : palette.primary.default,
         highlightInk: isDark ? palette.primary.inkDark : palette.primary.ink,
         dangerColor: palette.danger[mode],

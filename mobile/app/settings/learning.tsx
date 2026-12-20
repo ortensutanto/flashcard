@@ -97,16 +97,10 @@ export default function LearningSettingsScreen() {
         borderBottomColor: tokens.hairline
     };
 
-    const activeSlideIndex = SLIDE_TABS.findIndex((s) => s.key === activeSlide);
     const cutoffFormattedTime = `0${settings.dayCutoffHours}:00`;
     const units = LEARNING_UNIT_MAP[settings.language] ?? LEARNING_UNIT_MAP.en;
     const daySuffix = units.day;
     const minSuffix = units.min;
-
-    const handleStepSlide = (delta: number) => {
-        const nextIdx = (activeSlideIndex + delta + SLIDE_TABS.length) % SLIDE_TABS.length;
-        setActiveSlide(SLIDE_TABS[nextIdx].key);
-    };
 
     const chapterLabel = units.chapter;
     const getQueuePreviewCards = (order: SortOrder): QueueSampleCard[] => {
@@ -156,12 +150,6 @@ export default function LearningSettingsScreen() {
                 : order === "random"
                 ? t("learning.sort_random_title")
                 : t("learning.sort_interval_title");
-        const badge =
-            order === "course"
-                ? t("learning.sort_course_badge")
-                : order === "random"
-                ? t("learning.sort_random_badge")
-                : t("learning.sort_interval_badge");
         const desc =
             order === "course"
                 ? t("learning.sort_course_desc")
@@ -185,47 +173,12 @@ export default function LearningSettingsScreen() {
                             {title}
                         </Text>
                     </View>
-                    <Text style={{ color: tokens.highlight }} className="text-[13px] font-bold">
-                        {badge}
-                    </Text>
                 </View>
 
                 <View style={raisedSurface} className="p-3 mb-2.5">
-                    <View className="flex-row items-center justify-between mb-2">
-                        <Text style={{ color: tokens.secondaryText }} className="text-[11px] font-bold">
-                            {t("learning.queue_preview_label")}
-                        </Text>
-                        <View className="flex-row items-center gap-1">
-                            {(["course", "random", "interval"] as SortOrder[]).map((opt, idx) => {
-                                const active = settings.cardSortOrder === opt;
-                                const letter = idx === 0 ? "A" : idx === 1 ? "B" : "C";
-                                return (
-                                    <TouchableOpacity
-                                        key={opt}
-                                        activeOpacity={0.75}
-                                        onPress={() => updateSettings({ cardSortOrder: opt })}
-                                        accessibilityRole="button"
-                                        accessibilityState={{ selected: active }}
-                                        style={{
-                                            backgroundColor: active
-                                                ? tokens.controlFillSelected
-                                                : tokens.controlFill,
-                                            borderRadius: tokens.controlRadius
-                                        }}
-                                        className="min-w-[32px] min-h-[32px] px-2 items-center justify-center"
-                                    >
-                                        <Text
-                                            style={{ color: active ? tokens.title : tokens.secondaryText }}
-                                            className="text-[11px] font-bold"
-                                        >
-                                            {letter}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
-                    </View>
-
+                    <Text style={{ color: tokens.secondaryText }} className="text-[11px] font-bold mb-2">
+                        {t("learning.queue_preview_label")}
+                    </Text>
                     <View className="flex-row items-center justify-between gap-1">
                         {sampleCards.map((card, idx) => {
                             const accent = getStageAccent(card.stage);
@@ -298,9 +251,6 @@ export default function LearningSettingsScreen() {
                             {t("learning.cutoff_preview_title").replace("{time}", cutoffFormattedTime)}
                         </Text>
                     </View>
-                    <Text style={{ color: tokens.highlight }} className="text-[13px] font-bold">
-                        {t("learning.cutoff_badge").replace("{hours}", String(hours))}
-                    </Text>
                 </View>
 
                 <View style={raisedSurface} className="p-3 mb-2.5">
@@ -397,20 +347,10 @@ export default function LearningSettingsScreen() {
                             {isAwake ? t("learning.screen_on_title") : t("learning.screen_off_title")}
                         </Text>
                     </View>
-                    <Text
-                        style={{ color: isAwake ? awakeColor : tokens.secondaryText }}
-                        className="text-[13px] font-bold"
-                    >
-                        {isAwake ? t("learning.screen_on_badge") : t("learning.screen_off_badge")}
-                    </Text>
                 </View>
 
                 <View style={raisedSurface} className="p-3 mb-2.5 flex-row items-center justify-around gap-3">
-                    <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={() => updateSettings({ keepScreenOn: true })}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isAwake }}
+                    <View
                         style={{
                             backgroundColor: isAwake ? tokens.controlFillSelected : tokens.controlFill,
                             borderRadius: tokens.controlRadius,
@@ -429,13 +369,9 @@ export default function LearningSettingsScreen() {
                         <Text style={{ color: tokens.secondaryText }} className="text-[11px] text-center mt-0.5" numberOfLines={1}>
                             {t("learning.screen_on_badge")}
                         </Text>
-                    </TouchableOpacity>
+                    </View>
 
-                    <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={() => updateSettings({ keepScreenOn: false })}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: !isAwake }}
+                    <View
                         style={{
                             backgroundColor: !isAwake ? tokens.controlFillSelected : tokens.controlFill,
                             borderRadius: tokens.controlRadius,
@@ -454,7 +390,7 @@ export default function LearningSettingsScreen() {
                         <Text style={{ color: tokens.secondaryText }} className="text-[11px] text-center mt-0.5" numberOfLines={1}>
                             {t("learning.screen_off_badge")}
                         </Text>
-                    </TouchableOpacity>
+                    </View>
                 </View>
 
                 <Text style={{ color: tokens.secondaryText }} className="text-[13px] leading-5">
@@ -488,42 +424,8 @@ export default function LearningSettingsScreen() {
                 showsVerticalScrollIndicator={false}
             >
                 <View style={cardSurface} className="p-4 mb-5">
-                    <View className="flex-row items-center justify-between mb-1">
-                        <View className="flex-row items-center gap-2 flex-1">
-                            <MaterialIcons name="auto-awesome" size={18} color={selectedColor} />
-                            <Text style={{ color: tokens.title }} className="text-[15px] font-bold">
-                                {t("learning.preview_banner_title")}
-                            </Text>
-                        </View>
-                        <View className="flex-row items-center gap-1">
-                            <TouchableOpacity
-                                activeOpacity={0.7}
-                                onPress={() => handleStepSlide(-1)}
-                                accessibilityRole="button"
-                                accessibilityLabel={t("learning.prev_slide")}
-                                style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-                            >
-                                <MaterialIcons name="chevron-left" size={20} color={selectedColor} />
-                            </TouchableOpacity>
-                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-bold px-1.5">
-                                {t("learning.slide_counter")
-                                    .replace("{current}", String(activeSlideIndex + 1))
-                                    .replace("{total}", String(SLIDE_TABS.length))}
-                            </Text>
-                            <TouchableOpacity
-                                activeOpacity={0.7}
-                                onPress={() => handleStepSlide(1)}
-                                accessibilityRole="button"
-                                accessibilityLabel={t("learning.next_slide")}
-                                style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-                            >
-                                <MaterialIcons name="chevron-right" size={20} color={selectedColor} />
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-
-                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] mb-3 leading-4">
-                        {t("learning.preview_banner_sub")}
+                    <Text style={{ color: tokens.title }} className="text-[15px] font-bold mb-3">
+                        {t("learning.preview_banner_title")}
                     </Text>
 
                     <View
@@ -561,31 +463,6 @@ export default function LearningSettingsScreen() {
                     {activeSlide === "cutoff" && renderCutoffVisualSlide()}
                     {activeSlide === "screen" && renderScreenAwakeVisualSlide()}
 
-                    <View className="flex-row items-center justify-center gap-1.5 mt-3.5">
-                        {SLIDE_TABS.map((tab) => {
-                            const active = activeSlide === tab.key;
-                            return (
-                                <TouchableOpacity
-                                    key={tab.key}
-                                    onPress={() => setActiveSlide(tab.key)}
-                                    hitSlop={6}
-                                    accessibilityRole="button"
-                                    accessibilityState={{ selected: active }}
-                                    accessibilityLabel={t(tab.labelKey)}
-                                    style={{ width: 44, height: 32, alignItems: "center", justifyContent: "center" }}
-                                >
-                                    <View
-                                        style={{
-                                            width: active ? 24 : 8,
-                                            height: 6,
-                                            borderRadius: 3,
-                                            backgroundColor: active ? tokens.highlight : tokens.controlFillRaise
-                                        }}
-                                    />
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </View>
                 </View>
 
                 <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-bold mb-2">
