@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity } from "react-native";
 import Svg, { Rect, Text as SvgText, G } from "react-native-svg";
-import { Ionicons } from "@expo/vector-icons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColorScheme } from "nativewind";
 import { palette } from "../../constants/theme";
 import { HeatmapDay } from "../../db/helpers/user-stats";
@@ -256,7 +256,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                         accessibilityRole="button"
                         accessibilityLabel={t("stats.close")}
                     >
-                        <Ionicons
+                        <MaterialIcons
                             name="close"
                             size={20}
                             color={isDark ? palette.text.muted.dark : palette.text.muted.light}

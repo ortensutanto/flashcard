@@ -12,9 +12,9 @@ import {
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { QnaPayload, ClozePayload, ImageOcclusionPayload } from "../types";
-import { getMarkdownThemeStyle } from "../constants/theme";
+import { getMarkdownThemeStyle, palette } from "../constants/theme";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import {
     getWebImageDimensions,
@@ -36,6 +36,8 @@ import {
 export const QnaCardView = ({ payload, showAnswer }: { payload: QnaPayload; showAnswer: boolean }) => {
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const ruleColor = palette.border[mode];
 
     const markdownStyle = useMemo(() => getMarkdownThemeStyle(isDark, 20, "center"), [isDark]);
 
@@ -45,7 +47,7 @@ export const QnaCardView = ({ payload, showAnswer }: { payload: QnaPayload; show
 
             {showAnswer && (
                 <View className="w-full mt-8">
-                    <View className="h-[1px] w-full bg-gray-200 dark:bg-gray-700" />
+                    <View style={{ height: 1, width: "100%", backgroundColor: ruleColor }} />
                     <View className="mt-8">
                         <EnrichedMarkdownText flavor="github" markdown={payload.back || ""} markdownStyle={markdownStyle} />
                     </View>
@@ -80,6 +82,12 @@ export const ClozeCardView = ({ payload, activeIdx, showAnswer }: { payload: Clo
 
 export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { payload: ImageOcclusionPayload; activeIdx: number; showAnswer: boolean }) => {
     const { t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const stageMode = colorScheme === "dark" ? "dark" : "light";
+    const stageBg = palette.control.fill[stageMode];
+    const stageTitle = palette.text.primary[stageMode];
+    const stageBody = palette.text.secondary[stageMode];
+    const zoomIconColor = stageMode === "dark" ? palette.primary.dark : palette.primary.default;
     const normalizedUri = useMemo(
         () => normalizeImageUri(payload?.imageUri || (payload as any)?.ocrImage),
         [payload]
@@ -514,6 +522,7 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
                 onLayout={handleFittedBoxLayout}
                 style={[
                     fittedBoxStyle,
+                    { backgroundColor: "#000", borderRadius: palette.control.radius, overflow: "hidden" },
                     Platform.OS === "web" && !hasImageError
                         ? ({
                               cursor:
@@ -526,7 +535,7 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
                           } as any)
                         : null
                 ]}
-                className="bg-black rounded-xl overflow-hidden relative border border-gray-200 dark:border-gray-700"
+                className="relative"
             >
                 <View style={StyleSheet.absoluteFill} {...gestureProps}>
                     <View pointerEvents="none" style={scaledContentStyle}>
@@ -551,14 +560,14 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
                             />
                         ) : (
                             <View
-                                style={StyleSheet.absoluteFill}
-                                className="items-center justify-center px-6 bg-gray-900"
+                                style={[StyleSheet.absoluteFill, { backgroundColor: stageBg }]}
+                                className="items-center justify-center px-6"
                             >
-                                <Ionicons name="image-outline" size={36} color="#9CA3AF" />
-                                <Text className="text-gray-200 font-bold text-base mt-3 text-center">
+                                <MaterialIcons name="image" size={36} color={stageBody} />
+                                <Text style={{ color: stageTitle }} className="font-medium text-base mt-3 text-center">
                                     {t("create_card.image_unavailable_title")}
                                 </Text>
-                                <Text className="text-gray-400 text-xs mt-1.5 text-center leading-relaxed">
+                                <Text style={{ color: stageBody }} className="text-xs mt-1.5 text-center leading-relaxed">
                                     {t("create_card.image_unavailable_msg")}
                                 </Text>
                             </View>
@@ -629,26 +638,44 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
                         pointerEvents="box-none"
                         style={{ position: "absolute", right: 8, bottom: 8, zIndex: 10 }}
                     >
-                        <View className="flex-row items-center rounded-full bg-black/65 border border-white/15 px-1.5 py-1 gap-1">
+                        <View
+                            style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                backgroundColor: palette.control.fill[stageMode],
+                                borderRadius: palette.control.radius,
+                                paddingHorizontal: 2,
+                                ...palette.control.shadow[stageMode].chip
+                            }}
+                        >
                             <TouchableOpacity
                                 onPress={() => stepViewerZoom(-ZOOM_BUTTON_STEP)}
                                 disabled={viewport.zoom <= MIN_OCCLUSION_ZOOM}
                                 accessibilityRole="button"
+                                accessibilityState={{ disabled: viewport.zoom <= MIN_OCCLUSION_ZOOM }}
                                 accessibilityLabel={t("image_occlusion.a11y_zoom_out")}
-                                className={`w-7 h-7 rounded-full items-center justify-center ${
-                                    viewport.zoom <= MIN_OCCLUSION_ZOOM ? "opacity-40" : ""
-                                }`}
+                                style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}
+                                activeOpacity={0.6}
                             >
-                                <Ionicons name="remove" size={16} color="#ffffff" />
+                                <MaterialIcons
+                                    name="remove"
+                                    size={16}
+                                    color={viewport.zoom <= MIN_OCCLUSION_ZOOM ? palette.text.muted[stageMode] : zoomIconColor}
+                                />
                             </TouchableOpacity>
                             <TouchableOpacity
                                 onPress={() => applyViewport(IDENTITY_VIEWPORT)}
                                 disabled={viewport.zoom <= MIN_OCCLUSION_ZOOM}
                                 accessibilityRole="button"
+                                accessibilityState={{ disabled: viewport.zoom <= MIN_OCCLUSION_ZOOM }}
                                 accessibilityLabel={t("image_occlusion.a11y_reset_zoom")}
-                                className="px-2 h-7 rounded-full items-center justify-center"
+                                style={{ minWidth: 56, height: 38, alignItems: "center", justifyContent: "center" }}
+                                activeOpacity={0.6}
                             >
-                                <Text className="text-xs font-bold text-white">
+                                <Text
+                                    style={{ color: viewport.zoom <= MIN_OCCLUSION_ZOOM ? palette.text.muted[stageMode] : stageTitle }}
+                                    className="text-xs font-medium"
+                                >
                                     {Math.round(viewport.zoom * 100)}%
                                 </Text>
                             </TouchableOpacity>
@@ -656,12 +683,16 @@ export const ImageOcclusionCardView = ({ payload, activeIdx, showAnswer }: { pay
                                 onPress={() => stepViewerZoom(ZOOM_BUTTON_STEP)}
                                 disabled={viewport.zoom >= MAX_OCCLUSION_ZOOM}
                                 accessibilityRole="button"
+                                accessibilityState={{ disabled: viewport.zoom >= MAX_OCCLUSION_ZOOM }}
                                 accessibilityLabel={t("image_occlusion.a11y_zoom_in")}
-                                className={`w-7 h-7 rounded-full items-center justify-center ${
-                                    viewport.zoom >= MAX_OCCLUSION_ZOOM ? "opacity-40" : ""
-                                }`}
+                                style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}
+                                activeOpacity={0.6}
                             >
-                                <Ionicons name="add" size={16} color="#ffffff" />
+                                <MaterialIcons
+                                    name="add"
+                                    size={16}
+                                    color={viewport.zoom >= MAX_OCCLUSION_ZOOM ? palette.text.muted[stageMode] : zoomIconColor}
+                                />
                             </TouchableOpacity>
                         </View>
                     </View>

@@ -11,8 +11,9 @@ import {
 } from "react-native";
 import { Canvas, Image, Rect, useImage } from "@shopify/react-native-skia";
 import * as Crypto from "expo-crypto";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColorScheme } from "nativewind";
+import { palette } from "../constants/theme";
 import { OcclusionBox } from "../types";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import {
@@ -62,7 +63,15 @@ const SkiaImageOcclusion: React.FC<Props> = ({
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
-    const iconColor = isDark ? "#DCD3E4" : "#5F4F73";
+    const mode = isDark ? "dark" : "light";
+    const controlFill = palette.control.fill[mode];
+    const controlFillRaise = palette.control.fillRaise[mode];
+    const controlFillSelected = palette.control.fillSelected[mode];
+    const controlShadow = palette.control.shadow[mode];
+    const controlRadius = palette.control.radius;
+    const primaryText = palette.text.primary[mode];
+    const mutedText = palette.text.muted[mode];
+    const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
 
     const resolvedSource = useMemo(() => {
         const norm = normalizeImageUri(imageUri);
@@ -406,27 +415,36 @@ const SkiaImageOcclusion: React.FC<Props> = ({
 
     return (
         <View className="w-full">
-            <View className="flex-row flex-wrap items-center justify-between mb-2 bg-gray-100 dark:bg-gray-800/90 px-2.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 gap-2">
+            <View
+                style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
+                className="flex-row flex-wrap items-center justify-between mb-2 p-1.5 gap-2"
+            >
                 <View className="flex-row items-center gap-1.5">
                     <TouchableOpacity
                         onPress={() => handleStepZoom(-ZOOM_BUTTON_STEP)}
                         disabled={viewport.zoom <= MIN_OCCLUSION_ZOOM}
                         accessibilityRole="button"
+                        accessibilityState={{ disabled: viewport.zoom <= MIN_OCCLUSION_ZOOM }}
                         accessibilityLabel={t("image_occlusion.a11y_zoom_out")}
-                        className={`w-9 h-9 rounded-lg items-center justify-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 ${
-                            viewport.zoom <= MIN_OCCLUSION_ZOOM ? "opacity-40" : ""
-                        }`}
+                        activeOpacity={0.6}
+                        style={{ width: 38, height: 38, borderRadius: controlRadius, backgroundColor: controlFillRaise, alignItems: "center", justifyContent: "center" }}
                     >
-                        <Ionicons name="remove" size={18} color={iconColor} />
+                        <MaterialIcons
+                            name="remove"
+                            size={18}
+                            color={viewport.zoom <= MIN_OCCLUSION_ZOOM ? mutedText : highlightColor}
+                        />
                     </TouchableOpacity>
                     <TouchableOpacity
                         onPress={handleResetZoom}
                         disabled={viewport.zoom <= MIN_OCCLUSION_ZOOM}
                         accessibilityRole="button"
+                        accessibilityState={{ disabled: viewport.zoom <= MIN_OCCLUSION_ZOOM }}
                         accessibilityLabel={t("image_occlusion.a11y_reset_zoom")}
-                        className="px-2.5 h-9 rounded-lg items-center justify-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
+                        activeOpacity={0.6}
+                        style={{ minWidth: 54, height: 38, borderRadius: controlRadius, backgroundColor: controlFillRaise, alignItems: "center", justifyContent: "center" }}
                     >
-                        <Text className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                        <Text style={{ color: viewport.zoom <= MIN_OCCLUSION_ZOOM ? mutedText : primaryText }} className="text-xs font-medium">
                             {Math.round(viewport.zoom * 100)}%
                         </Text>
                     </TouchableOpacity>
@@ -434,12 +452,16 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                         onPress={() => handleStepZoom(ZOOM_BUTTON_STEP)}
                         disabled={viewport.zoom >= MAX_OCCLUSION_ZOOM}
                         accessibilityRole="button"
+                        accessibilityState={{ disabled: viewport.zoom >= MAX_OCCLUSION_ZOOM }}
                         accessibilityLabel={t("image_occlusion.a11y_zoom_in")}
-                        className={`w-9 h-9 rounded-lg items-center justify-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 ${
-                            viewport.zoom >= MAX_OCCLUSION_ZOOM ? "opacity-40" : ""
-                        }`}
+                        activeOpacity={0.6}
+                        style={{ width: 38, height: 38, borderRadius: controlRadius, backgroundColor: controlFillRaise, alignItems: "center", justifyContent: "center" }}
                     >
-                        <Ionicons name="add" size={18} color={iconColor} />
+                        <MaterialIcons
+                            name="add"
+                            size={18}
+                            color={viewport.zoom >= MAX_OCCLUSION_ZOOM ? mutedText : highlightColor}
+                        />
                     </TouchableOpacity>
                 </View>
 
@@ -451,21 +473,24 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                                 accessibilityRole="button"
                                 accessibilityLabel={t("image_occlusion.a11y_pan_mode")}
                                 accessibilityState={{ selected: isPanMode }}
-                                className={`flex-row items-center px-2.5 h-9 rounded-lg border ${
-                                    isPanMode
-                                        ? "bg-primary-600 dark:bg-primary-500 border-primary-600"
-                                        : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                }`}
+                                activeOpacity={0.7}
+                                style={{
+                                    height: 38,
+                                    paddingHorizontal: 10,
+                                    borderRadius: controlRadius,
+                                    backgroundColor: isPanMode ? controlFillSelected : controlFillRaise,
+                                    flexDirection: "row",
+                                    alignItems: "center"
+                                }}
                             >
-                                <Ionicons
-                                    name="hand-left-outline"
+                                <MaterialIcons
+                                    name="pan-tool"
                                     size={15}
-                                    color={isPanMode ? "#ffffff" : iconColor}
+                                    color={isPanMode ? highlightColor : primaryText}
                                 />
                                 <Text
-                                    className={`text-xs font-bold ml-1 ${
-                                        isPanMode ? "text-white" : "text-gray-700 dark:text-gray-200"
-                                    }`}
+                                    style={{ color: isPanMode ? highlightColor : primaryText }}
+                                    className="text-xs font-medium ml-1.5"
                                 >
                                     {t("image_occlusion.pan_mode")}
                                 </Text>
@@ -474,10 +499,11 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                                 onPress={handleResetZoom}
                                 accessibilityRole="button"
                                 accessibilityLabel={t("image_occlusion.a11y_reset_zoom")}
-                                className="flex-row items-center px-2.5 h-9 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
+                                activeOpacity={0.7}
+                                style={{ height: 38, paddingHorizontal: 10, borderRadius: controlRadius, backgroundColor: controlFillRaise, flexDirection: "row", alignItems: "center" }}
                             >
-                                <Ionicons name="contract-outline" size={15} color={iconColor} />
-                                <Text className="text-xs font-bold ml-1 text-gray-700 dark:text-gray-200">
+                                <MaterialIcons name="close-fullscreen" size={15} color={primaryText} />
+                                <Text style={{ color: primaryText }} className="text-xs font-medium ml-1.5">
                                     {t("image_occlusion.reset_zoom")}
                                 </Text>
                             </TouchableOpacity>

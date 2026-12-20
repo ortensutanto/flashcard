@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useColorScheme } from "nativewind";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useSQLiteContext } from "expo-sqlite";
 import {
     getCardDetailedStatsLocal,
@@ -187,7 +187,7 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
                         className="w-11 h-11 -ml-2 items-center justify-center"
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                        <MaterialIcons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
                     </TouchableOpacity>
                     <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
                         {t("card_info.title")}
@@ -197,7 +197,7 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
                         className="w-11 h-11 -mr-2 items-center justify-center"
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                        <MaterialIcons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
                     </TouchableOpacity>
                 </View>
 

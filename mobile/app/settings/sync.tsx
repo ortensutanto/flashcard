@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColorScheme } from "nativewind";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { useSync } from "../../hooks/useSync";
@@ -54,7 +54,7 @@ export default function SyncSettingsScreen() {
             <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
                 {!isSignedIn && (
                     <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 rounded-xl mb-5 flex-row items-center gap-3">
-                        <Ionicons name="information-circle-outline" size={20} color="#b45309" />
+                        <MaterialIcons name="info-outline" size={20} color="#b45309" />
                         <Text className="text-amber-900 dark:text-amber-200 text-base flex-1">
                             {t("sync.sync_disabled_hint")}
                         </Text>
@@ -65,13 +65,13 @@ export default function SyncSettingsScreen() {
                     <View className="flex-row justify-between items-center">
                         <View className="flex-row items-center gap-3 flex-1 pr-3">
                             {!isSignedIn ? (
-                                <Ionicons name="person-outline" size={20} color={isDark ? "#fbbf24" : "#b45309"} />
+                                <MaterialIcons name="person" size={20} color={isDark ? "#fbbf24" : "#b45309"} />
                             ) : syncState === "syncing" ? (
                                 <ActivityIndicator size="small" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                             ) : syncState === "error" ? (
-                                <Ionicons name="alert-circle-outline" size={20} color={isDark ? "#fb7185" : "#e11d48"} />
+                                <MaterialIcons name="error-outline" size={20} color={isDark ? "#fb7185" : "#e11d48"} />
                             ) : (
-                                <Ionicons name="cloud-done-outline" size={20} color={isDark ? "#CBC5EA" : "#4A7080"} />
+                                <MaterialIcons name="cloud-done" size={20} color={isDark ? "#CBC5EA" : "#4A7080"} />
                             )}
 
                             <View className="flex-1">
@@ -125,7 +125,7 @@ export default function SyncSettingsScreen() {
                                     syncState === "syncing" ? "bg-gray-100 dark:bg-gray-800" : "bg-primary-800"
                                 }`}
                             >
-                                <Ionicons
+                                <MaterialIcons
                                     name="sync"
                                     size={16}
                                     color={syncState === "syncing" ? (isDark ? "#B4ACBE" : "#8E8496") : "#ffffff"}

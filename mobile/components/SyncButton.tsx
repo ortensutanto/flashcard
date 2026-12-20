@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
@@ -68,17 +68,17 @@ export const SyncButton: React.FC = () => {
             }`}
         >
             <Animated.View style={[{ width: 24, height: 24 }, animatedStyle]} className="items-center justify-center">
-                <Ionicons
+                <MaterialIcons
                     name={
                         !isSignedIn
-                            ? "sync-circle-outline"
+                            ? "sync"
                             : syncState === "syncing"
                             ? "sync"
                             : syncState === "error"
-                            ? "cloud-offline-outline"
+                            ? "cloud-off"
                             : cloudUpdatesCount > 0
-                            ? "cloud-download-outline"
-                            : "sync-circle-outline"
+                            ? "cloud-download"
+                            : "sync"
                     }
                     size={20}
                     color={iconColor}

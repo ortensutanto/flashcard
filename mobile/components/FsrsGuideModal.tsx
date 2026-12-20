@@ -8,7 +8,7 @@ import {
     Pressable
 } from "react-native";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { palette } from "../constants/theme";
 import { LanguageSwitcherHost, LanguageSwitcherPill } from "./LanguageSwitcherPill";
@@ -18,7 +18,7 @@ interface FsrsGuideModalProps {
     onClose: () => void;
 }
 
-type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
+type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
 export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose }) => {
     const { t } = useAppSettings();
@@ -58,22 +58,22 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
         }
     ];
 
-    const metricItems: { id: string; icon: IoniconName; title: string; desc: string }[] = [
+    const metricItems: { id: string; icon: IconName; title: string; desc: string }[] = [
         {
             id: "retrievability",
-            icon: "pulse-outline",
+            icon: "monitor-heart",
             title: t("fsrs_guide.metric_retrievability_title"),
             desc: t("fsrs_guide.metric_retrievability_desc")
         },
         {
             id: "stability",
-            icon: "shield-checkmark-outline",
+            icon: "verified-user",
             title: t("fsrs_guide.metric_stability_title"),
             desc: t("fsrs_guide.metric_stability_desc")
         },
         {
             id: "difficulty",
-            icon: "speedometer-outline",
+            icon: "speed",
             title: t("fsrs_guide.metric_difficulty_title"),
             desc: t("fsrs_guide.metric_difficulty_desc")
         }
@@ -134,7 +134,7 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
                     >
                         <View className="flex-row items-center gap-2 flex-1">
                             <View className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                <Ionicons name="analytics-outline" size={18} color={primaryIconColor} />
+                                <MaterialIcons name="analytics" size={18} color={primaryIconColor} />
                             </View>
                             <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1" numberOfLines={1}>
                                 {t("fsrs_guide.title")}
@@ -152,7 +152,7 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
                                 accessibilityLabel={t("fsrs_guide.a11y_close")}
                                 className="w-8 h-8 rounded-lg items-center justify-center"
                             >
-                                <Ionicons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
+                                <MaterialIcons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -205,7 +205,7 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
                                     className="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-xl p-3 flex-row items-start gap-3"
                                 >
                                     <View className="w-9 h-9 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 items-center justify-center">
-                                        <Ionicons name={m.icon} size={18} color={primaryIconColor} />
+                                        <MaterialIcons name={m.icon} size={18} color={primaryIconColor} />
                                     </View>
                                     <View className="flex-1">
                                         <Text className="text-xs font-bold text-gray-800 dark:text-gray-100">
@@ -250,7 +250,7 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
                         </View>
 
                         <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl p-3.5 flex-row items-start gap-2.5">
-                            <Ionicons name="warning-outline" size={18} color={isDark ? "#fbbf24" : "#b45309"} />
+                            <MaterialIcons name="warning" size={18} color={isDark ? "#fbbf24" : "#b45309"} />
                             <View className="flex-1">
                                 <Text className="text-xs font-bold text-amber-900 dark:text-amber-200">
                                     {t("fsrs_guide.leech_title")}

@@ -9,7 +9,7 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { getTopTags, TagWithCount } from "../db/helpers/search";
 import { setPendingBrowseTagFilter } from "../utils/browseTagFilterBus";
@@ -112,7 +112,7 @@ export default function BrowseTagsScreen() {
                     <ActivityIndicator className="mt-8" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                 ) : tags.length === 0 ? (
                     <View className="p-6 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
-                        <Ionicons name="pricetag-outline" size={28} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                        <MaterialIcons name="sell" size={28} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                         <Text className="text-gray-700 dark:text-gray-200 text-sm text-center mt-2.5 leading-5">
                             {t("browse.no_tags_available")}
                         </Text>
@@ -145,7 +145,7 @@ export default function BrowseTagsScreen() {
                                     >
                                         {tag.name}
                                     </Text>
-                                    {isSelected && <Ionicons name="checkmark-circle" size={22} color="#5F4F73" />}
+                                    {isSelected && <MaterialIcons name="check-circle" size={22} color="#5F4F73" />}
                                 </TouchableOpacity>
                             );
                         })

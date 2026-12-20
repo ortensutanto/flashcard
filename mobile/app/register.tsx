@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { useColorScheme } from "nativewind";
 
@@ -119,8 +119,8 @@ export default function RegisterScreen() {
                             secureTextEntry={!showPassword}
                         />
                         <TouchableOpacity hitSlop={8} onPress={() => setShowPassword(!showPassword)}>
-                            <Ionicons
-                                name={showPassword ? "eye-off-outline" : "eye-outline"}
+                            <MaterialIcons
+                                name={showPassword ? "visibility-off" : "visibility"}
                                 size={20}
                                 color="#8E8496"
                             />

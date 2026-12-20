@@ -31,7 +31,7 @@ export const DailyStreakProgressCard: React.FC<DailyStreakProgressCardProps> = (
         : Math.min(1, Math.max(0, todayReviewsCount / totalDue));
 
     const size = 58;
-    const strokeWidth = 5;
+    const strokeWidth = 8;
     const radius = (size - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
     const strokeDashoffset = circumference * (1 - progressRatio);
@@ -65,13 +65,13 @@ export const DailyStreakProgressCard: React.FC<DailyStreakProgressCardProps> = (
                         strokeWidth={strokeWidth}
                         strokeDasharray={`${circumference} ${circumference}`}
                         strokeDashoffset={strokeDashoffset}
-                        strokeLinecap="round"
+                        strokeLinecap="butt"
                         fill="transparent"
                     />
                 </Svg>
             </View>
 
-            <View className="flex-1">
+            <View className="flex-1 justify-center">
                 <View className="flex-row items-baseline gap-1.5">
                     <Text
                         style={{ color: ringColor }}
@@ -89,7 +89,7 @@ export const DailyStreakProgressCard: React.FC<DailyStreakProgressCardProps> = (
 
                 <Text
                     style={{ color: secondaryTextColor }}
-                    className="text-xs mt-0.5"
+                    className="text-base mt-0.5"
                 >
                     {todayReviewsCount} of {totalDue} {t("home.today_goal_suffix") === "home.today_goal_suffix" ? "Today" : t("home.today_goal_suffix")}
                 </Text>

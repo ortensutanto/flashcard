@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useColorScheme } from "nativewind";
-import Entypo from "@expo/vector-icons/Entypo";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { palette } from "@/constants/theme";
 
 interface FormInputProps {
     label: string;
@@ -11,6 +12,7 @@ interface FormInputProps {
     isDropdown?: boolean;
     onPress?: () => void;
     accessibilityLabel?: string;
+    multiline?: boolean;
 }
 
 const FormInput: React.FC<FormInputProps> = ({
@@ -20,39 +22,70 @@ const FormInput: React.FC<FormInputProps> = ({
     placeholder,
     isDropdown = false,
     onPress,
-    accessibilityLabel
+    accessibilityLabel,
+    multiline = false
 }) => {
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const [isFocused, setIsFocused] = useState(false);
+
     const Container = isDropdown ? TouchableOpacity : View;
+    const controlRadius = palette.control.radius;
+    // Focus is a tone step, never a ring: the field is one opaque sheet at rest
+    // and the selected fill when you are typing in it.
+    const fill = isFocused ? palette.control.fillSelected[mode] : palette.control.fill[mode];
+    const primaryText = palette.text.primary[mode];
+    const secondaryText = palette.text.secondary[mode];
+    const mutedText = palette.text.muted[mode];
+    const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
 
     return (
-        <View className="mb-4 w-full">
-            <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">
+        <View style={{ marginBottom: 18 }} className="w-full">
+            <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">
                 {label}
             </Text>
             <Container
                 onPress={onPress}
                 activeOpacity={0.7}
-                className="bg-gray-100 dark:bg-gray-800 rounded-lg flex-row items-center border border-transparent focus:border-primary-500 px-4 py-3"
                 accessibilityRole={isDropdown ? "button" : undefined}
                 accessibilityLabel={accessibilityLabel}
+                style={{
+                    backgroundColor: fill,
+                    borderRadius: controlRadius,
+                    alignItems: multiline ? "stretch" : "center",
+                    ...palette.control.shadow[mode].chip
+                }}
+                className="flex-row px-4 py-3"
             >
                 {isDropdown ? (
-                    <Text className={`text-xl flex-1 ${value ? "text-gray-700 dark:text-gray-300" : "text-gray-500 dark:text-gray-400"}`}>
+                    <Text
+                        className="text-base flex-1"
+                        style={{ color: value ? primaryText : mutedText }}
+                        numberOfLines={1}
+                    >
                         {value || placeholder}
                     </Text>
                 ) : (
                     <TextInput
-                        className="text-xl text-gray-700 dark:text-gray-300 flex-1 p-0"
+                        className="text-base flex-1 p-0"
+                        style={{
+                            color: primaryText,
+                            minHeight: multiline ? 76 : 24,
+                            textAlignVertical: multiline ? "top" : "center"
+                        }}
                         value={value}
                         onChangeText={onChangeText}
                         placeholder={placeholder}
-                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                        placeholderTextColor={mutedText}
+                        selectionColor={highlightColor}
+                        multiline={multiline}
+                        onFocus={() => setIsFocused(true)}
+                        onBlur={() => setIsFocused(false)}
                     />
                 )}
                 {isDropdown && (
-                    <Entypo name="chevron-down" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} className="ml-2" />
+                    <MaterialIcons name="expand-more" size={20} color={secondaryText} style={{ marginLeft: 8 }} />
                 )}
             </Container>
         </View>

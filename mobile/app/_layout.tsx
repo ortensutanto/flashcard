@@ -6,7 +6,7 @@ import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
 import * as SplashScreen from "expo-splash-screen";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { initializeDatabase } from "@/db/schema";
 import { AppSettingsProvider, useAppSettings } from "@/db/helpers/app-settings-context";
 import { getDefaultSystemLanguage, translate } from "@/db/helpers/i18n";
@@ -132,8 +132,8 @@ function DatabaseErrorScreen({ error, onRetry }: { error: Error; onRetry: () => 
         <View className="flex-1 bg-gray-50 dark:bg-gray-950 justify-center items-center px-6">
             <View className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
                 <View className="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center mb-4">
-                    <Ionicons
-                        name={isOpfsLock ? "layers-outline" : "alert-circle-outline"}
+                    <MaterialIcons
+                        name={isOpfsLock ? "layers" : "error-outline"}
                         size={24}
                         color={isDark ? "#B7A8C6" : "#5F4F73"}
                     />
@@ -151,7 +151,7 @@ function DatabaseErrorScreen({ error, onRetry }: { error: Error; onRetry: () => 
                     accessibilityLabel={reloadLabel}
                     className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl items-center justify-center mt-6 flex-row gap-2"
                 >
-                    <Ionicons name="refresh" size={18} color="#ffffff" />
+                    <MaterialIcons name="refresh" size={18} color="#ffffff" />
                     <Text className="text-white font-bold text-sm">{reloadLabel}</Text>
                 </TouchableOpacity>
             </View>

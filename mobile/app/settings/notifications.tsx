@@ -11,7 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import {
     getBadgeData,
@@ -174,7 +174,7 @@ export default function NotificationsSettingsScreen() {
 
                 <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 mb-5 overflow-hidden">
                     <View className="flex-row items-center gap-3.5 px-4 py-4">
-                        <Ionicons name="notifications-outline" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                        <MaterialIcons name="notifications" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
                         <View className="flex-1 pr-4">
                             <Text className="text-base text-gray-800 dark:text-gray-100 font-medium">
                                 {t("notifications.study_reminder")}
@@ -186,7 +186,7 @@ export default function NotificationsSettingsScreen() {
                         <Switch
                             value={settings.studyReminderEnabled}
                             onValueChange={handleToggleReminder}
-                            trackColor={{ false: isDark ? "#544A5E" : "#DCD3E4", true: isDark ? "#73628A" : "#73628A" }}
+                            trackColor={{ false: isDark ? "#544A5E" : "#DCD3E4", true: "#73628A" }}
                             thumbColor="#ffffff"
                         />
                     </View>

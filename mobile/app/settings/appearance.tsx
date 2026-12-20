@@ -8,15 +8,15 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack } from "expo-router";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 
 type ThemeOption = "light" | "dark" | "system";
 
-const THEME_OPTIONS: { value: ThemeOption; icon: React.ComponentProps<typeof Ionicons>["name"]; labelKey: string }[] = [
-    { value: "light", icon: "sunny-outline", labelKey: "appearance.light" },
-    { value: "dark", icon: "moon-outline", labelKey: "appearance.dark" },
-    { value: "system", icon: "phone-portrait-outline", labelKey: "appearance.system" }
+const THEME_OPTIONS: { value: ThemeOption; icon: React.ComponentProps<typeof MaterialIcons>["name"]; labelKey: string }[] = [
+    { value: "light", icon: "wb-sunny", labelKey: "appearance.light" },
+    { value: "dark", icon: "dark-mode", labelKey: "appearance.dark" },
+    { value: "system", icon: "smartphone", labelKey: "appearance.system" }
 ];
 
 export default function AppearanceSettingsScreen() {
@@ -52,12 +52,12 @@ export default function AppearanceSettingsScreen() {
                                     isLast ? "" : "border-b border-gray-200 dark:border-gray-700"
                                 }`}
                             >
-                                <Ionicons name={option.icon} size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                <MaterialIcons name={option.icon} size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
                                 <Text className="flex-1 text-base text-gray-800 dark:text-gray-100 font-medium">
                                     {t(option.labelKey)}
                                 </Text>
-                                <Ionicons
-                                    name={isSelected ? "checkmark-circle" : "ellipse-outline"}
+                                <MaterialIcons
+                                    name={isSelected ? "check-circle" : "radio-button-unchecked"}
                                     size={22}
                                     color={isSelected ? selectedColor : (isDark ? "#655C74" : "#B4ACBE")}
                                 />

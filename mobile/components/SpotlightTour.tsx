@@ -32,7 +32,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
                 targetRef: targetRefs.deck,
                 padding: 6,
                 radius: 14,
-                icon: "book-outline",
+                icon: "menu-book",
                 title: t("tutorial.spot1_title"),
                 description: hasDemoDeck
                     ? t("tutorial.spot1_desc_demo")
@@ -48,9 +48,9 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
                 title: t("tutorial.spot2_title"),
                 description: t("tutorial.spot2_desc"),
                 chips: [
-                    { icon: "create-outline", label: t("tutorial.spot2_chip_manual") },
-                    { icon: "sparkles-outline", label: t("tutorial.spot2_chip_ai") },
-                    { icon: "cloud-download-outline", label: t("tutorial.spot2_chip_shared") }
+                    { icon: "edit", label: t("tutorial.spot2_chip_manual") },
+                    { icon: "auto-awesome", label: t("tutorial.spot2_chip_ai") },
+                    { icon: "cloud-download", label: t("tutorial.spot2_chip_shared") }
                 ]
             },
             {
@@ -58,7 +58,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
                 targetRef: targetRefs.streak,
                 padding: 6,
                 radius: 14,
-                icon: "flame-outline",
+                icon: "local-fire-department",
                 title: t("tutorial.spot3_title"),
                 description: t("tutorial.spot3_desc")
             },
@@ -67,7 +67,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
                 targetRef: targetRefs.sync,
                 padding: 6,
                 radius: 12,
-                icon: "help-circle-outline",
+                icon: "help-outline",
                 title: t("tutorial.spot4_title"),
                 description: t("tutorial.spot4_desc")
             },
@@ -76,7 +76,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
                 targetRef: targetRefs.nav,
                 padding: 4,
                 radius: 14,
-                icon: "compass-outline",
+                icon: "explore",
                 title: t("tutorial.spot5_title"),
                 description: t("tutorial.spot5_desc")
             }
@@ -87,7 +87,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
     const primaryFinalCta = useMemo(
         () => ({
             label: hasDemoDeck ? t("tutorial.spot5_cta_start") : t("tutorial.spot5_cta_create"),
-            icon: "play" as const,
+            icon: "play-arrow" as const,
             onPress: onStartDemoDeck
         }),
         [hasDemoDeck, onStartDemoDeck, t]

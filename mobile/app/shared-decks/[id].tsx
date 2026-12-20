@@ -12,9 +12,8 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColorScheme } from "nativewind";
-import FontAwesome from "@expo/vector-icons/FontAwesome";
 import {
     fetchSharedDeckById,
     incrementSharedDeckDownloadCount,
@@ -312,8 +311,8 @@ export default function SharedDeckDetailScreen() {
                 onPress={() => handleReaction(type)}
                 className="items-center min-w-[48px] py-1"
             >
-                <FontAwesome
-                    name={type === "like" ? "thumbs-up" : "thumbs-down"}
+                <MaterialIcons
+                    name={type === "like" ? "thumb-up" : "thumb-down"}
                     size={24}
                     color={isSelected ? activeColor : "#9A90A8"}
                 />
@@ -351,7 +350,7 @@ export default function SharedDeckDetailScreen() {
             <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
                 <Stack.Screen options={{ title: t("shared_decks.title"), headerShadowVisible: false }} />
                 <View className="flex-1 items-center justify-center px-6">
-                    <Ionicons name="alert-circle-outline" size={40} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                    <MaterialIcons name="error-outline" size={40} color={isDark ? "#B4ACBE" : "#8E8496"} />
                     <Text className="text-lg font-bold text-gray-800 dark:text-gray-100 mt-3 text-center">
                         {t("shared_decks.not_found_title")}
                     </Text>
@@ -435,8 +434,8 @@ export default function SharedDeckDetailScreen() {
                     </Text>
 
                     <View className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-3.5 h-12 mb-3">
-                        <Ionicons
-                            name="search-outline"
+                        <MaterialIcons
+                            name="search"
                             size={18}
                             color={isDark ? "#B4ACBE" : "#8E8496"}
                             style={{ marginRight: 8 }}
@@ -460,7 +459,7 @@ export default function SharedDeckDetailScreen() {
                                 accessibilityLabel={t("browse.clear_all")}
                                 onPress={() => setSampleQuery("")}
                             >
-                                <Ionicons name="close-circle" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                <MaterialIcons name="cancel" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
                             </TouchableOpacity>
                         ) : null}
                     </View>
@@ -508,8 +507,8 @@ export default function SharedDeckDetailScreen() {
                                         >
                                             {hasFront ? frontText : t("shared_decks.image_card_only")}
                                         </Text>
-                                        <Ionicons
-                                            name={isExpanded ? "chevron-up" : "chevron-down"}
+                                        <MaterialIcons
+                                            name={isExpanded ? "expand-less" : "expand-more"}
                                             size={18}
                                             color={isDark ? "#B4ACBE" : "#8E8496"}
                                         />

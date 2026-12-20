@@ -213,7 +213,7 @@
         "system": "Seguir al Sistema"
     },
     "home": {
-        "title": "Tus Mazos",
+        "title": "Mazos",
         "search_title": "Buscar y Explorar",
         "stats_title": "Estadísticas de Estudio",
         "loading_db": "Cargando tu base de datos...",
@@ -680,7 +680,10 @@
         "ai_cards_to_generate": "Tarjetas a generar",
         "a11y_ai_count_decrease": "Generar menos tarjetas",
         "a11y_ai_count_increase": "Generar más tarjetas",
-        "a11y_tutorial": "Abrir tutorial de creación de tarjetas"
+        "a11y_tutorial": "Abrir tutorial de creación de tarjetas",
+        "clear_all_title": "¿Quitar todas las cajas?",
+        "clear_all_msg": "Se quitarán todas las máscaras de esta imagen.",
+        "clear_all_confirm": "Quitar todas"
     },
     "stats": {
         "calculating": "Calculando estadísticas...",

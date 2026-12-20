@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { changePasswordApi } from "../../services/auth";
 
@@ -98,8 +98,8 @@ export default function ChangePasswordScreen() {
                         accessibilityLabel={t("profile.password")}
                         onPress={options.onToggleVisible}
                     >
-                        <Ionicons
-                            name={options.secureTextEntry ? "eye-outline" : "eye-off-outline"}
+                        <MaterialIcons
+                            name={options.secureTextEntry ? "visibility" : "visibility-off"}
                             size={20}
                             color={fieldIconColor}
                         />

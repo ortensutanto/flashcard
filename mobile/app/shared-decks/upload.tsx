@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColorScheme } from "nativewind";
 import { Deck } from "../../types";
 import { getDecksLocal, setDeckPublishedDeckIdLocal } from "../../db/helpers/decks";
@@ -329,7 +329,7 @@ export default function UploadSharedDeckScreen() {
                         </View>
                     ) : userDecks.length === 0 ? (
                         <View className="items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl py-10 px-6">
-                            <Ionicons name="folder-open-outline" size={32} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                            <MaterialIcons name="folder-open" size={32} color={isDark ? "#B4ACBE" : "#8E8496"} />
                             <Text className="text-base font-bold text-gray-800 dark:text-gray-100 mt-3">
                                 {t("shared_decks.no_decks_title")}
                             </Text>
@@ -370,8 +370,8 @@ export default function UploadSharedDeckScreen() {
                                                     : t("shared_decks.cards_count").replace("{count}", String(deck.cardCount))}
                                             </Text>
                                         </View>
-                                        <Ionicons
-                                            name={isSelected ? "checkmark-circle" : "ellipse-outline"}
+                                        <MaterialIcons
+                                            name={isSelected ? "check-circle" : "radio-button-unchecked"}
                                             size={22}
                                             color={isSelected ? selectedColor : (isDark ? "#655C74" : "#B4ACBE")}
                                         />

@@ -213,7 +213,7 @@
         "system": "Ikuti Sistem"
     },
     "home": {
-        "title": "Dek Anda",
+        "title": "Dek",
         "search_title": "Cari & Jelajahi",
         "stats_title": "Statistik Pengguna",
         "loading_db": "Memuat database Anda...",
@@ -680,7 +680,10 @@
         "ai_cards_to_generate": "Jumlah kartu dibuat",
         "a11y_ai_count_decrease": "Kurangi jumlah kartu",
         "a11y_ai_count_increase": "Tambah jumlah kartu",
-        "a11y_tutorial": "Buka panduan membuat kartu"
+        "a11y_tutorial": "Buka panduan membuat kartu",
+        "clear_all_title": "Hapus semua kotak?",
+        "clear_all_msg": "Semua mask pada gambar ini akan dihapus.",
+        "clear_all_confirm": "Hapus semua"
     },
     "stats": {
         "calculating": "Menghitung statistik...",

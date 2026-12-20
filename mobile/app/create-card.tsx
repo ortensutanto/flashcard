@@ -17,15 +17,13 @@ import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-re
 import { useColorScheme } from "nativewind";
 import { EnrichedMarkdownText } from 'react-native-enriched-markdown';
 import MarkdownTextInput from '@/components/MarkdownTextInput';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Fontisto from '@expo/vector-icons/Fontisto';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import FormInput from "@/components/form-input";
-import Entypo from "@expo/vector-icons/Entypo";
 import SkiaImageOcclusion from "@/components/SkiaImageOcclusion";
 import { SpotlightOverlay, SpotlightStepItem } from "@/components/SpotlightOverlay";
 import { DeckCreatedModal } from "@/components/DeckCreatedModal";
+import ConfirmModal from "@/components/ConfirmModal";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { OcclusionBox } from "../types";
 import { API_URL } from "../constants/api";
@@ -56,10 +54,10 @@ class AiServerError extends Error {
 }
 
 const ATTACHMENT_OPTIONS = [
-    { label: "Photo / Image", icon: "image-outline" as const },
-    { label: "PDF Document", icon: "document-text-outline" as const },
-    { label: "PowerPoint", icon: "easel-outline" as const },
-    { label: "File / Other", icon: "attach-outline" as const },
+    { label: "Photo / Image", icon: "image" as const },
+    { label: "PDF Document", icon: "description" as const },
+    { label: "PowerPoint", icon: "slideshow" as const },
+    { label: "File / Other", icon: "attach-file" as const },
 ];
 
 function isPowerPointFile(name?: string, type?: string): boolean {
@@ -80,15 +78,35 @@ const CreateCardPage = () => {
     const { settings, loading: settingsLoading, updateSettings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const canvasBg = palette.canvas[mode];
+    const controlFill = palette.control.fill[mode];
+    const controlFillRaise = palette.control.fillRaise[mode];
+    const controlFillSelected = palette.control.fillSelected[mode];
+    const controlShadow = palette.control.shadow[mode];
+    const controlRadius = palette.control.radius;
+    const primaryText = palette.text.primary[mode];
+    const secondaryText = palette.text.secondary[mode];
+    const mutedText = palette.text.muted[mode];
+    const hairline = palette.border[mode];
+    const dangerColor = palette.danger[mode];
+    const warningColor = palette.warning[mode];
+    // Deck and screen titles share the client-pinned C9DDBB.
+    const deckTitleColor = palette.primary.brightDark;
+    const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
+    const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
     const { deckId, cardId, tutorial } = useLocalSearchParams<{ deckId: string; cardId: string; tutorial?: string }>();
     const [deckTitle, setDeckTitle] = useState('');
     const [selectedDeckId, setSelectedDeckId] = useState(deckId || '');
 
 const markdownInputStyle = useMemo(() => ({
-        ...styles.textInput,
-        backgroundColor: isDark ? palette.surfaceSubtle.dark : palette.surfaceSubtle.light,
-        color: isDark ? palette.text.primary.dark : palette.text.primary.light,
-    }), [isDark]);
+        minHeight: 120,
+        width: "100%" as const,
+        padding: 0,
+        fontSize: 17,
+        lineHeight: 25,
+        color: primaryText,
+    }), [primaryText]);
 
 React.useEffect(() => {
         if (deckId) {
@@ -184,6 +202,7 @@ const aiAbortRef = useRef<AbortController | null>(null);
     const aiCancelledRef = useRef(false);
 
     const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
+    const [isClearAllConfirmVisible, setIsClearAllConfirmVisible] = useState(false);
     const [manualBoxes, setManualBoxes] = useState<OcclusionBox[]>([]);
     const [isDrawingMode, setIsDrawingMode] = useState(false);
     const [imageZoom, setImageZoom] = useState(1);
@@ -266,7 +285,7 @@ const aiAbortRef = useRef<AbortController | null>(null);
                 targetRef: deckSectionRef,
                 padding: 6,
                 radius: 12,
-                icon: "folder-open-outline",
+                icon: "folder-open",
                 title: t("create_card_tutorial.step1_title"),
                 description: t("create_card_tutorial.step1_desc")
             },
@@ -275,13 +294,13 @@ const aiAbortRef = useRef<AbortController | null>(null);
                 targetRef: typeSectionRef,
                 padding: 6,
                 radius: 12,
-                icon: "layers-outline",
+                icon: "layers",
                 title: t("create_card_tutorial.step2_title"),
                 description: t("create_card_tutorial.step2_desc"),
                 chips: [
-                    { icon: "help-circle-outline", label: t("create_card_tutorial.step2_chip_qa") },
-                    { icon: "text-outline", label: t("create_card_tutorial.step2_chip_cloze") },
-                    { icon: "image-outline", label: t("create_card_tutorial.step2_chip_image") }
+                    { icon: "help-outline", label: t("create_card_tutorial.step2_chip_qa") },
+                    { icon: "text-fields", label: t("create_card_tutorial.step2_chip_cloze") },
+                    { icon: "image", label: t("create_card_tutorial.step2_chip_image") }
                 ]
             },
             {
@@ -289,7 +308,7 @@ const aiAbortRef = useRef<AbortController | null>(null);
                 targetRef: aiButtonRef,
                 padding: 6,
                 radius: 14,
-                icon: "sparkles-outline",
+                icon: "auto-awesome",
                 title: t("create_card_tutorial.step3_title"),
                 description: t("create_card_tutorial.step3_desc")
             },
@@ -298,7 +317,7 @@ const aiAbortRef = useRef<AbortController | null>(null);
                 targetRef: frontCardRef,
                 padding: 6,
                 radius: 14,
-                icon: "create-outline",
+                icon: "edit",
                 title: t("create_card_tutorial.step4_title"),
                 description: t("create_card_tutorial.step4_desc")
             },
@@ -307,7 +326,7 @@ const aiAbortRef = useRef<AbortController | null>(null);
                 targetRef: headerActionsRef,
                 padding: 6,
                 radius: 12,
-                icon: "checkmark-done-outline",
+                icon: "done-all",
                 title: t("create_card_tutorial.step5_title"),
                 description: t("create_card_tutorial.step5_desc")
             }
@@ -326,7 +345,9 @@ const aiAbortRef = useRef<AbortController | null>(null);
         };
     }, []);
 
-    const animatedKeyboard = useAnimatedKeyboard({ isNavigationBarTranslucentAndroid: true });
+    // Edge-to-edge is already on (app.json android.edgeToEdgeEnabled), so passing
+    // isNavigationBarTranslucentAndroid only makes Reanimated warn that it is ignored.
+    const animatedKeyboard = useAnimatedKeyboard();
     const keyboardAvoidStyle = useAnimatedStyle(() => ({
         paddingBottom: animatedKeyboard.height.value
     }));
@@ -1068,7 +1089,7 @@ const generateWithAI = async (type: CardMode, prompt: string, attachment: any) =
             await generateQna(
                 prompt,
                 attachment?.uri || '',
-                attachment?.name || 'file',
+                attachment?.name || "file",
                 attachment?.type || 'application/octet-stream',
                 aiCardCount
             );
@@ -1076,7 +1097,7 @@ const generateWithAI = async (type: CardMode, prompt: string, attachment: any) =
             await generateCloze(
                 prompt,
                 attachment?.uri || '',
-                attachment?.name || 'file',
+                attachment?.name || "file",
                 attachment?.type || 'application/octet-stream',
                 aiCardCount
             );
@@ -1330,15 +1351,15 @@ const renderFrontContent = () => {
                         multiline
                         style={markdownInputStyle}
                         placeholder={t("create_card.cloze_placeholder")}
-                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                        placeholderTextColor={mutedText}
                         defaultValue={clozeText}
                         onChangeMarkdown={handleClozeChange}
                         onChangeSelection={handleSelectionChange}
                         onFocus={() => scrollToInput(frontInputWrapRef.current)}
-                        selectionColor="#5F4F73"
+                        selectionColor={highlightColor}
                     />
                     <View className="mt-6">
-                        <Text className="text-gray-500 dark:text-gray-400 text-sm mb-2">{t("create_card.live_preview")}</Text>
+                        <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">{t("create_card.live_preview")}</Text>
                         {renderPreview(clozeText)}
                     </View>
                 </View>
@@ -1351,14 +1372,14 @@ const renderFrontContent = () => {
                         multiline
                         style={markdownInputStyle}
                         placeholder={t("create_card.front_placeholder")}
-                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                        placeholderTextColor={mutedText}
                         defaultValue={qnaFront}
                         onChangeMarkdown={handleFrontChange}
                         onFocus={() => scrollToInput(frontInputWrapRef.current)}
-                        selectionColor="#5F4F73"
+                        selectionColor={highlightColor}
                     />
                     <View className="mt-6">
-                        <Text className="text-gray-500 dark:text-gray-400 text-sm mb-2">{t("create_card.front_preview")}</Text>
+                        <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">{t("create_card.front_preview")}</Text>
                         {renderPreview(qnaFront)}
                     </View>
                 </View>
@@ -1368,9 +1389,12 @@ const renderFrontContent = () => {
                 return (
                     <View style={{ position: "relative", width: "100%" }}>
                         {showOcclusionTip && (
-                            <View className="flex-row items-center bg-primary-50 dark:bg-primary-950/50 border border-primary-200 dark:border-primary-800 rounded-xl px-3 py-2 mb-2.5 gap-2">
-                                <Ionicons name="information-circle-outline" size={18} color={isDark ? "#C4B5FD" : "#5F4F73"} />
-                                <Text className="flex-1 text-xs text-primary-900 dark:text-primary-200 leading-relaxed">
+                            <View
+                                style={{ backgroundColor: controlFillRaise, borderRadius: controlRadius, ...controlShadow.chip }}
+                                className="flex-row items-center px-3 py-2.5 mb-2.5 gap-2"
+                            >
+                                <MaterialIcons name="info-outline" size={16} color={highlightColor} />
+                                <Text style={{ color: primaryText }} className="flex-1 text-xs">
                                     {t("image_occlusion.editor_tip")}
                                 </Text>
                                 <TouchableOpacity
@@ -1379,7 +1403,7 @@ const renderFrontContent = () => {
                                     accessibilityRole="button"
                                     accessibilityLabel={t("image_occlusion.a11y_dismiss_tip")}
                                 >
-                                    <Ionicons name="close" size={16} color={isDark ? "#C4B5FD" : "#5F4F73"} />
+                                    <MaterialIcons name="close" size={16} color={secondaryText} />
                                 </TouchableOpacity>
                             </View>
                         )}
@@ -1394,53 +1418,95 @@ const renderFrontContent = () => {
                             isDrawingEnabled={isDrawingMode}
                             onZoomChange={setImageZoom}
                         />
-                        <View className="flex-row flex-wrap justify-between items-center mt-3 bg-gray-50 dark:bg-gray-800/80 p-2.5 rounded-2xl border border-gray-200 dark:border-gray-600 gap-2">
-                            <View className="flex-row flex-wrap gap-2 items-center">
-                                <TouchableOpacity
-                                    onPress={() => setIsDrawingMode(!isDrawingMode)}
-                                    className={`flex-row items-center px-3 py-2 rounded-xl ${isDrawingMode ? "bg-primary-600 dark:bg-primary-500" : "bg-gray-200 dark:bg-gray-700"}`}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={t("create_card.a11y_add_box")}
-                                >
-                                    <Ionicons name="add" size={18} color={isDrawingMode ? "#fff" : (isDark ? "#DCD3E4" : "#655C74")} />
-                                    <Text className={`font-bold text-xs ml-1 ${isDrawingMode ? "text-white" : "text-gray-700 dark:text-gray-200"}`}>
-                                        {t("create_card.add_box")}
-                                    </Text>
-                                </TouchableOpacity>
+                        <View
+                            style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
+                            className="flex-row items-center mt-3 p-1 gap-1"
+                        >
+                            <TouchableOpacity
+                                onPress={() => setIsDrawingMode(!isDrawingMode)}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: isDrawingMode }}
+                                accessibilityLabel={t("create_card.add_box")}
+                                activeOpacity={0.8}
+                                style={{
+                                    flex: 1,
+                                    height: 44,
+                                    borderRadius: controlRadius,
+                                    backgroundColor: isDrawingMode ? controlFillSelected : controlFillRaise,
+                                    alignItems: "center",
+                                    justifyContent: "center"
+                                }}
+                            >
+                                <MaterialIcons
+                                    name="add"
+                                    size={20}
+                                    color={isDrawingMode ? deckTitleColor : primaryText}
+                                />
+                            </TouchableOpacity>
 
-{selectedBoxId && (
-                                    <TouchableOpacity
-                                        onPress={() => {
-                                            setManualBoxes(manualBoxes.filter((b) => b.id !== selectedBoxId));
-                                            setSelectedBoxId(null);
-                                        }}
-                                        className="flex-row items-center px-3 py-2 bg-red-100 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-xl"
-                                    >
-                                        <Ionicons name="trash-outline" size={16} color="#ef4444" />
-                                        <Text className="text-red-600 dark:text-red-400 font-bold text-xs ml-1">{t("create_card.delete_box")}</Text>
-                                    </TouchableOpacity>
-                                )}
-                            </View>
+                            <TouchableOpacity
+                                onPress={() => {
+                                    setManualBoxes(manualBoxes.filter((b) => b.id !== selectedBoxId));
+                                    setSelectedBoxId(null);
+                                }}
+                                disabled={!selectedBoxId}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: !selectedBoxId }}
+                                accessibilityLabel={t("create_card.delete_box")}
+                                activeOpacity={0.8}
+                                style={{
+                                    flex: 1,
+                                    height: 44,
+                                    borderRadius: controlRadius,
+                                    backgroundColor: controlFillRaise,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    opacity: selectedBoxId ? 1 : 0.45
+                                }}
+                            >
+                                <MaterialIcons name="delete" size={20} color={dangerColor} />
+                            </TouchableOpacity>
 
-<View className="flex-row flex-wrap gap-2 items-center">
-                                <TouchableOpacity
-                                    onPress={() => {
-                                        setManualBoxes([]);
-                                        setSelectedBoxId(null);
-                                    }}
-                                    className="flex-row items-center px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded-xl"
-                                >
-                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs">{t("create_card.clear_all")}</Text>
-                                </TouchableOpacity>
+                            <TouchableOpacity
+                                onPress={() => setIsClearAllConfirmVisible(true)}
+                                disabled={manualBoxes.length === 0}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: manualBoxes.length === 0 }}
+                                accessibilityLabel={t("create_card.clear_all")}
+                                activeOpacity={0.8}
+                                style={{
+                                    flex: 1,
+                                    height: 44,
+                                    borderRadius: controlRadius,
+                                    backgroundColor: controlFillRaise,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    opacity: manualBoxes.length === 0 ? 0.45 : 1
+                                }}
+                            >
+                                <MaterialIcons
+                                    name="delete-sweep"
+                                    size={20}
+                                    color={manualBoxes.length === 0 ? mutedText : dangerColor}
+                                />
+                            </TouchableOpacity>
 
-<TouchableOpacity
-                                    onPress={pickImage}
-                                    className="flex-row items-center px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded-xl"
-                                >
-                                    <Ionicons name="image-outline" size={16} color={isDark ? "#DCD3E4" : "#655C74"} />
-                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-xs ml-1">{t("create_card.change")}</Text>
-                                </TouchableOpacity>
-                            </View>
+                            <TouchableOpacity
+                                onPress={pickImage}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("create_card.a11y_change_image_small")}
+                                activeOpacity={0.8}
+                                style={{
+                                    flex: 1,
+                                    height: 44,
+                                    borderRadius: controlRadius,
+                                    backgroundColor: controlFillRaise,
+                                    alignItems: "center",
+                                    justifyContent: "center"
+                                }}
+                            >
+                                <MaterialIcons name="image" size={20} color={primaryText} />
+                            </TouchableOpacity>
                         </View>
                     </View>
                 );
@@ -1449,13 +1515,13 @@ const renderFrontContent = () => {
 return (
                 <TouchableOpacity
                     onPress={pickImage}
-                    className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl items-center justify-center"
-                    style={{ minHeight: 180 }}
+                    className="items-center justify-center"
+                    style={{ minHeight: 180, backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
                     activeOpacity={0.7}
                 >
-                    <View className="items-center gap-2 py-10">
-                        <Ionicons name="image-outline" size={40} color={isDark ? "#B4ACBE" : "#8E8496"} />
-                        <Text className="text-gray-400 text-base">{t("create_card.tap_to_select_image")}</Text>
+                    <View className="items-center gap-2 py-10 px-6">
+                        <MaterialIcons name="image" size={32} color={secondaryText} />
+                        <Text style={{ color: secondaryText }} className="text-sm text-center">{t("create_card.tap_to_select_image")}</Text>
                     </View>
                 </TouchableOpacity>
             );
@@ -1464,50 +1530,58 @@ return (
     }
 
 return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={['bottom', 'left', 'right']}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={['bottom', 'left', 'right']}>
             <Stack.Screen
                 options={{
                     title: cardId ? t("create_card.edit_title") : t("create_card.create_title"),
                     headerShadowVisible: false,
                     headerBackTitle: '',
+                    headerTintColor: primaryText,
                     headerStyle: {
-                        backgroundColor: isDark ? "#0B0A0C" : "#F8F0FB"
+                        backgroundColor: canvasBg
                     },
                     headerTitleStyle: {
                         fontSize: 20,
                         fontWeight: '700',
-                        color: isDark ? "#DCD3E4" : "#544A5E"
+                        color: deckTitleColor
                     },
                     headerRight: () => (
                         <View className="flex-row items-center gap-1">
                             <TouchableOpacity
                                 onPress={openCreateTutorial}
-                                className="w-11 h-11 rounded-lg items-center justify-center"
-                                activeOpacity={0.7}
+                                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+                                activeOpacity={0.6}
                                 accessibilityRole="button"
                                 accessibilityLabel={t("create_card.a11y_tutorial")}
                             >
-                                <Ionicons name="help-circle-outline" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                <MaterialIcons name="help-outline" size={22} color={primaryText} />
                             </TouchableOpacity>
                             <View ref={headerActionsRef} collapsable={false} className="flex-row items-center gap-1">
                                 <TouchableOpacity
                                     onPress={handleOpenPreview}
-                                    className="w-11 h-11 rounded-lg items-center justify-center"
-                                    activeOpacity={0.7}
+                                    style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+                                    activeOpacity={0.6}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.a11y_preview")}
                                 >
-                                    <Fontisto name="eye" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                    <MaterialIcons name="visibility" size={22} color={primaryText} />
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     onPress={handleSave}
                                     disabled={isAiGenerating}
-                                    className="w-11 h-11 rounded-lg items-center justify-center"
-                                    activeOpacity={0.7}
+                                    style={{
+                                        width: 40,
+                                        height: 40,
+                                        borderRadius: controlRadius,
+                                        backgroundColor: highlightColor,
+                                        alignItems: "center",
+                                        justifyContent: "center"
+                                    }}
+                                    activeOpacity={0.85}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.a11y_save")}
                                 >
-                                    <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
+                                    <MaterialIcons name="check" size={22} color={highlightInk} />
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -1517,7 +1591,7 @@ return (
             <Animated.View style={[{ flex: 1 }, keyboardAvoidStyle]}>
             <ScrollView
                 ref={scrollRef}
-                className="flex-1 px-4 pt-4"
+                className="flex-1 px-6 pt-4"
                 contentContainerStyle={{ paddingBottom: keyboardHeight + 96 }}
                 showsVerticalScrollIndicator={false}
                 scrollEnabled={!isDrawingMode && !selectedBoxId && imageZoom <= 1}
@@ -1536,11 +1610,14 @@ return (
                     />
                 </View>
 
-<View ref={typeSectionRef} collapsable={false} className="mb-4 w-full">
-                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">
+<View ref={typeSectionRef} collapsable={false} className="mb-5 w-full">
+                    <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">
                         {t("create_card.type")}
                     </Text>
-                    <View className="bg-gray-100 dark:bg-gray-800 p-1.5 rounded-lg flex-row border border-gray-200 dark:border-gray-700 min-h-[54px]">
+                    <View
+                        style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
+                        className="p-1 flex-row min-h-[54px]"
+                    >
                         {CARD_TYPES.map((type) => {
                             const isSelected = cardType === type;
                             const shortLabel = type === "Question and Answer"
@@ -1557,15 +1634,23 @@ return (
                                         setImageZoom(1);
                                         setDuplicateInfo({ isDuplicate: false, duplicateFront: false, duplicateBack: false });
                                     }}
-                                    className={`flex-1 min-h-[46px] rounded-md items-center justify-center ${
-                                        isSelected ? "bg-white dark:bg-gray-900 border border-primary-300 dark:border-primary-800" : "border border-transparent"
-                                    }`}
+                                    style={{
+                                        flex: 1,
+                                        minHeight: 46,
+                                        borderRadius: controlRadius,
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        backgroundColor: isSelected ? controlFillSelected : "transparent"
+                                    }}
                                     activeOpacity={0.7}
                                     accessibilityRole="button"
                                     accessibilityLabel={shortLabel}
                                     accessibilityState={{ selected: isSelected }}
                                 >
-                                    <Text className={`text-sm font-bold ${isSelected ? "text-primary-800 dark:text-primary-300" : "text-gray-500 dark:text-gray-400"}`}>
+                                    <Text
+                                        style={{ color: isSelected ? deckTitleColor : secondaryText }}
+                                        className="text-sm font-medium"
+                                    >
                                         {shortLabel}
                                     </Text>
                                 </TouchableOpacity>
@@ -1586,7 +1671,8 @@ return (
 {!editingNoteId && (
                 <View ref={aiButtonRef} collapsable={false} className="mt-2 mb-4">
                 <TouchableOpacity
-                    className="bg-primary-800 dark:bg-primary-600 flex-row items-center justify-center py-4 rounded-xl"
+                    style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                    className="flex-row items-center justify-center gap-2.5 py-4 px-4"
                     activeOpacity={0.85}
                     disabled={isAiGenerating}
                     onPress={() => {
@@ -1608,11 +1694,11 @@ return (
                     accessibilityLabel={isAiGenerating ? t("create_card.ai_generating") : t("create_card.generate_with_ai")}
                 >
                     {isAiGenerating ? (
-                        <ActivityIndicator size="small" color="white" />
+                        <ActivityIndicator size="small" color={highlightColor} />
                     ) : (
                         <>
-                            <Ionicons name="sparkles" size={22} color="white" />
-                            <Text className="text-white font-bold ml-2 text-base">{t("create_card.generate_with_ai")}</Text>
+                            <MaterialIcons name="auto-awesome" size={20} color={highlightColor} />
+                            <Text style={{ color: primaryText }} className="text-sm font-medium">{t("create_card.generate_with_ai")}</Text>
                         </>
                     )}
                 </TouchableOpacity>
@@ -1623,27 +1709,31 @@ return (
                     <View className="items-end mb-6">
                         <TouchableOpacity
                             onPress={handleClozeAction}
-                            className="bg-primary-800 px-5 min-h-12 justify-center flex-row items-center rounded-lg"
+                            style={{ backgroundColor: controlFillRaise, borderRadius: controlRadius, ...controlShadow.chip }}
+                            className="px-4 min-h-[44px] justify-center flex-row items-center gap-2"
                             activeOpacity={0.85}
                         >
-                            <MaterialCommunityIcons name="format-color-highlight" size={18} color="#ffffff" />
-                            <Text className="text-white font-bold ml-2">{t("create_card.type_cloze")}</Text>
+                            <MaterialIcons name="highlight" size={16} color={highlightColor} />
+                            <Text style={{ color: primaryText }} className="text-sm font-medium">{t("create_card.type_cloze")}</Text>
                         </TouchableOpacity>
                     </View>
                 )}
 
 {duplicateInfo.isDuplicate && (
-                    <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-xl p-4 mb-4 flex-row items-start gap-3">
-                        <Ionicons name="warning-outline" size={22} color="#d97706" style={{ marginTop: 2 }} />
+                    <View
+                        style={{ backgroundColor: controlFillRaise, borderRadius: controlRadius, ...controlShadow.chip }}
+                        className="p-4 mb-4 flex-row items-start gap-3"
+                    >
+                        <MaterialIcons name="warning" size={20} color={warningColor} style={{ marginTop: 1 }} />
                         <View className="flex-1">
-                            <Text className="text-amber-900 dark:text-amber-200 font-bold text-base">
+                            <Text style={{ color: primaryText }} className="text-sm font-medium">
                                 {duplicateInfo.duplicateFront && duplicateInfo.duplicateBack
                                     ? t("duplicate.duplicate_card")
                                     : duplicateInfo.duplicateFront
                                     ? t("duplicate.duplicate_front")
                                     : t("duplicate.duplicate_back")}
                             </Text>
-                            <Text className="text-amber-800 dark:text-amber-300 text-sm mt-0.5">
+                            <Text style={{ color: secondaryText }} className="text-xs mt-1">
                                 {duplicateInfo.duplicateFront && duplicateInfo.duplicateBack
                                     ? t("duplicate.duplicate_both_desc").replace("{deck}", duplicateInfo.matchingDeckTitle || "")
                                     : duplicateInfo.duplicateFront
@@ -1657,25 +1747,24 @@ return (
                 <View
                     ref={frontCardRef}
                     collapsable={false}
-                    className={`bg-white dark:bg-gray-900 rounded-xl mb-4 overflow-hidden border ${
-                        duplicateInfo.duplicateFront ? "border-amber-500" : "border-gray-200 dark:border-gray-700"
-                    }`}
+                    style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                    className="mb-4"
                 >
                     <TouchableOpacity
                         onPress={() => setIsFrontExpanded(!isFrontExpanded)}
-                        className="flex-row justify-between items-center px-5 py-3.5"
+                        className="flex-row justify-between items-center px-4 py-3.5"
                         activeOpacity={0.7}
                         accessibilityRole="button"
                         accessibilityLabel={t("create_card.a11y_toggle_front")}
                     >
                         <View className="flex-row items-center gap-2">
-                            <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold">
+                            <Text style={{ color: deckTitleColor }} className="text-sm font-bold">
                                 {cardType === "Image Occlusion" ? t("create_card.front_image") : t("create_card.front")}
                             </Text>
                             {duplicateInfo.duplicateFront && (
-                                <View className="bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 rounded-full flex-row items-center gap-1 border border-amber-300 dark:border-amber-700">
-                                    <Ionicons name="warning" size={13} color="#d97706" />
-                                    <Text className="text-amber-800 dark:text-amber-200 text-xs font-semibold">
+                                <View className="flex-row items-center gap-1">
+                                    <MaterialIcons name="warning" size={13} color={warningColor} />
+                                    <Text style={{ color: warningColor }} className="text-xs font-medium">
                                         {t("duplicate.duplicate_badge_front")}
                                     </Text>
                                 </View>
@@ -1685,22 +1774,23 @@ return (
                             {cardType === "Image Occlusion" && imageUri && (
                                 <TouchableOpacity
                                     onPress={pickImage}
-                                    className="bg-primary-100 p-2 rounded-lg"
+                                    style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+                                    activeOpacity={0.6}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.a11y_change_image_small")}
                                 >
-                                    <Ionicons name="image-outline" size={18} color="#5F4F73" />
+                                    <MaterialIcons name="image" size={20} color={secondaryText} />
                                 </TouchableOpacity>
                             )}
-                            <Entypo
-                                name={isFrontExpanded ? "chevron-up" : "chevron-down"}
-                                size={22}
-                                color={isDark ? "#B4ACBE" : "#261D2E"}
+                            <MaterialIcons
+                                name={isFrontExpanded ? "expand-less" : "expand-more"}
+                                size={20}
+                                color={secondaryText}
                             />
                         </View>
                     </TouchableOpacity>
                     {isFrontExpanded && (
-                        <View className="px-5 pb-5">
+                        <View className="px-4 pb-4">
                             {renderFrontContent()}
                         </View>
                     )}
@@ -1708,51 +1798,50 @@ return (
 
 {cardType === "Question and Answer" && (
                     <View
-                        className={`bg-white dark:bg-gray-900 rounded-xl mb-10 overflow-hidden border ${
-                            duplicateInfo.duplicateBack ? "border-amber-500" : "border-gray-200 dark:border-gray-700"
-                        }`}
+                        style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                        className="mb-10"
                     >
                         <TouchableOpacity
                             onPress={() => setIsBackExpanded(!isBackExpanded)}
-                            className="flex-row justify-between items-center px-5 py-3.5"
+                            className="flex-row justify-between items-center px-4 py-3.5"
                             activeOpacity={0.7}
                             accessibilityRole="button"
                             accessibilityLabel={t("create_card.a11y_toggle_back")}
                         >
                             <View className="flex-row items-center gap-2">
-                                <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold">{t("create_card.back")}</Text>
+                                <Text style={{ color: deckTitleColor }} className="text-sm font-bold">{t("create_card.back")}</Text>
                                 {duplicateInfo.duplicateBack && (
-                                    <View className="bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 rounded-full flex-row items-center gap-1 border border-amber-300 dark:border-amber-700">
-                                        <Ionicons name="warning" size={13} color="#d97706" />
-                                        <Text className="text-amber-800 dark:text-amber-200 text-xs font-semibold">
+                                    <View className="flex-row items-center gap-1">
+                                        <MaterialIcons name="warning" size={13} color={warningColor} />
+                                        <Text style={{ color: warningColor }} className="text-xs font-medium">
                                             {t("duplicate.duplicate_badge_back")}
                                         </Text>
                                     </View>
                                 )}
                             </View>
-                            <Entypo
-                                name={isBackExpanded ? "chevron-up" : "chevron-down"}
-                                size={22}
-                                color={isDark ? "#B4ACBE" : "#261D2E"}
+                            <MaterialIcons
+                                name={isBackExpanded ? "expand-less" : "expand-more"}
+                                size={20}
+                                color={secondaryText}
                             />
                         </TouchableOpacity>
                         {isBackExpanded && (
-                            <View className="px-5 pb-5">
+                            <View className="px-4 pb-4">
                                 <View ref={backInputWrapRef} collapsable={false}>
                                     <MarkdownTextInput
                                         key={"qna-back-" + inputTrigger}
                                         multiline
                                         style={markdownInputStyle}
                                         placeholder={t("create_card.back_placeholder")}
-                                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                        placeholderTextColor={mutedText}
                                         defaultValue={qnaBack}
                                         onChangeMarkdown={handleBackChange}
                                         onFocus={() => scrollToInput(backInputWrapRef.current)}
-                                        selectionColor="#5F4F73"
+                                        selectionColor={highlightColor}
                                     />
                                 </View>
                                 <View className="mt-6">
-                                    <Text className="text-gray-500 dark:text-gray-400 text-sm mb-2">{t("create_card.back_preview")}</Text>
+                                    <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">{t("create_card.back_preview")}</Text>
                                     {renderPreview(qnaBack)}
                                 </View>
                             </View>
@@ -1770,8 +1859,8 @@ return (
                 transparent={false}
                 onRequestClose={handleAiClose}
             >
-                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
-                    <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
+                <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }}>
+                    <View className="px-6 pt-3 pb-2 flex-row items-center">
                         <TouchableOpacity
                             onPress={handleAiClose}
                             className="w-12 h-12 -ml-2 items-center justify-center"
@@ -1779,34 +1868,38 @@ return (
                             accessibilityRole="button"
                             accessibilityLabel={isAiGenerating ? t("create_card.a11y_ai_cancel") : t("create_card.a11y_back")}
                         >
-                            <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                            <MaterialIcons name="arrow-back" size={24} color={primaryText} />
                         </TouchableOpacity>
-                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
+                        <Text style={{ color: deckTitleColor }} className="text-lg font-bold flex-1 ml-1">
                             {t("create_card.ai_title")}
                         </Text>
                         <TouchableOpacity
                             onPress={handleAiOk}
                             disabled={isAiGenerating}
-                            className="bg-primary-800 dark:bg-primary-600 px-5 rounded-lg min-h-[48px] justify-center"
+                            style={{ backgroundColor: highlightColor, borderRadius: controlRadius, minHeight: 44, paddingHorizontal: 18, justifyContent: "center", opacity: isAiGenerating ? 0.6 : 1 }}
                             activeOpacity={0.85}
                             accessibilityRole="button"
                             accessibilityLabel={isAiGenerating ? t("create_card.ai_generating") : t("create_card.ai_generate")}
                             accessibilityState={{ disabled: isAiGenerating }}
                         >
                             {isAiGenerating ? (
-                                <ActivityIndicator size="small" color="#ffffff" />
+                                <ActivityIndicator size="small" color={highlightInk} />
                             ) : (
-                                <Text className="text-white font-bold text-base">{t("create_card.ai_generate")}</Text>
+                                <Text style={{ color: highlightInk }} className="text-sm font-medium">{t("create_card.ai_generate")}</Text>
                             )}
                         </TouchableOpacity>
                     </View>
 
 <View className="flex-1 px-6 pt-4">
-                        <View className="bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 flex-row items-end gap-3">
+                        <View
+                            style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
+                            className="px-4 py-2 flex-row items-end gap-2"
+                        >
                             <TextInput
-                                className="flex-1 text-base text-gray-800 dark:text-gray-100 max-h-32"
+                                style={{ color: primaryText, maxHeight: 128, paddingVertical: 8, fontSize: 17, lineHeight: 24, flex: 1 }}
+                                className="flex-1"
                                 placeholder={t("create_card.ai_prompt_ph")}
-                                placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                placeholderTextColor={mutedText}
                                 value={aiPrompt}
                                 onChangeText={setAiPrompt}
                                 editable={!isAiGenerating}
@@ -1821,16 +1914,29 @@ return (
                                 accessibilityRole="button"
                                 accessibilityLabel={t("create_card.a11y_attachment")}
                             >
-                                <Ionicons name="attach" size={24} color={aiAttachment ? "#73628A" : "#6B7280"} />
+                                <MaterialIcons name="attach-file" size={22} color={aiAttachment ? highlightColor : secondaryText} />
                                 {aiAttachment && (
-                                    <View className="absolute top-1 right-1 bg-primary-600 w-3 h-3 rounded-full border-2 border-white dark:border-gray-900" />
+                                    <View
+                                        style={{
+                                            position: "absolute",
+                                            top: 10,
+                                            right: 10,
+                                            width: 10,
+                                            height: 10,
+                                            borderRadius: 9999,
+                                            backgroundColor: highlightColor,
+                                            borderWidth: 1.5,
+                                            borderColor: canvasBg
+                                        }}
+                                    />
                                 )}
                             </TouchableOpacity>
                         </View>
 
 {isAiGenerating && (
                             <Text
-                                className="text-gray-500 dark:text-gray-400 text-sm mt-3"
+                                style={{ color: secondaryText }}
+                                className="text-xs mt-3"
                                 accessibilityLiveRegion="polite"
                             >
                                 {t("create_card.ai_generating")}
@@ -1838,44 +1944,50 @@ return (
                         )}
 
 {(cardType === "Question and Answer" || cardType === "Cloze Deletion") && (
-                            <View className="mt-2 flex-row items-center bg-primary-50 dark:bg-primary-950/50 px-3 py-2 rounded-xl border border-primary-100 dark:border-primary-900">
-                                <Text className="text-primary-800 dark:text-primary-200 text-sm font-semibold flex-1">
+                            <View
+                                style={{ backgroundColor: controlFillRaise, borderRadius: controlRadius, ...controlShadow.chip }}
+                                className="mt-2 flex-row items-center px-3 py-2"
+                            >
+                                <Text style={{ color: primaryText }} className="text-xs font-medium flex-1">
                                     {t("create_card.ai_cards_to_generate")}
                                 </Text>
                                 <TouchableOpacity
                                     onPress={() => setAiCardCount((c) => Math.max(1, c - 1))}
                                     disabled={isAiGenerating || aiCardCount <= 1}
-                                    className="w-12 h-12 items-center justify-center rounded-lg bg-white dark:bg-gray-800 border border-primary-200 dark:border-primary-900"
+                                    style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: controlFill, borderRadius: controlRadius }}
                                     activeOpacity={0.7}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.a11y_ai_count_decrease")}
                                 >
-                                    <Ionicons name="remove" size={20} color={aiCardCount <= 1 ? (isDark ? "#544A5E" : "#C6BED0") : "#5F4F73"} />
+                                    <MaterialIcons name="remove" size={20} color={aiCardCount <= 1 ? mutedText : primaryText} />
                                 </TouchableOpacity>
-                                <Text className="text-primary-900 dark:text-primary-100 text-base font-bold mx-4 min-w-[24px] text-center">
+                                <Text style={{ color: primaryText, minWidth: 32 }} className="text-base font-bold mx-2 text-center">
                                     {aiCardCount}
                                 </Text>
                                 <TouchableOpacity
                                     onPress={() => setAiCardCount((c) => Math.min(20, c + 1))}
                                     disabled={isAiGenerating || aiCardCount >= 20}
-                                    className="w-12 h-12 items-center justify-center rounded-lg bg-white dark:bg-gray-800 border border-primary-200 dark:border-primary-900"
+                                    style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: controlFill, borderRadius: controlRadius }}
                                     activeOpacity={0.7}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.a11y_ai_count_increase")}
                                 >
-                                    <Ionicons name="add" size={20} color={aiCardCount >= 20 ? (isDark ? "#544A5E" : "#C6BED0") : "#5F4F73"} />
+                                    <MaterialIcons name="add" size={20} color={aiCardCount >= 20 ? mutedText : primaryText} />
                                 </TouchableOpacity>
                             </View>
                         )}
 
 {aiAttachment && (
-                            <View className="mt-2 flex-row items-center bg-primary-50 dark:bg-primary-950/50 px-3 py-2 rounded-xl border border-primary-100 dark:border-primary-900">
-                                <Ionicons
-                                    name={isPowerPointFile(aiAttachment.name, aiAttachment.type) ? "easel" : "document-outline"}
+                            <View
+                                style={{ backgroundColor: controlFillRaise, borderRadius: controlRadius, ...controlShadow.chip }}
+                                className="mt-2 flex-row items-center px-3 py-2.5"
+                            >
+                                <MaterialIcons
+                                    name={isPowerPointFile(aiAttachment.name, aiAttachment.type) ? "slideshow" : "description"}
                                     size={16}
-                                    color="#73628A"
+                                    color={highlightColor}
                                 />
-                                <Text className="text-primary-800 dark:text-primary-300 text-xs ml-2 flex-1" numberOfLines={1}>
+                                <Text style={{ color: primaryText }} className="text-xs ml-2 flex-1" numberOfLines={1}>
                                     {aiAttachment.name}
                                 </Text>
                                 <TouchableOpacity
@@ -1884,7 +1996,7 @@ return (
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.a11y_attachment_remove")}
                                 >
-                                    <Ionicons name="close-circle" size={18} color="#73628A" />
+                                    <MaterialIcons name="cancel" size={18} color={secondaryText} />
                                 </TouchableOpacity>
                             </View>
                         )}
@@ -1903,22 +2015,35 @@ return (
                     activeOpacity={1}
                     onPress={() => setIsAttachmentMenuVisible(false)}
                 />
-                <View className="absolute bottom-0 left-0 right-0 bg-white dark:bg-gray-900 rounded-t-3xl px-6 pt-4 pb-10">
-                    <View className="w-10 h-1 bg-gray-300 dark:bg-gray-700 rounded-full self-center mb-5" />
-                    <Text className="text-primary-900 dark:text-primary-200 text-lg font-bold mb-4">{t("create_card.attachment_add")}</Text>
+                <View
+                    style={{
+                        position: "absolute",
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: controlFill,
+                        borderTopLeftRadius: controlRadius,
+                        borderTopRightRadius: controlRadius,
+                        paddingHorizontal: 24,
+                        paddingTop: 12,
+                        paddingBottom: 40,
+                        ...controlShadow.card
+                    }}
+                >
+                    <View style={{ width: 40, height: 4, borderRadius: 9999, backgroundColor: hairline }} className="self-center mb-5" />
+                    <Text style={{ color: deckTitleColor }} className="text-lg font-bold mb-4">{t("create_card.attachment_add")}</Text>
                     {ATTACHMENT_OPTIONS.map((opt, i) => (
                         <TouchableOpacity
                             key={opt.label}
                             onPress={() => handleAttachmentSelect(opt.label)}
-                            className="flex-row items-center gap-4 px-4 py-4 rounded-xl mb-2 bg-gray-50 dark:bg-gray-800"
-                            activeOpacity={0.7}
+                            style={{ backgroundColor: controlFillRaise, borderRadius: controlRadius, ...controlShadow.chip }}
+                            className="flex-row items-center gap-3 px-4 py-4 mb-2.5"
+                            activeOpacity={0.85}
                             accessibilityRole="button"
                             accessibilityLabel={[t("create_card.attachment_photo"), t("create_card.attachment_pdf"), t("create_card.attachment_ppt"), t("create_card.attachment_file")][i]}
                         >
-                            <View className="bg-primary-100 dark:bg-primary-950/60 p-2 rounded-lg">
-                                <Ionicons name={opt.icon} size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                            </View>
-                            <Text className="text-base text-gray-700 dark:text-gray-200 font-medium">{[t("create_card.attachment_photo"), t("create_card.attachment_pdf"), t("create_card.attachment_ppt"), t("create_card.attachment_file")][i]}</Text>
+                            <MaterialIcons name={opt.icon} size={20} color={secondaryText} />
+                            <Text style={{ color: primaryText }} className="text-sm font-medium">{[t("create_card.attachment_photo"), t("create_card.attachment_pdf"), t("create_card.attachment_ppt"), t("create_card.attachment_file")][i]}</Text>
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -1929,23 +2054,27 @@ return (
                 transparent={false}
                 onRequestClose={() => setIsPreviewModalVisible(false)}
             >
-                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
-                    <View className="px-6 py-4 flex-row justify-between items-center bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-                        <Text className="text-gray-900 dark:text-white text-lg font-bold">
+                <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }}>
+                    <View className="px-6 pt-3 pb-2 flex-row justify-between items-center">
+                        <Text style={{ color: deckTitleColor }} className="text-lg font-bold">
                             {t("create_card.card_preview")}
                         </Text>
                         <TouchableOpacity
                             onPress={() => setIsPreviewModalVisible(false)}
-                            className="w-11 h-11 items-center justify-center -mr-2"
+                            style={{ width: 44, height: 44, marginRight: -8, alignItems: "center", justifyContent: "center" }}
+                            activeOpacity={0.6}
                             accessibilityRole="button"
                             accessibilityLabel={t("create_card.a11y_close")}
                         >
-                            <Ionicons name="close" size={26} color={isDark ? "#f8fafc" : "#544A5E"} />
+                            <MaterialIcons name="close" size={24} color={primaryText} />
                         </TouchableOpacity>
                     </View>
 
-<View className="flex-1 min-h-0 px-6 pt-6 pb-10 justify-center">
-                        <View className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 flex-1 min-h-0 justify-center items-center">
+<View className="flex-1 min-h-0 px-6 pt-4 pb-8 justify-center">
+                        <View
+                            style={{ flex: 1, minHeight: 0, backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                            className="p-6 justify-center items-center"
+                        >
                             {cardType === "Question and Answer" && (
                                 <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
                                     <QnaCardView
@@ -1980,13 +2109,14 @@ return (
 
 {!isPreviewShowAnswer && (
                                 <TouchableOpacity
-                                    activeOpacity={0.8}
                                     onPress={() => setIsPreviewShowAnswer(true)}
-                                    className="shrink-0 bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-3.5 rounded-full mt-5 items-center justify-center"
+                                    style={{ backgroundColor: highlightColor, borderRadius: controlRadius }}
+                                    className="self-stretch mt-6 py-3.5 items-center justify-center"
+                                    activeOpacity={0.85}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.show_answer")}
                                 >
-                                    <Text className="text-primary-800 dark:text-primary-400 font-bold text-base">
+                                    <Text style={{ color: highlightInk }} className="text-sm font-medium">
                                         {t("create_card.show_answer")}
                                     </Text>
                                 </TouchableOpacity>
@@ -2001,8 +2131,8 @@ return (
                 transparent={false}
                 onRequestClose={() => setIsDeckModalVisible(false)}
             >
-                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
-                    <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
+                <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }}>
+                    <View className="px-6 pt-3 pb-2 flex-row items-center">
                         <TouchableOpacity
                             onPress={() => setIsDeckModalVisible(false)}
                             className="w-11 h-11 -ml-2 items-center justify-center"
@@ -2010,9 +2140,9 @@ return (
                             accessibilityRole="button"
                             accessibilityLabel={t("create_card.a11y_back")}
                         >
-                            <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                            <MaterialIcons name="arrow-back" size={24} color={primaryText} />
                         </TouchableOpacity>
-                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
+                        <Text style={{ color: deckTitleColor }} className="text-lg font-bold flex-1 ml-1">
                             {t("create_card.select_deck")}
                         </Text>
                         <TouchableOpacity
@@ -2022,17 +2152,21 @@ return (
                             accessibilityRole="button"
                             accessibilityLabel={t("create_card.a11y_close")}
                         >
-                            <Ionicons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                            <MaterialIcons name="close" size={24} color={primaryText} />
                         </TouchableOpacity>
                     </View>
 
 <View className="flex-1 px-6 pt-4">
-                        <View className="bg-gray-100 dark:bg-gray-800 rounded-lg border border-transparent focus:border-primary-500 px-4 py-3 flex-row items-center mb-4">
-                            <Ionicons name="search" size={22} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                        <View
+                            style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
+                            className="px-4 py-3 flex-row items-center mb-4"
+                        >
+                            <MaterialIcons name="search" size={20} color={secondaryText} />
                             <TextInput
-                                className="flex-1 ml-2 text-xl text-gray-700 dark:text-gray-300 p-0"
+                                className="flex-1 ml-2 text-base p-0"
+                                style={{ color: primaryText }}
                                 placeholder={t("create_card.search_decks_ph")}
-                                placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                placeholderTextColor={mutedText}
                                 value={deckSearchQuery}
                                 onChangeText={setDeckSearchQuery}
                             />
@@ -2044,7 +2178,7 @@ return (
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_card.a11y_search_clear")}
                                 >
-                                    <Ionicons name="close-circle" size={18} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                    <MaterialIcons name="cancel" size={18} color={secondaryText} />
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -2062,41 +2196,49 @@ return (
                                             setDeckTitle(item.title);
                                             setIsDeckModalVisible(false);
                                         }}
-                                        className={`px-4 py-4 rounded-xl mb-2 flex-row justify-between items-center border ${
-                                            isSelected
-                                                ? "bg-primary-50 dark:bg-primary-950/50 border-primary-200 dark:border-primary-800"
-                                                : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                        }`}
+                                        style={{
+                                            backgroundColor: isSelected ? controlFillSelected : controlFill,
+                                            borderRadius: controlRadius,
+                                            ...controlShadow.chip
+                                        }}
+                                        className="px-4 py-4 mb-2.5 flex-row justify-between items-center"
                                         accessibilityRole="button"
+                                        accessibilityState={{ selected: isSelected }}
                                         accessibilityLabel={`${t("create_card.a11y_deck_row")}. ${item.title}`}
                                     >
-                                        <Text className={`text-xl font-bold ${isSelected ? "text-primary-900 dark:text-primary-200" : "text-gray-700 dark:text-gray-300"}`}>
+                                        <Text
+                                            style={{ color: isSelected ? deckTitleColor : primaryText }}
+                                            className="text-base flex-1 mr-3"
+                                            numberOfLines={1}
+                                        >
                                             {item.title}
                                         </Text>
                                         {isSelected && (
-                                            <Ionicons name="checkmark-circle" size={22} color="#5F4F73" />
+                                            <MaterialIcons name="check-circle" size={20} color={highlightColor} />
                                         )}
                                     </TouchableOpacity>
                                 );
                             }}
                             ListFooterComponent={
                                 <View className="mt-6">
-                                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_card.new_deck")}</Text>
+                                    <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">{t("create_card.new_deck")}</Text>
                                     <View className="flex-row gap-2">
                                         <TextInput
-                                            className="flex-1 bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 text-base text-gray-700 dark:text-gray-300"
+                                            style={{ color: primaryText, backgroundColor: controlFill, borderRadius: controlRadius }}
+                                            className="flex-1 px-4 py-3 text-base"
                                             placeholder={t("create_card.deck_name_ph")}
-                                            placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                            placeholderTextColor={mutedText}
                                             value={newDeckInput}
                                             onChangeText={setNewDeckInput}
                                         />
                                         <TouchableOpacity
                                             onPress={handleCreateNewDeckInModal}
-                                            className="bg-primary-800 px-5 rounded-lg justify-center min-h-[48px]"
+                                            style={{ backgroundColor: highlightColor, borderRadius: controlRadius, paddingHorizontal: 18, justifyContent: "center", minHeight: 48 }}
+                                            activeOpacity={0.85}
                                             accessibilityRole="button"
                                             accessibilityLabel={t("create_card.create")}
                                         >
-                                            <Text className="text-white font-bold text-base">{t("create_card.create")}</Text>
+                                            <Text style={{ color: highlightInk }} className="text-sm font-medium">{t("create_card.create")}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 </View>
@@ -2111,8 +2253,8 @@ return (
                 transparent={false}
                 onRequestClose={() => setIsTagsModalVisible(false)}
             >
-                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
-                    <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
+                <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }}>
+                    <View className="px-6 pt-3 pb-2 flex-row items-center">
                         <TouchableOpacity
                             onPress={() => setIsTagsModalVisible(false)}
                             className="w-11 h-11 -ml-2 items-center justify-center"
@@ -2120,9 +2262,9 @@ return (
                             accessibilityRole="button"
                             accessibilityLabel={t("create_card.a11y_back")}
                         >
-                            <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                            <MaterialIcons name="arrow-back" size={24} color={primaryText} />
                         </TouchableOpacity>
-                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
+                        <Text style={{ color: deckTitleColor }} className="text-lg font-bold flex-1 ml-1">
                             {t("create_card.select_tags")}
                         </Text>
                         <TouchableOpacity
@@ -2132,15 +2274,18 @@ return (
                             accessibilityRole="button"
                             accessibilityLabel={t("create_card.a11y_close")}
                         >
-                            <Ionicons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                            <MaterialIcons name="close" size={24} color={primaryText} />
                         </TouchableOpacity>
                     </View>
 
 <View className="flex-1 px-6 pt-4">
                         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
                             {availableTags.length === 0 ? (
-                                <View className="py-12 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
-                                    <Text className="text-gray-500 dark:text-gray-400 text-base">{t("create_card.no_tags")}</Text>
+                                <View
+                                    style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                                    className="py-12 px-6 items-center justify-center"
+                                >
+                                    <Text style={{ color: secondaryText }} className="text-base text-center">{t("create_card.no_tags")}</Text>
                                 </View>
                             ) : (
                                 [...availableTags]
@@ -2151,21 +2296,26 @@ return (
                                             <TouchableOpacity
                                                 key={tag}
                                                 onPress={() => handleToggleTag(tag)}
-                                                className={`px-4 py-4 rounded-xl mb-2 flex-row justify-between items-center border ${
-                                                    isChecked
-                                                        ? "bg-primary-50 dark:bg-primary-950/50 border-primary-200 dark:border-primary-800"
-                                                        : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                                }`}
+                                                style={{
+                                                    backgroundColor: isChecked ? controlFillSelected : controlFill,
+                                                    borderRadius: controlRadius,
+                                                    ...controlShadow.chip
+                                                }}
+                                                className="px-4 py-4 mb-2.5 flex-row justify-between items-center"
                                                 activeOpacity={0.7}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={`${t("create_card.a11y_tag_row")}. ${tag}`}
                                                 accessibilityState={{ selected: isChecked }}
                                             >
-                                                <Text className={`text-xl font-bold ${isChecked ? "text-primary-900 dark:text-primary-200" : "text-gray-700 dark:text-gray-300"}`}>
+                                                <Text
+                                                    style={{ color: isChecked ? deckTitleColor : primaryText }}
+                                                    className="text-base flex-1 mr-3"
+                                                    numberOfLines={1}
+                                                >
                                                     {tag}
                                                 </Text>
                                                 {isChecked && (
-                                                    <Ionicons name="checkmark-circle" size={22} color="#5F4F73" />
+                                                    <MaterialIcons name="check-circle" size={20} color={highlightColor} />
                                                 )}
                                             </TouchableOpacity>
                                         );
@@ -2173,22 +2323,24 @@ return (
                             )}
 
 <View className="mt-6">
-                                <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_card.new_tag")}</Text>
+                                <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">{t("create_card.new_tag")}</Text>
                                 <View className="flex-row gap-2">
                                     <TextInput
-                                        className="flex-1 bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 text-base text-gray-700 dark:text-gray-300"
+                                        style={{ color: primaryText, backgroundColor: controlFill, borderRadius: controlRadius }}
+                                        className="flex-1 px-4 py-3 text-base"
                                         placeholder={t("create_card.tag_name_ph")}
-                                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                        placeholderTextColor={mutedText}
                                         value={newTagInput}
                                         onChangeText={setNewTagInput}
                                     />
                                     <TouchableOpacity
                                         onPress={handleAddCustomTag}
-                                        className="bg-primary-800 px-5 rounded-lg justify-center min-h-[48px]"
+                                        style={{ backgroundColor: highlightColor, borderRadius: controlRadius, paddingHorizontal: 18, justifyContent: "center", minHeight: 48 }}
+                                        activeOpacity={0.85}
                                         accessibilityRole="button"
                                         accessibilityLabel={t("create_card.add")}
                                     >
-                                        <Text className="text-white font-bold text-base">{t("create_card.add")}</Text>
+                                        <Text style={{ color: highlightInk }} className="text-sm font-medium">{t("create_card.add")}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -2197,6 +2349,19 @@ return (
 </View>
                 </SafeAreaView>
             </Modal>
+            <ConfirmModal
+                visible={isClearAllConfirmVisible}
+                title={t("create_card.clear_all_title")}
+                message={t("create_card.clear_all_msg")}
+                confirmLabel={t("create_card.clear_all_confirm")}
+                cancelLabel={t("create_card.cancel")}
+                onCancel={() => setIsClearAllConfirmVisible(false)}
+                onConfirm={() => {
+                    setManualBoxes([]);
+                    setSelectedBoxId(null);
+                    setIsClearAllConfirmVisible(false);
+                }}
+            />
             <SpotlightOverlay
                 visible={isCreateTutorialVisible}
                 steps={createTutorialSteps}

@@ -8,7 +8,7 @@ import {
     Pressable
 } from "react-native";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { LanguageSwitcherHost, LanguageSwitcherPill } from "./LanguageSwitcherPill";
 
@@ -20,7 +20,7 @@ interface AppGuideModalProps {
     onOpenDemoDeck?: () => void;
 }
 
-type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
+type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
 export const AppGuideModal: React.FC<AppGuideModalProps> = ({
     visible,
@@ -38,7 +38,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
         return null;
     }
 
-    const steps: { id: string; icon: IoniconName; title: string; desc: string }[] = [
+    const steps: { id: string; icon: IconName; title: string; desc: string }[] = [
         {
             id: "step1",
             icon: "add-circle-outline",
@@ -47,28 +47,28 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
         },
         {
             id: "step2",
-            icon: "layers-outline",
+            icon: "layers",
             title: t("app_guide.step2_title"),
             desc: t("app_guide.step2_desc")
         },
         {
             id: "step3",
-            icon: "school-outline",
+            icon: "school",
             title: t("app_guide.step3_title"),
             desc: t("app_guide.step3_desc")
         },
         {
             id: "step4",
-            icon: "stats-chart-outline",
+            icon: "bar-chart",
             title: t("app_guide.step4_title"),
             desc: t("app_guide.step4_desc")
         }
     ];
 
-    const shortcutCandidates: { id: string; icon: IoniconName; label: string; onPress?: () => void }[] = [
-        { id: "spotlight", icon: "compass-outline", label: t("app_guide.btn_spotlight"), onPress: onStartSpotlightTour },
-        { id: "fsrs", icon: "analytics-outline", label: t("app_guide.btn_fsrs"), onPress: onOpenFsrsGuide },
-        { id: "demo", icon: "book-outline", label: t("app_guide.btn_demo_deck"), onPress: onOpenDemoDeck }
+    const shortcutCandidates: { id: string; icon: IconName; label: string; onPress?: () => void }[] = [
+        { id: "spotlight", icon: "explore", label: t("app_guide.btn_spotlight"), onPress: onStartSpotlightTour },
+        { id: "fsrs", icon: "analytics", label: t("app_guide.btn_fsrs"), onPress: onOpenFsrsGuide },
+        { id: "demo", icon: "menu-book", label: t("app_guide.btn_demo_deck"), onPress: onOpenDemoDeck }
     ];
     const shortcuts = shortcutCandidates.filter((item) => Boolean(item.onPress));
 
@@ -106,7 +106,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                     >
                         <View className="flex-row items-center gap-2 flex-1">
                             <View className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                <Ionicons name="help-circle-outline" size={18} color={primaryIconColor} />
+                                <MaterialIcons name="help-outline" size={18} color={primaryIconColor} />
                             </View>
                             <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1" numberOfLines={1}>
                                 {t("app_guide.title")}
@@ -124,7 +124,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                                 accessibilityLabel={t("app_guide.a11y_close")}
                                 className="w-8 h-8 rounded-lg items-center justify-center"
                             >
-                                <Ionicons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
+                                <MaterialIcons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -145,7 +145,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                                     className="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-xl p-3.5 flex-row items-start gap-3"
                                 >
                                     <View className="w-9 h-9 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center mt-0.5">
-                                        <Ionicons name={step.icon} size={18} color={primaryIconColor} />
+                                        <MaterialIcons name={step.icon} size={18} color={primaryIconColor} />
                                     </View>
                                     <View className="flex-1">
                                         <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">
@@ -176,7 +176,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                                             accessibilityRole="button"
                                             className="flex-row items-center gap-1.5 px-3 py-2 rounded-xl bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900"
                                         >
-                                            <Ionicons name={item.icon} size={15} color={primaryIconColor} />
+                                            <MaterialIcons name={item.icon} size={15} color={primaryIconColor} />
                                             <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
                                                 {item.label}
                                             </Text>

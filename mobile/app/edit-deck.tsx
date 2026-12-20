@@ -18,15 +18,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, useRouter, useFocusEffect, useNavigation } from "expo-router";
 import { usePreventRemove, type NavigationAction } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import Entypo from "@expo/vector-icons/Entypo";
-import Fontisto from "@expo/vector-icons/Fontisto";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import FormInput from "@/components/form-input";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { QnaCardView, ClozeCardView, ImageOcclusionCardView } from "@/components/CardViewers";
 import { CardInfoModal } from "@/components/CardInfoModal";
 import { DeckUpdatedModal, UnsavedDeckChangesModal } from "@/components/EditDeckModals";
-import { getMarkdownThemeStyle } from "@/constants/theme";
+import { palette, getMarkdownThemeStyle } from "@/constants/theme";
 import { Card, Deck } from "../types";
 import { getCardsLocal, deleteCardLocal } from "../db/helpers/cards";
 import { getDecksLocal, updateDeckMetadataLocal } from "../db/helpers/decks";
@@ -83,6 +81,21 @@ export default function EditDeckScreen() {
 
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const canvasBg = palette.canvas[mode];
+    const controlFill = palette.control.fill[mode];
+    const controlFillRaise = palette.control.fillRaise[mode];
+    const controlShadow = palette.control.shadow[mode];
+    const controlRadius = palette.control.radius;
+    const primaryText = palette.text.primary[mode];
+    const secondaryText = palette.text.secondary[mode];
+    const mutedText = palette.text.muted[mode];
+    const hairline = palette.border[mode];
+    const dangerColor = palette.danger[mode];
+    // Deck names and screen titles share the client-pinned C9DDBB.
+    const deckTitleColor = palette.primary.brightDark;
+    const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
+    const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
 
     const getCardTypeLabel = (cardType: string): string => {
         if (cardType === "Question and Answer") return t("edit_deck.type_qna");
@@ -290,6 +303,7 @@ export default function EditDeckScreen() {
     };
 
     const handleToggleCardExpand = (id: string) => {
+        setActiveMenuCardId(null);
         setExpandedCardIds((prev) => ({
             ...prev,
             [id]: !prev[id]
@@ -356,37 +370,43 @@ export default function EditDeckScreen() {
 
     if (loading) {
         return (
-            <View className="flex-1 justify-center items-center bg-gray-50 dark:bg-gray-950">
-                <ActivityIndicator size="large" color={isDark ? "#B7A8C6" : "#5F4F73"} />
+            <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: canvasBg }}>
+                <ActivityIndicator size="large" color={highlightColor} />
             </View>
         );
     }
 
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: t("edit_deck.title"),
                     headerShadowVisible: false,
                     headerBackTitle: '',
+                    headerTintColor: primaryText,
                     headerStyle: {
-                        backgroundColor: isDark ? "#0B0A0C" : "#F8F0FB"
+                        backgroundColor: canvasBg
                     },
                     headerTitleStyle: {
                         fontSize: 20,
                         fontWeight: '700',
-                        color: isDark ? "#DCD3E4" : "#544A5E"
+                        color: deckTitleColor
                     },
                     headerRight: () => (
-                        <View className="flex-row items-center gap-1">
+                        <View className="flex-row items-center gap-2">
                             <TouchableOpacity
                                 onPress={() => setIsSearchVisible(!isSearchVisible)}
                                 accessibilityRole="button"
                                 accessibilityLabel={t("edit_deck.search_cards")}
-                                className="w-11 h-11 rounded-lg items-center justify-center"
-                                activeOpacity={0.7}
+                                accessibilityState={{ expanded: isSearchVisible }}
+                                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+                                activeOpacity={0.6}
                             >
-                                <Ionicons name="search-outline" size={22} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                <MaterialIcons
+                                    name="search"
+                                    size={22}
+                                    color={isSearchVisible ? deckTitleColor : primaryText}
+                                />
                             </TouchableOpacity>
                             <TouchableOpacity
                                 onPress={handleSaveDeck}
@@ -394,13 +414,20 @@ export default function EditDeckScreen() {
                                 accessibilityRole="button"
                                 accessibilityState={{ disabled: isSavingDeck }}
                                 accessibilityLabel={t("create_card.a11y_save")}
-                                className="w-11 h-11 rounded-lg items-center justify-center"
-                                activeOpacity={0.7}
+                                style={{
+                                    width: 40,
+                                    height: 40,
+                                    borderRadius: controlRadius,
+                                    backgroundColor: highlightColor,
+                                    alignItems: "center",
+                                    justifyContent: "center"
+                                }}
+                                activeOpacity={0.85}
                             >
                                 {isSavingDeck ? (
-                                    <ActivityIndicator size="small" color={isDark ? "#DCD3E4" : "#544A5E"} />
+                                    <ActivityIndicator size="small" color={highlightInk} />
                                 ) : (
-                                    <Ionicons name="checkmark-sharp" size={24} color={isDark ? "#ffffff" : "black"} />
+                                    <MaterialIcons name="check" size={22} color={highlightInk} />
                                 )}
                             </TouchableOpacity>
                         </View>
@@ -413,199 +440,302 @@ export default function EditDeckScreen() {
                 className="flex-1"
                 keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
             >
-            <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                <FormInput
-                    label={t("edit_deck.deck_name")}
-                    value={titleInput}
-                    onChangeText={setTitleInput}
-                    placeholder={t("edit_deck.deck_name_ph")}
-                />
-
-                <FormInput
-                    label={t("edit_deck.description")}
-                    value={descriptionText}
-                    onChangeText={setDescriptionText}
-                    placeholder={t("edit_deck.description_ph")}
-                />
-
-                {deck?.publishedDeckId ? (
-                    <View className="bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-900 rounded-xl p-4 mb-4">
-                        <Text className="text-primary-900 dark:text-primary-300 text-base font-bold mb-1">
-                            {t("shared_decks.edit_listing")}
-                        </Text>
-                        <Text className="text-primary-800 dark:text-primary-200 text-base mb-3">
-                            {t("shared_decks.edit_listing_sub")}
-                        </Text>
-                        <TouchableOpacity
-                            className="bg-primary-800 flex-row items-center justify-center py-4 rounded-xl"
-                            activeOpacity={0.85}
-                            onPress={handleSaveListing}
-                            disabled={isSavingListing}
-                        >
-                            {isSavingListing ? (
-                                <ActivityIndicator color="white" />
-                            ) : (
-                                <Text className="text-white font-bold text-base">
-                                    {t("shared_decks.save_listing")}
-                                </Text>
-                            )}
-                        </TouchableOpacity>
-                    </View>
-                ) : null}
-
-                {isSearchVisible && (
-                    <View className="mb-4">
-                        <Text className="text-gray-500 dark:text-gray-400 text-base mb-2">
-                            {t("edit_deck.search_cards")}
-                        </Text>
-                        <View className="bg-gray-100 dark:bg-gray-800 rounded-lg flex-row items-center px-4 py-3">
-                            <Ionicons name="search" size={22} color={isDark ? "#B4ACBE" : "#8E8496"} />
-                            <TextInput
-                                className="text-xl text-gray-700 dark:text-gray-300 flex-1 ml-2 p-0"
-                                value={searchQuery}
-                                onChangeText={setSearchQuery}
-                                placeholder={t("edit_deck.search_cards_ph")}
-                                placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
-                                autoFocus
-                            />
-                            {searchQuery.length > 0 && (
-                                <TouchableOpacity onPress={() => setSearchQuery("")} className="p-1">
-                                    <Ionicons name="close-circle" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
-                                </TouchableOpacity>
-                            )}
-                        </View>
-                    </View>
-                )}
-
-                <TouchableOpacity
-                    className="bg-primary-800 flex-row items-center justify-center py-4 rounded-xl mt-2 mb-6"
-                    activeOpacity={0.85}
-                    onPress={() => router.push({ pathname: "/create-card", params: { deckId: deck?.id || deckId } })}
+                <ScrollView
+                    className="flex-1 px-6 pt-4"
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={{ paddingBottom: 40 }}
                 >
-                    <Ionicons name="add-circle" size={22} color="white" />
-                    <Text className="text-white font-bold text-base ml-2">{t("edit_deck.add_new_card")}</Text>
-                </TouchableOpacity>
+                    <FormInput
+                        label={t("edit_deck.deck_name")}
+                        value={titleInput}
+                        onChangeText={setTitleInput}
+                        placeholder={t("edit_deck.deck_name_ph")}
+                    />
 
-                <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold mb-3">
-                    {t("edit_deck.cards_in_deck").replace("{count}", String(displayCards.length))}
-                </Text>
+                    <FormInput
+                        label={t("edit_deck.description")}
+                        value={descriptionText}
+                        onChangeText={setDescriptionText}
+                        placeholder={t("edit_deck.description_ph")}
+                        multiline
+                    />
 
-                <View className="pb-24">
-                    {displayCards.length === 0 ? (
-                        <View className="py-12 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
-                            <Text className="text-gray-500 dark:text-gray-400 text-base">{t("edit_deck.no_cards")}</Text>
+                    {deck?.publishedDeckId ? (
+                        <View className="mb-6">
+                            <Text style={{ color: primaryText }} className="text-sm font-medium mb-1">
+                                {t("shared_decks.edit_listing")}
+                            </Text>
+                            <Text style={{ color: secondaryText }} className="text-xs mb-3">
+                                {t("shared_decks.edit_listing_sub")}
+                            </Text>
+                            <TouchableOpacity
+                                style={{
+                                    backgroundColor: controlFillRaise,
+                                    borderRadius: controlRadius,
+                                    ...controlShadow.chip
+                                }}
+                                className="flex-row items-center justify-center gap-2 py-3.5"
+                                activeOpacity={0.85}
+                                onPress={handleSaveListing}
+                                disabled={isSavingListing}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: isSavingListing }}
+                                accessibilityLabel={t("shared_decks.save_listing")}
+                            >
+                                {isSavingListing ? (
+                                    <ActivityIndicator size="small" color={primaryText} />
+                                ) : (
+                                    <>
+                                        <MaterialIcons name="cloud-upload" size={18} color={primaryText} />
+                                        <Text style={{ color: primaryText }} className="text-sm font-medium">
+                                            {t("shared_decks.save_listing")}
+                                        </Text>
+                                    </>
+                                )}
+                            </TouchableOpacity>
                         </View>
-                    ) : (
-                        displayCards.map((card, idx) => {
-                            const isExpanded = !!expandedCardIds[card.id];
-                            const isMenuOpen = activeMenuCardId === card.id;
-                            const frontText = getFrontText(card);
-                            const backText = getBackText(card);
+                    ) : null}
 
-                            return (
-                                <View
-                                    key={card.id}
-                                    className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 mb-3 relative"
-                                >
-                                    <View className="flex-row justify-between items-center mb-3">
-                                        <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">
-                                            {getCardTypeLabel(card.cardType)} #{idx + 1}
-                                        </Text>
+                    {isSearchVisible && (
+                        <View className="mb-5">
+                            <View
+                                style={{
+                                    backgroundColor: controlFill,
+                                    borderRadius: controlRadius,
+                                    ...controlShadow.chip
+                                }}
+                                className="flex-row items-center px-4 py-3"
+                            >
+                                <MaterialIcons name="search" size={20} color={secondaryText} />
+                                <TextInput
+                                    className="text-base flex-1 ml-2 p-0"
+                                    style={{ color: primaryText }}
+                                    value={searchQuery}
+                                    onChangeText={setSearchQuery}
+                                    placeholder={t("edit_deck.search_cards_ph")}
+                                    placeholderTextColor={mutedText}
+                                    selectionColor={highlightColor}
+                                    autoFocus
+                                />
+                                {searchQuery.length > 0 && (
+                                    <TouchableOpacity
+                                        onPress={() => setSearchQuery("")}
+                                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={t("edit_deck.search_cards")}
+                                    >
+                                        <MaterialIcons name="cancel" size={18} color={secondaryText} />
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                        </View>
+                    )}
 
-                                        <TouchableOpacity
-                                            onPress={() => setActiveMenuCardId(isMenuOpen ? null : card.id)}
-                                            activeOpacity={0.7}
-                                            className="p-1"
-                                        >
-                                            <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                        </TouchableOpacity>
-                                    </View>
+                    <TouchableOpacity
+                        style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                        className="flex-row items-center justify-center gap-2.5 py-4 mb-7"
+                        activeOpacity={0.85}
+                        onPress={() => router.push({ pathname: "/create-card", params: { deckId: deck?.id || deckId } })}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("edit_deck.add_new_card")}
+                    >
+                        <MaterialIcons name="add-circle" size={20} color={highlightColor} />
+                        <Text style={{ color: primaryText }} className="text-sm font-medium">
+                            {t("edit_deck.add_new_card")}
+                        </Text>
+                    </TouchableOpacity>
 
-                                    {isMenuOpen && (
-                                        <View className="absolute right-3 top-10 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-1.5 w-44">
-                                            <TouchableOpacity
-                                                onPress={() => handleOpenCardInfo(card)}
-                                                className="flex-row items-center gap-2 px-3 py-3 rounded-md"
-                                            >
-                                                <Ionicons name="stats-chart-outline" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">{t("edit_deck.info_stats")}</Text>
-                                            </TouchableOpacity>
+                    <Text style={{ color: primaryText }} className="text-lg font-bold mb-3">
+                        {t("edit_deck.cards_in_deck").replace("{count}", String(displayCards.length))}
+                    </Text>
 
-                                            <TouchableOpacity
-                                                onPress={() => handlePreviewCard(card)}
-                                                className="flex-row items-center gap-2 px-3 py-3 rounded-md"
-                                            >
-                                                <Fontisto name="eye" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">{t("edit_deck.preview")}</Text>
-                                            </TouchableOpacity>
+                    <View className="pb-16">
+                        {displayCards.length === 0 ? (
+                            <View
+                                style={{
+                                    backgroundColor: controlFill,
+                                    borderRadius: controlRadius,
+                                    ...controlShadow.card
+                                }}
+                                className="p-6 items-center"
+                            >
+                                <Text style={{ color: secondaryText }} className="text-base text-center">
+                                    {t("edit_deck.no_cards")}
+                                </Text>
+                            </View>
+                        ) : (
+                            displayCards.map((card, idx) => {
+                                const isExpanded = !!expandedCardIds[card.id];
+                                const isMenuOpen = activeMenuCardId === card.id;
+                                const frontText = getFrontText(card);
+                                const backText = getBackText(card);
+                                const rawImageUri = card.cardType === "Image Occlusion"
+                                    ? normalizeImageUri((card.payload as any)?.imageUri || (card.payload as any)?.ocrImage)
+                                    : "";
 
-                                            <TouchableOpacity
-                                                onPress={() => handleEditCard(card)}
-                                                className="flex-row items-center gap-2 px-3 py-3 rounded-md"
-                                            >
-                                                <Ionicons name="pencil" size={16} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                                <Text className="text-gray-700 dark:text-gray-300 text-sm font-bold">{t("edit_deck.edit")}</Text>
-                                            </TouchableOpacity>
+                                return (
+                                    <View
+                                        key={card.id}
+                                        style={[
+                                            {
+                                                backgroundColor: controlFill,
+                                                borderRadius: controlRadius,
+                                                ...controlShadow.card
+                                            },
+                                            isMenuOpen ? { zIndex: 10, elevation: 12 } : null
+                                        ]}
+                                        className="px-4 pt-2 pb-4 mb-3.5"
+                                    >
+                                        <View className="flex-row items-center justify-between mb-1">
+                                            <Text style={{ color: secondaryText }} className="text-xs font-medium flex-1" numberOfLines={1}>
+                                                {getCardTypeLabel(card.cardType)} #{idx + 1}
+                                            </Text>
 
-                                            <View className="h-[1px] bg-gray-200 dark:border-gray-700 my-1" />
-
-                                            <TouchableOpacity
-                                                onPress={() => handleDeleteCard(card.id)}
-                                                className="flex-row items-center gap-2 px-3 py-3 rounded-md"
-                                            >
-                                                <Ionicons name="trash-outline" size={16} color="#dc2626" />
-                                                <Text className="text-rose-600 dark:text-rose-400 text-sm font-bold">{t("edit_deck.delete")}</Text>
-                                            </TouchableOpacity>
+                                            <View className="flex-row items-center gap-1">
+                                                <TouchableOpacity
+                                                    onPress={() => handleToggleCardExpand(card.id)}
+                                                    activeOpacity={0.6}
+                                                    accessibilityRole="button"
+                                                    accessibilityState={{ expanded: isExpanded }}
+                                                    accessibilityLabel={t("edit_deck.front")}
+                                                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                                                    style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+                                                >
+                                                    <MaterialIcons
+                                                        name={isExpanded ? "expand-less" : "expand-more"}
+                                                        size={20}
+                                                        color={secondaryText}
+                                                    />
+                                                </TouchableOpacity>
+                                                <TouchableOpacity
+                                                    onPress={() => setActiveMenuCardId(isMenuOpen ? null : card.id)}
+                                                    activeOpacity={0.6}
+                                                    accessibilityRole="button"
+                                                    accessibilityState={{ expanded: isMenuOpen }}
+                                                    accessibilityLabel={t("deck_card.options")}
+                                                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                                                    style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+                                                >
+                                                    <MaterialIcons name="more-vert" size={20} color={secondaryText} />
+                                                </TouchableOpacity>
+                                            </View>
                                         </View>
-                                    )}
 
-                                    <TouchableOpacity activeOpacity={0.8} onPress={() => handleToggleCardExpand(card.id)}>
-                                        <Text className="text-gray-500 dark:text-gray-400 text-sm mb-1">
-                                            {t("edit_deck.front")}
-                                        </Text>
-                                        <View className="mb-2">
-                                            <EnrichedMarkdownText flavor="github" markdown={frontText} markdownStyle={getMarkdownThemeStyle(isDark)} />
-                                        </View>
+                                        {isMenuOpen && (
+                                            <View
+                                                style={{
+                                                    position: "absolute",
+                                                    right: 12,
+                                                    top: 52,
+                                                    zIndex: 50,
+                                                    width: 192,
+                                                    backgroundColor: controlFill,
+                                                    borderRadius: controlRadius,
+                                                    ...controlShadow.card
+                                                }}
+                                                className="p-3"
+                                            >
+                                                <TouchableOpacity
+                                                    onPress={() => handleOpenCardInfo(card)}
+                                                    className="flex-row items-center gap-3 px-3 py-3"
+                                                    activeOpacity={0.7}
+                                                    accessibilityRole="button"
+                                                >
+                                                    <MaterialIcons name="bar-chart" size={16} color={secondaryText} />
+                                                    <Text style={{ color: primaryText }} className="text-sm font-medium">
+                                                        {t("edit_deck.info_stats")}
+                                                    </Text>
+                                                </TouchableOpacity>
 
-                                        {card.cardType === "Image Occlusion" && (() => {
-                                            const rawUri = normalizeImageUri((card.payload as any)?.imageUri || (card.payload as any)?.ocrImage);
-                                            if (rawUri && !isUnreachableLocalImageUriOnWeb(rawUri)) {
-                                                return (
-                                                    <View className="w-full h-40 rounded-lg overflow-hidden bg-black mt-2 mb-1 items-center justify-center">
-                                                        <Image
-                                                            source={{ uri: rawUri }}
-                                                            style={{ width: "100%", height: "100%" }}
-                                                            resizeMode="contain"
-                                                        />
-                                                    </View>
-                                                );
-                                            }
-                                            return null;
-                                        })()}
+                                                <TouchableOpacity
+                                                    onPress={() => handlePreviewCard(card)}
+                                                    className="flex-row items-center gap-3 px-3 py-3"
+                                                    activeOpacity={0.7}
+                                                    accessibilityRole="button"
+                                                >
+                                                    <MaterialIcons name="visibility" size={16} color={secondaryText} />
+                                                    <Text style={{ color: primaryText }} className="text-sm font-medium">
+                                                        {t("edit_deck.preview")}
+                                                    </Text>
+                                                </TouchableOpacity>
 
-                                        {isExpanded && (
-                                            <View className="mt-4">
-                                                <Text className="text-gray-500 dark:text-gray-400 text-sm mb-1">
-                                                    {t("edit_deck.back")}
-                                                </Text>
-                                                <EnrichedMarkdownText flavor="github" markdown={backText} markdownStyle={getMarkdownThemeStyle(isDark)} />
+                                                <TouchableOpacity
+                                                    onPress={() => handleEditCard(card)}
+                                                    className="flex-row items-center gap-3 px-3 py-3"
+                                                    activeOpacity={0.7}
+                                                    accessibilityRole="button"
+                                                >
+                                                    <MaterialIcons name="edit" size={16} color={secondaryText} />
+                                                    <Text style={{ color: primaryText }} className="text-sm font-medium">
+                                                        {t("edit_deck.edit")}
+                                                    </Text>
+                                                </TouchableOpacity>
+
+                                                <View style={{ height: 1, backgroundColor: hairline }} className="my-1.5" />
+
+                                                <TouchableOpacity
+                                                    onPress={() => handleDeleteCard(card.id)}
+                                                    className="flex-row items-center gap-3 px-3 py-3"
+                                                    activeOpacity={0.7}
+                                                    accessibilityRole="button"
+                                                >
+                                                    <MaterialIcons name="delete" size={16} color={dangerColor} />
+                                                    <Text style={{ color: dangerColor }} className="text-sm font-medium">
+                                                        {t("edit_deck.delete")}
+                                                    </Text>
+                                                </TouchableOpacity>
                                             </View>
                                         )}
 
-                                        <View className="flex-row items-center justify-end mt-2">
-                                            {isExpanded ? (
-                                                <Entypo name="chevron-up" size={20} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                            ) : (
-                                                <Entypo name="chevron-down" size={20} color={isDark ? "#B4ACBE" : "#544A5E"} />
-                                            )}
-                                        </View>
-                                    </TouchableOpacity>
-                                </View>
-                            );
-                        })
-                    )}
-                </View>
-            </ScrollView>
+                                        <TouchableOpacity
+                                            activeOpacity={0.8}
+                                            onPress={() => handleToggleCardExpand(card.id)}
+                                            accessibilityRole="button"
+                                            accessibilityState={{ expanded: isExpanded }}
+                                        >
+                                            <Text style={{ color: secondaryText }} className="text-xs font-medium mb-1.5">
+                                                {t("edit_deck.front")}
+                                            </Text>
+                                            <EnrichedMarkdownText
+                                                flavor="github"
+                                                markdown={frontText}
+                                                markdownStyle={getMarkdownThemeStyle(isDark)}
+                                            />
+
+                                            {rawImageUri && !isUnreachableLocalImageUriOnWeb(rawImageUri) ? (
+                                                <View
+                                                    style={{ borderRadius: controlRadius, overflow: "hidden", backgroundColor: canvasBg }}
+                                                    className="w-full h-40 mt-3 items-center justify-center"
+                                                >
+                                                    <Image
+                                                        source={{ uri: rawImageUri }}
+                                                        style={{ width: "100%", height: "100%" }}
+                                                        resizeMode="contain"
+                                                    />
+                                                </View>
+                                            ) : null}
+                                        </TouchableOpacity>
+
+                                        {isExpanded && (
+                                            <>
+                                                <View style={{ height: 1, backgroundColor: hairline }} className="my-3" />
+                                                <Text style={{ color: secondaryText }} className="text-xs font-medium mb-1.5">
+                                                    {t("edit_deck.back")}
+                                                </Text>
+                                                <EnrichedMarkdownText
+                                                    flavor="github"
+                                                    markdown={backText}
+                                                    markdownStyle={getMarkdownThemeStyle(isDark)}
+                                                />
+                                            </>
+                                        )}
+                                    </View>
+                                );
+                            })
+                        )}
+                    </View>
+                </ScrollView>
             </KeyboardAvoidingView>
 
             <Modal
@@ -614,29 +744,42 @@ export default function EditDeckScreen() {
                 transparent={false}
                 onRequestClose={() => setIsPreviewModalVisible(false)}
             >
-                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
-                    <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
+                <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }}>
+                    <View className="px-6 pt-3 pb-2 flex-row items-center">
                         <TouchableOpacity
                             onPress={() => setIsPreviewModalVisible(false)}
-                            className="w-11 h-11 -ml-2 items-center justify-center"
-                            activeOpacity={0.7}
+                            style={{ width: 44, height: 44, marginLeft: -8, alignItems: "center", justifyContent: "center" }}
+                            activeOpacity={0.6}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("edit_deck.card_preview")}
                         >
-                            <Ionicons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                            <MaterialIcons name="arrow-back" size={24} color={primaryText} />
                         </TouchableOpacity>
-                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
+                        <Text style={{ color: deckTitleColor }} className="text-lg font-bold flex-1 ml-1">
                             {t("edit_deck.card_preview")}
                         </Text>
                         <TouchableOpacity
                             onPress={() => setIsPreviewModalVisible(false)}
-                            className="w-11 h-11 -mr-2 items-center justify-center"
-                            activeOpacity={0.7}
+                            style={{ width: 44, height: 44, marginRight: -8, alignItems: "center", justifyContent: "center" }}
+                            activeOpacity={0.6}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("shared_decks.cancel")}
                         >
-                            <Ionicons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                            <MaterialIcons name="close" size={24} color={primaryText} />
                         </TouchableOpacity>
                     </View>
 
-                    <View className="flex-1 min-h-0 px-6 pt-6 pb-10 justify-center">
-                        <View className="bg-white dark:bg-gray-900 rounded-xl p-6 border border-gray-200 dark:border-gray-700 flex-1 min-h-0 justify-center items-center">
+                    <View className="flex-1 min-h-0 px-6 pt-4 pb-8">
+                        <View
+                            style={{
+                                flex: 1,
+                                minHeight: 0,
+                                backgroundColor: controlFill,
+                                borderRadius: controlRadius,
+                                ...controlShadow.card
+                            }}
+                            className="p-6 justify-center items-center"
+                        >
                             {previewCard?.cardType === "Question and Answer" && (
                                 <ScrollView className="flex-1 w-full" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
                                     <QnaCardView
@@ -666,11 +809,14 @@ export default function EditDeckScreen() {
 
                             {!isPreviewShowAnswer && (
                                 <TouchableOpacity
-                                    activeOpacity={0.8}
+                                    activeOpacity={0.85}
                                     onPress={() => setIsPreviewShowAnswer(true)}
-                                    className="shrink-0 bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-3.5 rounded-full mt-5 items-center justify-center"
+                                    style={{ backgroundColor: highlightColor, borderRadius: controlRadius }}
+                                    className="self-stretch mt-6 py-3.5 items-center justify-center"
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("edit_deck.show_answer")}
                                 >
-                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-base">
+                                    <Text style={{ color: highlightInk }} className="text-sm font-medium">
                                         {t("edit_deck.show_answer")}
                                     </Text>
                                 </TouchableOpacity>

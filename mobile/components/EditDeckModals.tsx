@@ -8,8 +8,36 @@ import {
     ActivityIndicator
 } from "react-native";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { palette } from "@/constants/theme";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+
+/**
+ * The confirmation pair for the deck editor. They use the same raised-paper
+ * recipe as every other surface: one opaque fill, 5px, shadow outside, no border.
+ */
+
+const useModalTokens = () => {
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+
+    return {
+        mode,
+        canvasBg: palette.canvas[mode],
+        controlFill: palette.control.fill[mode],
+        controlFillRaise: palette.control.fillRaise[mode],
+        controlShadow: palette.control.shadow[mode],
+        controlRadius: palette.control.radius,
+        primaryText: palette.text.primary[mode],
+        secondaryText: palette.text.secondary[mode],
+        deckTitleColor: palette.primary.brightDark,
+        highlightColor: isDark ? palette.primary.dark : palette.primary.default,
+        highlightInk: isDark ? palette.primary.inkDark : palette.primary.ink,
+        dangerColor: palette.danger[mode],
+        warningColor: palette.warning[mode]
+    };
+};
 
 interface DeckUpdatedModalProps {
     visible: boolean;
@@ -25,8 +53,7 @@ export const DeckUpdatedModal: React.FC<DeckUpdatedModalProps> = ({
     onKeepEditing
 }) => {
     const { t } = useAppSettings();
-    const { colorScheme } = useColorScheme();
-    const isDark = colorScheme === "dark";
+    const tokens = useModalTokens();
 
     if (!visible) {
         return null;
@@ -40,7 +67,7 @@ export const DeckUpdatedModal: React.FC<DeckUpdatedModalProps> = ({
             statusBarTranslucent
             onRequestClose={onKeepEditing}
         >
-            <View className="flex-1 bg-black/55 justify-center items-center px-6">
+            <View className="flex-1 bg-black/50 justify-center items-center px-6">
                 <Pressable
                     className="absolute inset-0"
                     onPress={onKeepEditing}
@@ -49,28 +76,31 @@ export const DeckUpdatedModal: React.FC<DeckUpdatedModalProps> = ({
 
                 <View
                     accessibilityViewIsModal
-                    className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 p-6"
                     style={{
-                        shadowColor: "#000",
-                        shadowOpacity: isDark ? 0.55 : 0.2,
-                        shadowRadius: 32,
-                        shadowOffset: { width: 0, height: 14 },
-                        elevation: 20
+                        backgroundColor: tokens.controlFill,
+                        borderRadius: tokens.controlRadius,
+                        ...tokens.controlShadow.card
                     }}
+                    className="w-full max-w-sm p-6"
                 >
-                    <View className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 items-center justify-center self-center mb-4">
-                        <Ionicons
-                            name="checkmark-circle"
-                            size={32}
-                            color={isDark ? "#6ee7b7" : "#15803d"}
-                        />
-                    </View>
+                    <MaterialIcons
+                        name="check-circle"
+                        size={30}
+                        color={tokens.highlightColor}
+                        style={{ alignSelf: "center", marginBottom: 12 }}
+                    />
 
-                    <Text className="text-xl font-bold text-center text-gray-900 dark:text-gray-100">
+                    <Text
+                        style={{ color: tokens.deckTitleColor }}
+                        className="text-lg font-bold text-center"
+                    >
                         {t("edit_deck.saved_popup_title")}
                     </Text>
 
-                    <Text className="text-sm text-gray-600 dark:text-gray-300 text-center mt-2 leading-5">
+                    <Text
+                        style={{ color: tokens.secondaryText }}
+                        className="text-sm text-center mt-2"
+                    >
                         {t("edit_deck.saved_popup_msg").replace("{title}", deckTitle)}
                     </Text>
 
@@ -79,21 +109,30 @@ export const DeckUpdatedModal: React.FC<DeckUpdatedModalProps> = ({
                             activeOpacity={0.85}
                             onPress={onBackToDecks}
                             accessibilityRole="button"
-                            className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl flex-row items-center justify-center gap-2"
+                            style={{
+                                backgroundColor: tokens.highlightColor,
+                                borderRadius: tokens.controlRadius
+                            }}
+                            className="py-3.5 flex-row items-center justify-center gap-2"
                         >
-                            <Ionicons name="arrow-back" size={17} color="#ffffff" />
-                            <Text className="text-white font-bold text-sm">
+                            <MaterialIcons name="arrow-back" size={17} color={tokens.highlightInk} />
+                            <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
                                 {t("edit_deck.saved_popup_done")}
                             </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            activeOpacity={0.8}
+                            activeOpacity={0.85}
                             onPress={onKeepEditing}
                             accessibilityRole="button"
-                            className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 py-3 rounded-xl items-center justify-center"
+                            style={{
+                                backgroundColor: tokens.controlFillRaise,
+                                borderRadius: tokens.controlRadius,
+                                ...tokens.controlShadow.chip
+                            }}
+                            className="py-3.5 items-center justify-center"
                         >
-                            <Text className="text-gray-700 dark:text-gray-200 font-bold text-sm">
+                            <Text style={{ color: tokens.primaryText }} className="text-sm font-medium">
                                 {t("edit_deck.saved_popup_stay")}
                             </Text>
                         </TouchableOpacity>
@@ -120,8 +159,7 @@ export const UnsavedDeckChangesModal: React.FC<UnsavedDeckChangesModalProps> = (
     onCancel
 }) => {
     const { t } = useAppSettings();
-    const { colorScheme } = useColorScheme();
-    const isDark = colorScheme === "dark";
+    const tokens = useModalTokens();
 
     if (!visible) {
         return null;
@@ -135,7 +173,7 @@ export const UnsavedDeckChangesModal: React.FC<UnsavedDeckChangesModalProps> = (
             statusBarTranslucent
             onRequestClose={saving ? undefined : onCancel}
         >
-            <View className="flex-1 bg-black/55 justify-center items-center px-6">
+            <View className="flex-1 bg-black/50 justify-center items-center px-6">
                 <Pressable
                     className="absolute inset-0"
                     onPress={saving ? undefined : onCancel}
@@ -145,28 +183,31 @@ export const UnsavedDeckChangesModal: React.FC<UnsavedDeckChangesModalProps> = (
 
                 <View
                     accessibilityViewIsModal
-                    className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 p-6"
                     style={{
-                        shadowColor: "#000",
-                        shadowOpacity: isDark ? 0.55 : 0.2,
-                        shadowRadius: 32,
-                        shadowOffset: { width: 0, height: 14 },
-                        elevation: 20
+                        backgroundColor: tokens.controlFill,
+                        borderRadius: tokens.controlRadius,
+                        ...tokens.controlShadow.card
                     }}
+                    className="w-full max-w-sm p-6"
                 >
-                    <View className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900 items-center justify-center self-center mb-4">
-                        <Ionicons
-                            name="alert-circle"
-                            size={32}
-                            color={isDark ? "#fbbf24" : "#d97706"}
-                        />
-                    </View>
+                    <MaterialIcons
+                        name="error-outline"
+                        size={30}
+                        color={tokens.warningColor}
+                        style={{ alignSelf: "center", marginBottom: 12 }}
+                    />
 
-                    <Text className="text-xl font-bold text-center text-gray-900 dark:text-gray-100">
+                    <Text
+                        style={{ color: tokens.deckTitleColor }}
+                        className="text-lg font-bold text-center"
+                    >
                         {t("edit_deck.unsaved_title")}
                     </Text>
 
-                    <Text className="text-sm text-gray-600 dark:text-gray-300 text-center mt-2 leading-5">
+                    <Text
+                        style={{ color: tokens.secondaryText }}
+                        className="text-sm text-center mt-2"
+                    >
                         {t("edit_deck.unsaved_msg")}
                     </Text>
 
@@ -177,45 +218,56 @@ export const UnsavedDeckChangesModal: React.FC<UnsavedDeckChangesModalProps> = (
                             disabled={saving}
                             accessibilityRole="button"
                             accessibilityState={{ disabled: saving }}
-                            className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl flex-row items-center justify-center gap-2"
+                            style={{
+                                backgroundColor: tokens.highlightColor,
+                                borderRadius: tokens.controlRadius,
+                                opacity: saving ? 0.6 : 1
+                            }}
+                            className="py-3.5 flex-row items-center justify-center gap-2"
                         >
                             {saving ? (
-                                <ActivityIndicator size="small" color="#ffffff" />
+                                <ActivityIndicator size="small" color={tokens.highlightInk} />
                             ) : (
-                                <Ionicons name="checkmark-circle-outline" size={18} color="#ffffff" />
+                                <MaterialIcons name="check" size={17} color={tokens.highlightInk} />
                             )}
-                            <Text className="text-white font-bold text-sm">
+                            <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
                                 {t("edit_deck.unsaved_save")}
                             </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            activeOpacity={0.8}
+                            activeOpacity={0.85}
                             onPress={onDiscard}
                             disabled={saving}
                             accessibilityRole="button"
                             accessibilityState={{ disabled: saving }}
-                            className="bg-red-100 dark:bg-red-950/60 border border-red-200 dark:border-red-900 py-3.5 rounded-xl flex-row items-center justify-center gap-2"
+                            style={{
+                                backgroundColor: tokens.controlFillRaise,
+                                borderRadius: tokens.controlRadius,
+                                ...tokens.controlShadow.chip
+                            }}
+                            className="py-3.5 flex-row items-center justify-center gap-2"
                         >
-                            <Ionicons
-                                name="trash-outline"
-                                size={17}
-                                color={isDark ? "#fca5a5" : "#dc2626"}
-                            />
-                            <Text className="text-red-700 dark:text-red-300 font-bold text-sm">
+                            <MaterialIcons name="delete" size={17} color={tokens.dangerColor} />
+                            <Text style={{ color: tokens.dangerColor }} className="text-sm font-medium">
                                 {t("edit_deck.unsaved_discard")}
                             </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            activeOpacity={0.8}
+                            activeOpacity={0.85}
                             onPress={onCancel}
                             disabled={saving}
                             accessibilityRole="button"
                             accessibilityState={{ disabled: saving }}
-                            className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 py-3 rounded-xl items-center justify-center"
+                            style={{
+                                backgroundColor: tokens.controlFillRaise,
+                                borderRadius: tokens.controlRadius,
+                                ...tokens.controlShadow.chip
+                            }}
+                            className="py-3.5 items-center justify-center"
                         >
-                            <Text className="text-gray-700 dark:text-gray-200 font-bold text-sm">
+                            <Text style={{ color: tokens.primaryText }} className="text-sm font-medium">
                                 {t("edit_deck.unsaved_cancel")}
                             </Text>
                         </TouchableOpacity>

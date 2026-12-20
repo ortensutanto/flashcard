@@ -10,23 +10,23 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { SupportedLanguage } from "../db/helpers/i18n";
 import { LanguageSwitcherHost, LanguageSwitcherPill } from "./LanguageSwitcherPill";
 
-export type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
+export type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
 export interface SpotlightStepItem {
     id: string;
     targetRef?: React.RefObject<View | null>;
     padding?: number;
     radius?: number;
-    icon: IoniconName;
+    icon: IconName;
     title: string;
     description: string;
     badge?: string;
-    chips?: { icon: IoniconName; label: string }[];
+    chips?: { icon: IconName; label: string }[];
 }
 
 export interface SpotlightOverlayProps {
@@ -37,7 +37,7 @@ export interface SpotlightOverlayProps {
     onStepChange?: (stepIndex: number) => void;
     primaryFinalCta?: {
         label: string;
-        icon?: IoniconName;
+        icon?: IconName;
         onPress: () => void;
     };
 }
@@ -331,7 +331,7 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                     className="px-1.5 py-1 items-center justify-center"
                                 >
                                     {isLastStep ? (
-                                        <Ionicons
+                                        <MaterialIcons
                                             name="close"
                                             size={20}
                                             color={isDark ? "#B4ACBE" : "#655C74"}
@@ -352,7 +352,7 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                         >
                             <View className="flex-row items-center gap-3">
                                 <View className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                    <Ionicons name={currentStep.icon} size={20} color={primaryIconColor} />
+                                    <MaterialIcons name={currentStep.icon} size={20} color={primaryIconColor} />
                                 </View>
                                 <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1">
                                     {currentStep.title}
@@ -365,7 +365,7 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
 
                             {currentStep.badge ? (
                                 <View className="mt-3 self-start flex-row items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900">
-                                    <Ionicons name="sparkles" size={14} color={primaryIconColor} />
+                                    <MaterialIcons name="auto-awesome" size={14} color={primaryIconColor} />
                                     <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
                                         {currentStep.badge}
                                     </Text>
@@ -379,7 +379,7 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                             key={chip.label}
                                             className="flex-row items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
                                         >
-                                            <Ionicons name={chip.icon} size={13} color={primaryIconColor} />
+                                            <MaterialIcons name={chip.icon} size={13} color={primaryIconColor} />
                                             <Text className="text-xs font-bold text-gray-700 dark:text-gray-300">
                                                 {chip.label}
                                             </Text>
@@ -422,8 +422,8 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                         accessibilityRole="button"
                                         className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl flex-row items-center justify-center gap-2 mb-2.5"
                                     >
-                                        <Ionicons
-                                            name={primaryFinalCta.icon ?? "play"}
+                                        <MaterialIcons
+                                            name={primaryFinalCta.icon ?? "play-arrow"}
                                             size={16}
                                             color="#ffffff"
                                         />
@@ -440,7 +440,7 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                                 accessibilityRole="button"
                                                 className="flex-1 bg-gray-100 dark:bg-gray-800 py-3 rounded-xl flex-row items-center justify-center gap-1.5 border border-gray-200 dark:border-gray-700"
                                             >
-                                                <Ionicons
+                                                <MaterialIcons
                                                     name="arrow-back"
                                                     size={16}
                                                     color={isDark ? "#DCD3E4" : "#544A5E"}
@@ -472,7 +472,7 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                             accessibilityRole="button"
                                             className="flex-1 bg-gray-100 dark:bg-gray-800 py-3 rounded-xl flex-row items-center justify-center gap-1.5 border border-gray-200 dark:border-gray-700"
                                         >
-                                            <Ionicons
+                                            <MaterialIcons
                                                 name="arrow-back"
                                                 size={16}
                                                 color={isDark ? "#DCD3E4" : "#544A5E"}
@@ -498,8 +498,8 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                         <Text className="text-white font-bold text-sm">
                                             {isLastStep ? t("tutorial.done") : t("tutorial.next")}
                                         </Text>
-                                        <Ionicons
-                                            name={isLastStep ? "checkmark-circle-outline" : "arrow-forward"}
+                                        <MaterialIcons
+                                            name={isLastStep ? "check-circle-outline" : "arrow-forward"}
                                             size={16}
                                             color="#ffffff"
                                         />

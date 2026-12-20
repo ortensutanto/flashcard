@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { useColorScheme } from "nativewind";
 import { fetchSharedDecks, SharedDeckSummary } from "../../services/sharedDecks";
@@ -142,8 +142,8 @@ return (
 <View className="flex-1 w-full self-center" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
                 <View className="flex-1 px-6">
                     <View className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-3.5 h-12 mt-2">
-                        <Ionicons
-                            name="search-outline"
+                        <MaterialIcons
+                            name="search"
                             size={18}
                             color={isDark ? "#B4ACBE" : "#8E8496"}
                             style={{ marginRight: 8 }}
@@ -166,7 +166,7 @@ return (
                                 accessibilityLabel={t("browse.clear_all")}
                                 onPress={() => setQuery("")}
                             >
-                                <Ionicons name="close-circle" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                <MaterialIcons name="cancel" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
                             </TouchableOpacity>
                         ) : null}
                     </View>
@@ -199,7 +199,7 @@ return (
                         ListEmptyComponent={
                             hasError ? (
                                 <View className="items-center py-16 px-2">
-                                    <Ionicons name="cloud-offline-outline" size={40} color="#ef4444" />
+                                    <MaterialIcons name="cloud-off" size={40} color="#ef4444" />
                                     <Text className="text-lg font-bold text-gray-800 dark:text-gray-100 mt-3 text-center">
                                         {t("shared_decks.connection_error_title")}
                                     </Text>
@@ -219,7 +219,7 @@ return (
                                 </View>
                             ) : showEmptyState ? (
                                 <View className="items-center py-16 px-2">
-                                    <Ionicons name="folder-open-outline" size={40} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                    <MaterialIcons name="folder-open" size={40} color={isDark ? "#B4ACBE" : "#8E8496"} />
                                     <Text className="text-lg font-bold text-gray-800 dark:text-gray-100 mt-3 text-center">
                                         {t("shared_decks.no_results_title")}
                                     </Text>
@@ -240,7 +240,7 @@ return (
                     style={{ bottom: insets.bottom + 16 }}
                     className="absolute right-6 w-14 h-14 rounded-full bg-primary-800 items-center justify-center shadow-lg"
                 >
-                    <Ionicons name="cloud-upload-outline" size={26} color="#ffffff" />
+                    <MaterialIcons name="cloud-upload" size={26} color="#ffffff" />
                 </TouchableOpacity>
             </View>
         </SafeAreaView>

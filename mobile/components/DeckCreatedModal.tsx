@@ -7,7 +7,7 @@ import {
     Pressable
 } from "react-native";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 
 interface DeckCreatedModalProps {
@@ -77,8 +77,8 @@ export const DeckCreatedModal: React.FC<DeckCreatedModalProps> = ({
                     }}
                 >
                     <View className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 items-center justify-center self-center mb-4">
-                        <Ionicons
-                            name="checkmark-circle"
+                        <MaterialIcons
+                            name="check-circle"
                             size={32}
                             color={isDark ? "#6ee7b7" : "#15803d"}
                         />
@@ -101,8 +101,8 @@ export const DeckCreatedModal: React.FC<DeckCreatedModalProps> = ({
                                     accessibilityRole="button"
                                     className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl flex-row items-center justify-center gap-2"
                                 >
-                                    <Ionicons
-                                        name={isAiWithCards ? "play" : "add-circle-outline"}
+                                    <MaterialIcons
+                                        name={isAiWithCards ? "play-arrow" : "add-circle-outline"}
                                         size={18}
                                         color="#ffffff"
                                     />

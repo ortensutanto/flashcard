@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack } from "expo-router";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 
 type SortOrder = "course" | "random" | "interval";
@@ -18,28 +18,28 @@ type PreviewSlideKey = "sort" | "cutoff" | "screen";
 const SORT_OPTIONS: {
     value: SortOrder;
     code: "A" | "B" | "C";
-    icon: React.ComponentProps<typeof Ionicons>["name"];
+    icon: React.ComponentProps<typeof MaterialIcons>["name"];
     labelKey: string;
     badgeKey: string;
 }[] = [
     {
         value: "course",
         code: "A",
-        icon: "list-outline",
+        icon: "list",
         labelKey: "learning.order_in_course",
         badgeKey: "learning.sort_course_badge"
     },
     {
         value: "random",
         code: "B",
-        icon: "shuffle-outline",
+        icon: "shuffle",
         labelKey: "learning.random_order",
         badgeKey: "learning.sort_random_badge"
     },
     {
         value: "interval",
         code: "C",
-        icon: "time-outline",
+        icon: "schedule",
         labelKey: "learning.interval_ascending",
         badgeKey: "learning.sort_interval_badge"
     }
@@ -49,12 +49,12 @@ const CUTOFF_HOURS = [0, 2, 4, 6, 8];
 
 const SLIDE_TABS: {
     key: PreviewSlideKey;
-    icon: React.ComponentProps<typeof Ionicons>["name"];
+    icon: React.ComponentProps<typeof MaterialIcons>["name"];
     labelKey: string;
 }[] = [
-    { key: "sort", icon: "layers-outline", labelKey: "learning.slide_sort_tab" },
-    { key: "cutoff", icon: "moon-outline", labelKey: "learning.slide_cutoff_tab" },
-    { key: "screen", icon: "phone-portrait-outline", labelKey: "learning.slide_screen_tab" }
+    { key: "sort", icon: "layers", labelKey: "learning.slide_sort_tab" },
+    { key: "cutoff", icon: "dark-mode", labelKey: "learning.slide_cutoff_tab" },
+    { key: "screen", icon: "smartphone", labelKey: "learning.slide_screen_tab" }
 ];
 
 const LEARNING_UNIT_MAP = {
@@ -253,7 +253,7 @@ export default function LearningSettingsScreen() {
                                         </Text>
                                     </View>
                                     {idx < sampleCards.length - 1 && (
-                                        <Ionicons
+                                        <MaterialIcons
                                             name="arrow-forward"
                                             size={11}
                                             color={isDark ? "#8E8496" : "#9A90A8"}
@@ -281,7 +281,7 @@ export default function LearningSettingsScreen() {
                 <View className="flex-row items-center justify-between flex-wrap gap-2 mb-2.5">
                     <View className="flex-row items-center gap-2 flex-1">
                         <View className="w-7 h-7 rounded-lg bg-primary-800 dark:bg-primary-600 items-center justify-center">
-                            <Ionicons name="moon" size={14} color="#ffffff" />
+                            <MaterialIcons name="dark-mode" size={14} color="#ffffff" />
                         </View>
                         <Text className="text-sm font-bold text-gray-900 dark:text-gray-100 flex-1">
                             {t("learning.cutoff_preview_title").replace("{time}", cutoffFormattedTime)}
@@ -309,7 +309,7 @@ export default function LearningSettingsScreen() {
                             style={{ width: "25%" }}
                             className="bg-primary-600 dark:bg-primary-700 items-center justify-center"
                         >
-                            <Ionicons name="flame" size={12} color="#ffffff" />
+                            <MaterialIcons name="local-fire-department" size={12} color="#ffffff" />
                         </View>
 
                         {hours > 0 ? (
@@ -325,7 +325,7 @@ export default function LearningSettingsScreen() {
 
                         <View className="flex-1 bg-emerald-600/85 items-center justify-center px-1 border-l border-white/30">
                             <View className="flex-row items-center gap-1">
-                                <Ionicons name="sunny-outline" size={12} color="#ffffff" />
+                                <MaterialIcons name="wb-sunny" size={12} color="#ffffff" />
                                 <Text className="text-[10px] font-bold text-white" numberOfLines={1}>
                                     {cutoffFormattedTime}
                                 </Text>
@@ -372,8 +372,8 @@ export default function LearningSettingsScreen() {
                                 isAwake ? "bg-amber-500" : "bg-gray-500 dark:bg-gray-700"
                             }`}
                         >
-                            <Ionicons
-                                name={isAwake ? "sunny" : "moon-outline"}
+                            <MaterialIcons
+                                name={isAwake ? "wb-sunny" : "dark-mode"}
                                 size={15}
                                 color="#ffffff"
                             />
@@ -412,8 +412,8 @@ export default function LearningSettingsScreen() {
                                 : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 opacity-60"
                         }`}
                     >
-                        <Ionicons
-                            name="sunny"
+                        <MaterialIcons
+                            name="wb-sunny"
                             size={22}
                             color={isAwake ? "#f59e0b" : isDark ? "#8E8496" : "#9A90A8"}
                         />
@@ -435,8 +435,8 @@ export default function LearningSettingsScreen() {
                                 : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 opacity-60"
                         }`}
                     >
-                        <Ionicons
-                            name="lock-closed-outline"
+                        <MaterialIcons
+                            name="lock"
                             size={22}
                             color={!isAwake ? selectedColor : isDark ? "#8E8496" : "#9A90A8"}
                         />
@@ -474,7 +474,7 @@ export default function LearningSettingsScreen() {
                 <View className="bg-white dark:bg-gray-900 rounded-2xl border border-primary-200 dark:border-primary-900/80 p-4 mb-5">
                     <View className="flex-row items-center justify-between mb-1">
                         <View className="flex-row items-center gap-2 flex-1">
-                            <Ionicons name="sparkles-outline" size={18} color={selectedColor} />
+                            <MaterialIcons name="auto-awesome" size={18} color={selectedColor} />
                             <Text className="text-sm font-bold text-primary-900 dark:text-primary-200">
                                 {t("learning.preview_banner_title")}
                             </Text>
@@ -487,7 +487,7 @@ export default function LearningSettingsScreen() {
                                 accessibilityLabel={t("learning.prev_slide")}
                                 className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-gray-800 items-center justify-center border border-gray-200 dark:border-gray-700"
                             >
-                                <Ionicons name="chevron-back" size={15} color={selectedColor} />
+                                <MaterialIcons name="chevron-left" size={15} color={selectedColor} />
                             </TouchableOpacity>
                             <Text className="text-xs font-bold text-gray-500 dark:text-gray-400 px-1.5">
                                 {t("learning.slide_counter")
@@ -501,7 +501,7 @@ export default function LearningSettingsScreen() {
                                 accessibilityLabel={t("learning.next_slide")}
                                 className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-gray-800 items-center justify-center border border-gray-200 dark:border-gray-700"
                             >
-                                <Ionicons name="chevron-forward" size={15} color={selectedColor} />
+                                <MaterialIcons name="chevron-right" size={15} color={selectedColor} />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -527,7 +527,7 @@ export default function LearningSettingsScreen() {
                                             : "border border-transparent"
                                     }`}
                                 >
-                                    <Ionicons
+                                    <MaterialIcons
                                         name={tab.icon}
                                         size={14}
                                         color={isSelected ? selectedColor : isDark ? "#8E8496" : "#655C74"}
@@ -614,7 +614,7 @@ export default function LearningSettingsScreen() {
                                     </Text>
                                 </View>
 
-                                <Ionicons name={option.icon} size={20} color={isSelected ? selectedColor : (isDark ? "#B4ACBE" : "#8E8496")} />
+                                <MaterialIcons name={option.icon} size={20} color={isSelected ? selectedColor : (isDark ? "#B4ACBE" : "#8E8496")} />
 
                                 <View className="flex-1 pr-2">
                                     <Text className="text-base text-gray-800 dark:text-gray-100 font-semibold">
@@ -625,8 +625,8 @@ export default function LearningSettingsScreen() {
                                     </Text>
                                 </View>
 
-                                <Ionicons
-                                    name={isSelected ? "checkmark-circle" : "ellipse-outline"}
+                                <MaterialIcons
+                                    name={isSelected ? "check-circle" : "radio-button-unchecked"}
                                     size={22}
                                     color={isSelected ? selectedColor : (isDark ? "#655C74" : "#B4ACBE")}
                                 />
@@ -703,7 +703,7 @@ export default function LearningSettingsScreen() {
                         }}
                         className="flex-row items-center gap-3.5 px-4 py-4"
                     >
-                        <Ionicons name="phone-portrait-outline" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                        <MaterialIcons name="smartphone" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
                         <View className="flex-1 pr-3">
                             <Text className="text-base text-gray-800 dark:text-gray-100 font-medium">
                                 {t("learning.keep_screen_on")}
@@ -718,7 +718,7 @@ export default function LearningSettingsScreen() {
                                 setActiveSlide("screen");
                                 updateSettings({ keepScreenOn: val });
                             }}
-                            trackColor={{ false: isDark ? "#544A5E" : "#DCD3E4", true: isDark ? "#73628A" : "#73628A" }}
+                            trackColor={{ false: isDark ? "#544A5E" : "#DCD3E4", true: "#73628A" }}
                             thumbColor="#ffffff"
                         />
                     </TouchableOpacity>

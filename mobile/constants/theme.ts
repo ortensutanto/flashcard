@@ -20,6 +20,65 @@ export const palette = {
         light: "rgba(246, 240, 225, 0.08)",
         dark: "rgba(238, 231, 214, 0.06)"
     },
+
+    // Home controls (deck rows, tag chips). Figma spec: no outline, a #D9D9D9
+    // wash at 3% opacity, and a soft drop shadow that carries the lift.
+    // The wash is pre-composited over the canvas on purpose: a translucent fill
+    // lets the drop shadow bleed through it, which reads as a second, darker
+    // bezel color around the inside edge. One opaque color per state keeps the
+    // surface uniform, with the shadow strictly outside the shape.
+    control: {
+        // Figma's 5 unit radius: deck rows, tag chips, and the plus menu.
+        radius: 5,
+        fill: {
+            light: "#313F34",
+            dark: "#1B201C"
+        },
+        // A control sitting on top of another control (deck's Edit / Options).
+        fillRaise: {
+            light: "#364439",
+            dark: "#212622"
+        },
+        // Selected tag chip: the accent tint, pre-composited the same way.
+        fillSelected: {
+            light: "#425243",
+            dark: "#2A3228"
+        },
+        shadow: {
+            light: {
+                card: {
+                    shadowColor: "#000",
+                    shadowOpacity: 0.24,
+                    shadowRadius: 14,
+                    shadowOffset: { width: 0, height: 6 },
+                    elevation: 5
+                },
+                chip: {
+                    shadowColor: "#000",
+                    shadowOpacity: 0.2,
+                    shadowRadius: 9,
+                    shadowOffset: { width: 0, height: 3 },
+                    elevation: 3
+                }
+            },
+            dark: {
+                card: {
+                    shadowColor: "#000",
+                    shadowOpacity: 0.4,
+                    shadowRadius: 18,
+                    shadowOffset: { width: 0, height: 8 },
+                    elevation: 8
+                },
+                chip: {
+                    shadowColor: "#000",
+                    shadowOpacity: 0.32,
+                    shadowRadius: 11,
+                    shadowOffset: { width: 0, height: 4 },
+                    elevation: 4
+                }
+            }
+        }
+    },
     border: {
         light: "rgba(246, 240, 225, 0.14)",
         dark: "rgba(238, 231, 214, 0.10)"

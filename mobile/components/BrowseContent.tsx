@@ -9,7 +9,7 @@ import {
     Keyboard,
     Alert
 } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
@@ -228,7 +228,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                         accessibilityLabel={t("browse.back_to_tags")}
                         accessibilityRole="button"
                     >
-                        <Ionicons name="arrow-back" size={22} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                        <MaterialIcons name="arrow-back" size={22} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                     </TouchableOpacity>
                 )}
 
@@ -244,7 +244,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
 
                 {query.length > 0 && (
                     <TouchableOpacity hitSlop={8} onPress={clearTextSearch} className="pl-2" accessibilityRole="button" accessibilityLabel={t("browse.clear_all")}>
-                        <Ionicons name="close-circle" size={18} color={mutedIcon} />
+                        <MaterialIcons name="cancel" size={18} color={mutedIcon} />
                     </TouchableOpacity>
                 )}
 
@@ -259,7 +259,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                     {searching ? (
                         <ActivityIndicator size="small" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                     ) : (
-                        <Ionicons name="search" size={20} color={mutedIcon} />
+                        <MaterialIcons name="search" size={20} color={mutedIcon} />
                     )}
                 </TouchableOpacity>
             </View>
@@ -287,7 +287,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                         accessibilityRole="button"
                                         accessibilityLabel={`${t("browse.clear_all")} ${tag.name}`}
                                     >
-                                        <Ionicons name="close-circle" size={16} color={isDark ? "#CBC5EA" : "#73628A"} />
+                                        <MaterialIcons name="cancel" size={16} color={isDark ? "#CBC5EA" : "#73628A"} />
                                     </TouchableOpacity>
                                 </View>
                             );
@@ -307,7 +307,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                             className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 rounded-lg"
                             activeOpacity={0.7}
                         >
-                            <Ionicons name="add" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} style={{ marginRight: 6 }} />
+                            <MaterialIcons name="add" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} style={{ marginRight: 6 }} />
                             <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
                                 {t("browse.add_tag")}
                             </Text>
@@ -358,7 +358,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                         onPress={() => setQuery(item)}
                                         accessibilityRole="button"
                                     >
-                                        <Ionicons name="time-outline" size={18} color={mutedIcon} />
+                                        <MaterialIcons name="schedule" size={18} color={mutedIcon} />
                                         <Text className="text-gray-800 dark:text-gray-100 font-medium text-base flex-1" numberOfLines={1}>
                                             {item}
                                         </Text>
@@ -369,7 +369,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                         accessibilityRole="button"
                                         accessibilityLabel={`${t("browse.clear_all")} ${item}`}
                                     >
-                                        <Ionicons name="close" size={18} color={mutedIcon} />
+                                        <MaterialIcons name="close" size={18} color={mutedIcon} />
                                     </TouchableOpacity>
                                 </View>
                             ))}
@@ -387,7 +387,7 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                 accessibilityRole="button"
                                 className="flex-row items-center gap-1.5 py-1"
                             >
-                                <Ionicons name="refresh" size={15} color={mutedIcon} />
+                                <MaterialIcons name="refresh" size={15} color={mutedIcon} />
                                 <Text className="text-gray-500 dark:text-gray-400 text-sm font-medium">{t("browse.refresh")}</Text>
                             </TouchableOpacity>
                         </View>
@@ -399,8 +399,8 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                             <ActivityIndicator className="my-6" color={isDark ? "#B7A8C6" : "#5F4F73"} />
                         ) : topTags.length === 0 ? (
                             <View className="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-xl p-4 my-1 flex-row items-start gap-2.5">
-                                <Ionicons
-                                    name="pricetag-outline"
+                                <MaterialIcons
+                                    name="sell"
                                     size={18}
                                     color={isDark ? "#B7A8C6" : "#5F4F73"}
                                     style={{ marginTop: 2 }}
@@ -501,7 +501,7 @@ function SearchResults({
                         className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-4 py-3 rounded-xl flex-row items-center gap-2 mt-4 self-start"
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="arrow-back" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                        <MaterialIcons name="arrow-back" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                         <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
                             {t("browse.back_to_tags")}
                         </Text>
@@ -532,7 +532,7 @@ function SearchResults({
                             >
                                 {deck.title}
                             </Text>
-                            <Ionicons name="chevron-forward" size={18} color={mutedIcon} />
+                            <MaterialIcons name="chevron-right" size={18} color={mutedIcon} />
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -550,7 +550,7 @@ function SearchResults({
                     {searching ? (
                         <ActivityIndicator size="small" color="white" />
                     ) : (
-                        <Ionicons name="play" size={18} color="white" />
+                        <MaterialIcons name="play-arrow" size={18} color="white" />
                     )}
                     <Text className="text-white font-bold text-base">
                         {t("browse.start_custom_study")}
@@ -578,7 +578,7 @@ function SearchResults({
                                 {card.frontPreview || t("browse.no_text")}
                             </Text>
                             <View className="flex-row items-center mt-2">
-                                <Ionicons name="folder-open-outline" size={14} color={mutedIcon} />
+                                <MaterialIcons name="folder-open" size={14} color={mutedIcon} />
                                 <Text className="text-gray-500 dark:text-gray-400 text-sm ml-1.5 flex-1" numberOfLines={1}>
                                     {card.deckTitle}
                                 </Text>
@@ -607,7 +607,7 @@ function SearchResults({
                             accessibilityState={{ disabled: !onSelectTag }}
                         >
                             <Text className="text-gray-800 dark:text-gray-100 font-medium text-base">{tag.name}</Text>
-                            {onSelectTag && <Ionicons name="add-circle-outline" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />}
+                            {onSelectTag && <MaterialIcons name="add-circle-outline" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />}
                         </TouchableOpacity>
                     ))}
                 </View>

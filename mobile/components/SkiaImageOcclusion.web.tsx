@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 import * as Crypto from "expo-crypto";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColorScheme } from "nativewind";
 import { OcclusionBox } from "../types";
 import { useAppSettings } from "../db/helpers/app-settings-context";
@@ -486,7 +486,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                             viewport.zoom <= MIN_OCCLUSION_ZOOM ? "opacity-40" : ""
                         }`}
                     >
-                        <Ionicons name="remove" size={18} color={iconColor} />
+                        <MaterialIcons name="remove" size={18} color={iconColor} />
                     </TouchableOpacity>
                     <TouchableOpacity
                         onPress={handleResetZoom}
@@ -508,7 +508,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                             viewport.zoom >= MAX_OCCLUSION_ZOOM ? "opacity-40" : ""
                         }`}
                     >
-                        <Ionicons name="add" size={18} color={iconColor} />
+                        <MaterialIcons name="add" size={18} color={iconColor} />
                     </TouchableOpacity>
                 </View>
 
@@ -526,8 +526,8 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                                         : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                 }`}
                             >
-                                <Ionicons
-                                    name="hand-left-outline"
+                                <MaterialIcons
+                                    name="pan-tool"
                                     size={15}
                                     color={isPanMode ? "#ffffff" : iconColor}
                                 />
@@ -545,7 +545,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                                 accessibilityLabel={t("image_occlusion.a11y_reset_zoom")}
                                 className="flex-row items-center px-2.5 h-9 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
                             >
-                                <Ionicons name="contract-outline" size={15} color={iconColor} />
+                                <MaterialIcons name="close-fullscreen" size={15} color={iconColor} />
                                 <Text className="text-xs font-bold ml-1 text-gray-700 dark:text-gray-200">
                                     {t("image_occlusion.reset_zoom")}
                                 </Text>
@@ -583,7 +583,7 @@ const SkiaImageOcclusion: React.FC<Props> = ({
                         />
                     ) : (
                         <View style={StyleSheet.absoluteFill} className="items-center justify-center px-6 bg-gray-900">
-                            <Ionicons name="image-outline" size={36} color="#9CA3AF" />
+                            <MaterialIcons name="image" size={36} color="#9CA3AF" />
                             <Text className="text-gray-200 font-bold text-base mt-3 text-center">
                                 {t("create_card.image_unavailable_title")}
                             </Text>

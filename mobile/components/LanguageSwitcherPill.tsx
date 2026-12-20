@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { View, Text, TouchableOpacity, Pressable, useWindowDimensions } from "react-native";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { SUPPORTED_LANGUAGES, SupportedLanguage } from "../db/helpers/i18n";
 
@@ -119,7 +119,7 @@ const LanguageDropdownList: React.FC<{
                             </Text>
                         </View>
                         {active && (
-                            <Ionicons name="checkmark" size={15} color={primaryIconColor} />
+                            <MaterialIcons name="check" size={15} color={primaryIconColor} />
                         )}
                     </TouchableOpacity>
                 );
@@ -277,12 +277,12 @@ export const LanguageSwitcherPill: React.FC<LanguageSwitcherPillProps> = ({
                 accessibilityState={{ expanded: isOpen }}
                 className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
             >
-                <Ionicons name="globe-outline" size={14} color={primaryIconColor} />
+                <MaterialIcons name="public" size={14} color={primaryIconColor} />
                 <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
                     {currentLang.shortLabel}
                 </Text>
-                <Ionicons
-                    name={isOpen ? "chevron-up" : "chevron-down"}
+                <MaterialIcons
+                    name={isOpen ? "expand-less" : "expand-more"}
                     size={12}
                     color={isDark ? "#9A90A8" : "#655C74"}
                 />

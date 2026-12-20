@@ -213,7 +213,7 @@
         "system": "跟随系统"
     },
     "home": {
-        "title": "我的牌组",
+        "title": "牌组",
         "search_title": "搜索与浏览",
         "stats_title": "学习统计",
         "loading_db": "正在加载本地数据库...",
@@ -680,7 +680,10 @@
         "ai_cards_to_generate": "生成卡片数量",
         "a11y_ai_count_decrease": "减少生成数量",
         "a11y_ai_count_increase": "增加生成数量",
-        "a11y_tutorial": "打开制卡教程"
+        "a11y_tutorial": "打开制卡教程",
+        "clear_all_title": "移除所有方框？",
+        "clear_all_msg": "这张图片上的所有遮罩都会被移除。",
+        "clear_all_confirm": "全部移除"
     },
     "stats": {
         "calculating": "正在计算统计数据...",

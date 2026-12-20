@@ -213,7 +213,7 @@
         "system": "システム設定に従う"
     },
     "home": {
-        "title": "マイデッキ",
+        "title": "デッキ",
         "search_title": "検索とタグ一覧",
         "stats_title": "学習統計",
         "loading_db": "データベースを読み込み中...",
@@ -680,7 +680,10 @@
         "ai_cards_to_generate": "生成するカード枚数",
         "a11y_ai_count_decrease": "生成枚数を減らす",
         "a11y_ai_count_increase": "生成枚数を増やす",
-        "a11y_tutorial": "カード作成チュートリアルを開く"
+        "a11y_tutorial": "カード作成チュートリアルを開く",
+        "clear_all_title": "すべてのボックスを削除しますか？",
+        "clear_all_msg": "この画像のすべてのマスクが削除されます。",
+        "clear_all_confirm": "すべて削除"
     },
     "stats": {
         "calculating": "統計を計算中...",

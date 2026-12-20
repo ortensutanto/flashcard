@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useSync } from "../hooks/useSync";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 
@@ -51,11 +51,11 @@ export const SyncStatusPanel: React.FC = () => {
     const mutedIcon = isDark ? "#B4ACBE" : "#8E8496";
 
     const rows = [
-        { key: "cards", icon: "copy-outline" as const, label: t("sync_panel.cards"), pending: pendingCounts.cards },
-        { key: "reviewLogs", icon: "stats-chart-outline" as const, label: t("sync_panel.study_stats"), pending: pendingCounts.reviewLogs },
+        { key: "cards", icon: "content-copy" as const, label: t("sync_panel.cards"), pending: pendingCounts.cards },
+        { key: "reviewLogs", icon: "bar-chart" as const, label: t("sync_panel.study_stats"), pending: pendingCounts.reviewLogs },
         {
             key: "decksNotes",
-            icon: "folder-outline" as const,
+            icon: "folder" as const,
             label: t("sync_panel.decks_notes"),
             pending: pendingCounts.decks + pendingCounts.notes
         }
@@ -88,7 +88,7 @@ export const SyncStatusPanel: React.FC = () => {
                     >
                         <View className="pb-4 border-b border-gray-200 dark:border-gray-700 mb-4">
                             <View className="flex-row items-center gap-2">
-                                <Ionicons name="cloud-done-outline" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                                <MaterialIcons name="cloud-done" size={20} color={isDark ? "#B7A8C6" : "#5F4F73"} />
                                 <Text className="text-gray-800 dark:text-gray-100 font-bold text-lg">
                                     {t("sync.sync_status")}
                                 </Text>
@@ -105,7 +105,7 @@ export const SyncStatusPanel: React.FC = () => {
                                     className={`flex-row justify-between items-center py-3 `}
                                 >
                                     <View className="flex-row items-center gap-2.5">
-                                        <Ionicons name={row.icon} size={18} color={mutedIcon} />
+                                        <MaterialIcons name={row.icon} size={18} color={mutedIcon} />
                                         <Text className="text-gray-800 dark:text-gray-100 font-medium text-base">
                                             {row.label}
                                         </Text>
@@ -153,7 +153,7 @@ export const SyncStatusPanel: React.FC = () => {
 
                         {lastError && (
                             <View className="bg-rose-50 dark:bg-rose-950/60 p-3.5 rounded-xl border border-rose-200 dark:border-rose-900 mb-4 flex-row items-start gap-2">
-                                <Ionicons name="alert-circle-outline" size={18} color={isDark ? "#fb7185" : "#e11d48"} />
+                                <MaterialIcons name="error-outline" size={18} color={isDark ? "#fb7185" : "#e11d48"} />
                                 <Text className="text-rose-800 dark:text-rose-300 text-base flex-1">
                                     {lastError}
                                 </Text>
@@ -180,7 +180,7 @@ export const SyncStatusPanel: React.FC = () => {
                                     </>
                                 ) : (
                                     <>
-                                        <Ionicons name="sync" size={18} color="#ffffff" />
+                                        <MaterialIcons name="sync" size={18} color="#ffffff" />
                                         <Text className="text-white font-bold text-base">{t("sync.sync_now")}</Text>
                                     </>
                                 )}

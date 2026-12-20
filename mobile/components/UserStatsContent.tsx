@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import {
     getUserGlobalStatsLocal,
     UserGlobalStats
@@ -28,7 +28,7 @@ interface UserStatsContentProps {
 
 const FORECAST_RANGE_DAYS = 14;
 
-type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
+type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
 interface StatRowProps {
     label: string;
@@ -49,7 +49,7 @@ const StatRow: React.FC<StatRowProps> = ({ label, value, valueClass }) => (
 
 interface KpiItem {
     id: string;
-    icon: IoniconName;
+    icon: IconName;
     label: string;
     value: string;
     sub: string;
@@ -75,12 +75,12 @@ const KpiCard: React.FC<{
         }`}
     >
         <View className="flex-row items-center gap-1.5 mb-1.5">
-            <Ionicons name={item.icon} size={16} color={iconColor} />
+            <MaterialIcons name={item.icon} size={16} color={iconColor} />
             <Text className="text-xs font-medium text-gray-500 dark:text-gray-400 flex-1" numberOfLines={1}>
                 {item.label}
             </Text>
-            <Ionicons
-                name={isSelected ? "chevron-up" : "information-circle-outline"}
+            <MaterialIcons
+                name={isSelected ? "expand-less" : "info-outline"}
                 size={14}
                 color={iconColor}
             />
@@ -208,7 +208,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
             [
                 {
                     id: "studied_today",
-                    icon: "time-outline",
+                    icon: "schedule",
                     label: t("stats.studied_today"),
                     value: data.todayStudyTimeFormatted,
                     sub: t("stats.total_time_short").replace("{value}", data.totalStudyTimeFormatted),
@@ -219,7 +219,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                 },
                 {
                     id: "retention",
-                    icon: "checkmark-circle-outline",
+                    icon: "check-circle-outline",
                     label: t("stats.true_retention"),
                     value: retentionDisplay,
                     sub: t("stats.facts_short").replace("{count}", data.totalRememberedFacts.toLocaleString()),
@@ -231,7 +231,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
             [
                 {
                     id: "best_streak",
-                    icon: "flame-outline",
+                    icon: "local-fire-department",
                     label: t("stats.best_streak"),
                     value: t("stats.days_short").replace("{count}", String(data.longestStreak)),
                     sub: t("stats.avg_speed_short").replace("{value}", data.avgSpeedFormatted),
@@ -242,7 +242,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                 },
                 {
                     id: "total_cards",
-                    icon: "layers-outline",
+                    icon: "layers",
                     label: t("stats.total_cards"),
                     value: data.cardStateDist.totalCards.toLocaleString(),
                     sub: t("stats.mature_short").replace("{count}", data.cardStateDist.matureCount.toLocaleString()),
@@ -347,7 +347,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                 />
 
                 <View className="flex-row items-center gap-1.5 mb-2.5 px-1">
-                    <Ionicons name="hand-left-outline" size={13} color={primaryIconColor} />
+                    <MaterialIcons name="pan-tool" size={13} color={primaryIconColor} />
                     <Text className="text-xs text-gray-500 dark:text-gray-400 flex-1">
                         {t("stats.interactive_hint")}
                     </Text>
@@ -372,7 +372,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
 
                     {activeKpi && (
                         <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl p-3.5 flex-row items-start gap-2.5">
-                            <Ionicons name={activeKpi.icon} size={18} color={primaryIconColor} style={{ marginTop: 1 }} />
+                            <MaterialIcons name={activeKpi.icon} size={18} color={primaryIconColor} style={{ marginTop: 1 }} />
                             <View className="flex-1">
                                 <Text className="text-xs font-bold text-primary-900 dark:text-primary-200">
                                     {activeKpi.label} · {activeKpi.value}
@@ -386,7 +386,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                 onPress={() => setSelectedKpiId(null)}
                                 accessibilityRole="button"
                             >
-                                <Ionicons name="close" size={16} color={primaryIconColor} />
+                                <MaterialIcons name="close" size={16} color={primaryIconColor} />
                             </TouchableOpacity>
                         </View>
                     )}
@@ -611,8 +611,8 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                             : "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
                                     }`}
                                 >
-                                    <Ionicons
-                                        name={badge.unlocked ? "trophy" : "ellipse-outline"}
+                                    <MaterialIcons
+                                        name={badge.unlocked ? "emoji-events" : "radio-button-unchecked"}
                                         size={14}
                                         color={badge.unlocked ? primaryIconColor : isDark ? "#8E8496" : "#9A90A8"}
                                     />
@@ -691,17 +691,17 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                     <Text className="text-sm font-bold text-primary-800 dark:text-primary-300">
                         {t("stats.view_full_details")}
                     </Text>
-                    <Ionicons name="arrow-forward" size={16} color={primaryIconColor} />
+                    <MaterialIcons name="arrow-forward" size={16} color={primaryIconColor} />
                 </TouchableOpacity>
             </>
         );
     };
 
     const renderFsrsExplorerCard = (data: UserGlobalStats) => {
-        const tabs: { key: "stability" | "difficulty" | "hourly"; label: string; icon: IoniconName }[] = [
-            { key: "stability", label: t("stats.fsrs_tab_stability"), icon: "shield-checkmark-outline" },
-            { key: "difficulty", label: t("stats.fsrs_tab_difficulty"), icon: "speedometer-outline" },
-            { key: "hourly", label: t("stats.fsrs_tab_hourly"), icon: "time-outline" }
+        const tabs: { key: "stability" | "difficulty" | "hourly"; label: string; icon: IconName }[] = [
+            { key: "stability", label: t("stats.fsrs_tab_stability"), icon: "verified-user" },
+            { key: "difficulty", label: t("stats.fsrs_tab_difficulty"), icon: "speed" },
+            { key: "hourly", label: t("stats.fsrs_tab_hourly"), icon: "schedule" }
         ];
 
         const hourlyBuckets: { label: string; detailLabel: string; count: number; extra: number }[] = [];
@@ -775,7 +775,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                         : "border border-transparent"
                                 }`}
                             >
-                                <Ionicons
+                                <MaterialIcons
                                     name={tab.icon}
                                     size={13}
                                     color={active ? primaryIconColor : isDark ? "#8E8496" : "#655C74"}

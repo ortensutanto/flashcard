@@ -12,7 +12,7 @@ import {
 import { useColorScheme } from "nativewind";
 import { useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { increaseTodayLimitsLocal } from "../db/helpers/decks";
 import {
     CustomStudyFilterMode,
@@ -308,7 +308,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                 </Text>
                             </View>
                             <TouchableOpacity onPress={onClose} className="p-1">
-                                <Ionicons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
+                                <MaterialIcons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
                             </TouchableOpacity>
                         </View>
 
@@ -324,7 +324,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                 },
                                 {
                                     key: "increase_review" as CustomOptionType,
-                                    icon: "layers-outline" as const,
+                                    icon: "layers" as const,
                                     title: t("deck_options.opt_increase_review"),
                                     desc: t("deck_options.opt_increase_review_desc"),
                                     reschedules: true,
@@ -332,7 +332,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                 },
                                 {
                                     key: "forgotten" as CustomOptionType,
-                                    icon: "refresh-circle-outline" as const,
+                                    icon: "refresh" as const,
                                     title: t("deck_options.opt_forgotten"),
                                     desc: t("deck_options.opt_forgotten_desc"),
                                     reschedules: true,
@@ -340,7 +340,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                 },
                                 {
                                     key: "ahead" as CustomOptionType,
-                                    icon: "play-forward-outline" as const,
+                                    icon: "fast-forward" as const,
                                     title: t("deck_options.opt_ahead"),
                                     desc: t("deck_options.opt_ahead_desc"),
                                     reschedules: true,
@@ -348,7 +348,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                 },
                                 {
                                     key: "preview_new" as CustomOptionType,
-                                    icon: "eye-outline" as const,
+                                    icon: "visibility" as const,
                                     title: t("deck_options.opt_preview_new"),
                                     desc: t("deck_options.opt_preview_new_desc"),
                                     reschedules: false,
@@ -356,7 +356,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                 },
                                 {
                                     key: "by_tag" as CustomOptionType,
-                                    icon: "pricetag-outline" as const,
+                                    icon: "sell" as const,
                                     title: t("deck_options.opt_by_tag"),
                                     desc: t("deck_options.opt_by_tag_desc"),
                                     reschedules: true,
@@ -380,7 +380,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                                 : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
                                         }`}
                                     >
-                                        <Ionicons
+                                        <MaterialIcons
                                             name={opt.icon}
                                             size={18}
                                             color={opt.isPrimary ? "#ffffff" : isDark ? "#B7A8C6" : "#5F4F73"}
@@ -450,7 +450,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                 {getPromptTitle()}
                             </Text>
                             <TouchableOpacity onPress={() => setActivePromptOption(null)} className="p-1">
-                                <Ionicons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
+                                <MaterialIcons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
                             </TouchableOpacity>
                         </View>
 
@@ -511,7 +511,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                 {customStep === 1 ? t("deck_options.select_how_many") : t("deck_options.select_tags")}
                             </Text>
                             <TouchableOpacity onPress={closeCustomStudyModal} className="p-1">
-                                <Ionicons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
+                                <MaterialIcons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
                             </TouchableOpacity>
                         </View>
 
@@ -540,7 +540,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                         <Text className="text-sm font-bold text-gray-900 dark:text-white flex-1 pr-2">
                                             {selectedFilterLabel}
                                         </Text>
-                                        <Ionicons name="chevron-down" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                        <MaterialIcons name="expand-more" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
                                     </TouchableOpacity>
                                 </ScrollView>
 
@@ -576,8 +576,8 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                                 >
                                                     {tag}
                                                 </Text>
-                                                <Ionicons
-                                                    name={isChecked ? "checkbox" : "square-outline"}
+                                                <MaterialIcons
+                                                    name={isChecked ? "check-box" : "crop-square"}
                                                     size={20}
                                                     color={isChecked ? (isDark ? "#B7A8C6" : "#5F4F73") : "#B4ACBE"}
                                                 />
@@ -623,7 +623,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                         {t("deck_options.select_filter_mode")}
                                     </Text>
                                     <TouchableOpacity onPress={() => setIsFilterModalVisible(false)} className="p-1">
-                                        <Ionicons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
+                                        <MaterialIcons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
                                     </TouchableOpacity>
                                 </View>
 
@@ -653,8 +653,8 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                                     {opt.label}
                                                 </Text>
                                                 {isSelected && (
-                                                    <Ionicons
-                                                        name="checkmark-circle"
+                                                    <MaterialIcons
+                                                        name="check-circle"
                                                         size={20}
                                                         color={isDark ? "#B7A8C6" : "#5F4F73"}
                                                     />

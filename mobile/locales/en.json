@@ -213,7 +213,7 @@
         "system": "Follow System"
     },
     "home": {
-        "title": "Your Decks",
+        "title": "Decks",
         "search_title": "Search & Browse",
         "stats_title": "User Statistics",
         "loading_db": "Loading your database...",
@@ -680,7 +680,10 @@
         "ai_cards_to_generate": "Cards to generate",
         "a11y_ai_count_decrease": "Generate fewer cards",
         "a11y_ai_count_increase": "Generate more cards",
-        "a11y_tutorial": "Open card creation tutorial"
+        "a11y_tutorial": "Open card creation tutorial",
+        "clear_all_title": "Remove all boxes?",
+        "clear_all_msg": "Every mask on this image will be removed.",
+        "clear_all_confirm": "Remove all"
     },
     "stats": {
         "calculating": "Calculating statistics...",

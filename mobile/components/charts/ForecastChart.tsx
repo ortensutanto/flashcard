@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { palette } from "../../constants/theme";
 import { ForecastItem } from "../../db/helpers/user-stats";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
@@ -100,7 +100,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
             {selectedDay && (
                 <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl px-3.5 py-2.5 mb-3 flex-row items-center justify-between">
                     <View className="flex-row items-center gap-2 flex-1">
-                        <Ionicons name="calendar-outline" size={16} color={primaryHighlight} />
+                        <MaterialIcons name="calendar-today" size={16} color={primaryHighlight} />
                         <Text className="text-xs font-bold text-primary-900 dark:text-primary-200 flex-1">
                             {t("stats.forecast_selected_day")
                                 .replace("{label}", activeIdx === 0 ? t("stats.today") : formatWeekday(selectedDay.dateStr, selectedDay.label))

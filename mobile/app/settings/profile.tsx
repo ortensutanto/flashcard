@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { updateProfileApi } from "../../services/auth";
 
@@ -111,7 +111,7 @@ export default function ProfileSettingsScreen() {
             >
                 {!isSignedIn ? (
                     <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 mb-5">
-                        <Ionicons name="person-circle-outline" size={32} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                        <MaterialIcons name="account-circle" size={32} color={isDark ? "#B4ACBE" : "#8E8496"} />
                         <Text className="text-lg font-bold text-gray-800 dark:text-gray-100 mt-3">
                             {t("profile.guest_account")}
                         </Text>
@@ -177,7 +177,7 @@ export default function ProfileSettingsScreen() {
                             onPress={() => router.push("/settings/change-password" as any)}
                             className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 mb-5 flex-row items-center gap-3.5 px-4 py-4"
                         >
-                            <Ionicons name="key-outline" size={20} color={fieldIconColor} />
+                            <MaterialIcons name="vpn-key" size={20} color={fieldIconColor} />
                             <View className="flex-1 pr-2">
                                 <Text className="text-base text-gray-800 dark:text-gray-100 font-medium">
                                     {t("profile.change_password")}
@@ -186,7 +186,7 @@ export default function ProfileSettingsScreen() {
                                     {t("profile.change_password_sub")}
                                 </Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={18} color="#B4ACBE" />
+                            <MaterialIcons name="chevron-right" size={18} color="#B4ACBE" />
                         </TouchableOpacity>
 
                         <TouchableOpacity

@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { SUPPORTED_LANGUAGES, SupportedLanguage } from "../db/helpers/i18n";
 
@@ -23,10 +23,10 @@ interface SettingsContentProps {
     onLanguageChange?: (lang: SupportedLanguage) => void;
 }
 
-type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
+type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
 interface SettingsRowProps {
-    icon: IoniconName;
+    icon: IconName;
     label: string;
     subtitle?: string;
     rightBadge?: string;
@@ -51,7 +51,7 @@ const SettingsRow: React.FC<SettingsRowProps> = ({
             isLast ? "" : "border-b border-gray-200 dark:border-gray-700"
         }`}
     >
-        <Ionicons name={icon} size={20} color="#8E8496" />
+        <MaterialIcons name={icon} size={20} color="#8E8496" />
         <View className="flex-1 pr-2">
             <Text className="text-gray-800 dark:text-gray-100 text-base font-medium">{label}</Text>
             {subtitle ? (
@@ -65,7 +65,7 @@ const SettingsRow: React.FC<SettingsRowProps> = ({
                 </Text>
             </View>
         ) : null}
-        <Ionicons name="chevron-forward" size={18} color="#B4ACBE" />
+        <MaterialIcons name="chevron-right" size={18} color="#B4ACBE" />
     </TouchableOpacity>
 );
 
@@ -100,7 +100,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
 
     interface HelpGuideItem {
         id: string;
-        icon: IoniconName;
+        icon: IconName;
         title: string;
         subtitle: string;
         onPress?: () => void;
@@ -109,14 +109,14 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
     const conceptGuideCandidates: HelpGuideItem[] = [
         {
             id: "app_guide",
-            icon: "help-circle-outline",
+            icon: "help-outline",
             title: t("settings.app_guide"),
             subtitle: t("settings.app_guide_sub"),
             onPress: onOpenAppGuide
         },
         {
             id: "fsrs_guide",
-            icon: "analytics-outline",
+            icon: "analytics",
             title: t("settings.fsrs_guide"),
             subtitle: t("settings.fsrs_guide_sub"),
             onPress: onOpenFsrsGuide
@@ -127,21 +127,21 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
     const interactiveGuideCandidates: HelpGuideItem[] = [
         {
             id: "spotlight",
-            icon: "compass-outline",
+            icon: "explore",
             title: t("settings.tutorial"),
             subtitle: t("settings.tutorial_sub"),
             onPress: onOpenTutorial
         },
         {
             id: "create_card",
-            icon: "create-outline",
+            icon: "edit",
             title: t("settings.create_card_tutorial"),
             subtitle: t("settings.create_card_tutorial_sub"),
             onPress: onOpenCreateCardTutorial
         },
         {
             id: "demo_deck",
-            icon: "book-outline",
+            icon: "menu-book",
             title: t("settings.tutorial_deck"),
             subtitle: t("settings.tutorial_deck_sub"),
             onPress: onOpenDemoDeck
@@ -167,14 +167,14 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
             >
                 <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
                     <SettingsRow
-                        icon="person-outline"
+                        icon="person"
                         label={t("settings.profile_accounts")}
                         subtitle={t("settings.profile_sub")}
                         onPress={() => router.push("/settings/profile" as any)}
                     />
 
                     <SettingsRow
-                        icon="globe-outline"
+                        icon="public"
                         label={t("settings.interface_language")}
                         subtitle={`${currentLanguageOption.nativeName} (${currentLanguageOption.englishName})`}
                         rightBadge={currentLanguageOption.shortLabel}
@@ -182,28 +182,28 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                     />
 
                     <SettingsRow
-                        icon="albums-outline"
+                        icon="photo-library"
                         label={t("settings.learning_setting")}
                         subtitle={t("settings.learning_sub")}
                         onPress={() => router.push("/settings/learning" as any)}
                     />
 
                     <SettingsRow
-                        icon="notifications-outline"
+                        icon="notifications"
                         label={t("settings.notifications_goals")}
                         subtitle={t("settings.notifications_sub")}
                         onPress={() => router.push("/settings/notifications" as any)}
                     />
 
                     <SettingsRow
-                        icon="contrast-outline"
+                        icon="contrast"
                         label={t("settings.appearance")}
                         subtitle={t("settings.appearance_sub")}
                         onPress={() => router.push("/settings/appearance" as any)}
                     />
 
                     <SettingsRow
-                        icon="sync-outline"
+                        icon="sync"
                         label={t("settings.synchronization")}
                         subtitle={t("settings.sync_sub")}
                         onPress={() => router.push("/settings/sync" as any)}
@@ -212,7 +212,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
 
                     {hasAnyHelpGuide && (
                         <SettingsRow
-                            icon="help-buoy-outline"
+                            icon="support"
                             label={t("settings.help_center")}
                             subtitle={t("settings.help_center_sub")}
                             onPress={() => setIsHelpModalVisible(true)}
@@ -250,7 +250,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                         <View className="px-5 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700 flex-row items-center justify-between">
                             <View className="flex-row items-center gap-2.5 flex-1">
                                 <View className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                    <Ionicons name="globe-outline" size={18} color={primaryIconColor} />
+                                    <MaterialIcons name="public" size={18} color={primaryIconColor} />
                                 </View>
                                 <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1" numberOfLines={1}>
                                     {t("settings.select_language_title")}
@@ -263,7 +263,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                                 accessibilityRole="button"
                                 className="w-8 h-8 rounded-lg items-center justify-center"
                             >
-                                <Ionicons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
+                                <MaterialIcons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
                             </TouchableOpacity>
                         </View>
 
@@ -318,8 +318,8 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                                                 </Text>
                                             </View>
                                         </View>
-                                        <Ionicons
-                                            name={isSelected ? "checkmark-circle" : "ellipse-outline"}
+                                        <MaterialIcons
+                                            name={isSelected ? "check-circle" : "radio-button-unchecked"}
                                             size={22}
                                             color={isSelected ? primaryIconColor : isDark ? "#655C74" : "#B4ACBE"}
                                         />
@@ -361,7 +361,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                         <View className="px-5 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700 flex-row items-center justify-between gap-2">
                             <View className="flex-row items-center gap-2.5 flex-1">
                                 <View className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                    <Ionicons name="help-buoy-outline" size={18} color={primaryIconColor} />
+                                    <MaterialIcons name="support" size={18} color={primaryIconColor} />
                                 </View>
                                 <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1" numberOfLines={1}>
                                     {t("settings.help_center")}
@@ -375,7 +375,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                                 accessibilityLabel={t("settings.a11y_close_help")}
                                 className="w-8 h-8 rounded-lg items-center justify-center"
                             >
-                                <Ionicons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
+                                <MaterialIcons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
                             </TouchableOpacity>
                         </View>
 
@@ -403,7 +403,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                                                 }`}
                                             >
                                                 <View className="w-9 h-9 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                                    <Ionicons name={guide.icon} size={18} color={primaryIconColor} />
+                                                    <MaterialIcons name={guide.icon} size={18} color={primaryIconColor} />
                                                 </View>
                                                 <View className="flex-1 pr-2">
                                                     <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">
@@ -413,7 +413,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                                                         {guide.subtitle}
                                                     </Text>
                                                 </View>
-                                                <Ionicons name="chevron-forward" size={18} color="#B4ACBE" />
+                                                <MaterialIcons name="chevron-right" size={18} color="#B4ACBE" />
                                             </TouchableOpacity>
                                         ))}
                                     </View>
@@ -439,7 +439,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                                                 }`}
                                             >
                                                 <View className="w-9 h-9 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                                    <Ionicons name={guide.icon} size={18} color={primaryIconColor} />
+                                                    <MaterialIcons name={guide.icon} size={18} color={primaryIconColor} />
                                                 </View>
                                                 <View className="flex-1 pr-2">
                                                     <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">
@@ -449,7 +449,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                                                         {guide.subtitle}
                                                     </Text>
                                                 </View>
-                                                <Ionicons name="chevron-forward" size={18} color="#B4ACBE" />
+                                                <MaterialIcons name="chevron-right" size={18} color="#B4ACBE" />
                                             </TouchableOpacity>
                                         ))}
                                     </View>

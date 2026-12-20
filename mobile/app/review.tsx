@@ -14,7 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { fsrs, Rating, State, Card as FSRSCard } from "ts-fsrs";
 import { Card, QnaPayload, ClozePayload, ImageOcclusionPayload } from "../types";
 import { getDeckQueueLocal } from "../db/helpers/queue";
@@ -25,6 +25,7 @@ import { FsrsGuideModal } from "../components/FsrsGuideModal";
 import { CustomStudyModals } from "../components/CustomStudyModals";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { palette } from "../constants/theme";
 import { useSync } from "../hooks/useSync";
 
 const f = fsrs();
@@ -53,6 +54,17 @@ export default function ReviewScreen() {
   const { triggerAutoSync } = useSync();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
+  const mode = isDark ? "dark" : "light";
+  const canvasBg = palette.canvas[mode];
+  const controlFill = palette.control.fill[mode];
+  const controlFillRaise = palette.control.fillRaise[mode];
+  const controlShadow = palette.control.shadow[mode];
+  const controlRadius = palette.control.radius;
+  const primaryText = palette.text.primary[mode];
+  const secondaryText = palette.text.secondary[mode];
+  const accent = palette.accent[mode];
+  const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
+  const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
 
   const [cards, setCards] = useState<Card[]>([]);
   const [initialTotalCards, setInitialTotalCards] = useState<number>(0);
@@ -288,10 +300,10 @@ export default function ReviewScreen() {
         if (!repeatResult) return [];
         const now = new Date();
         return [
-            { label: t("stats.answer_again"), value: Rating.Again, color: "bg-rose-500", interval: formatInterval(repeatResult[Rating.Again].card.due, now) },
-            { label: t("stats.answer_hard"), value: Rating.Hard, color: "bg-amber-500", interval: formatInterval(repeatResult[Rating.Hard].card.due, now) },
-            { label: t("stats.answer_good"), value: Rating.Good, color: "bg-grade-good dark:bg-grade-good-dark", interval: formatInterval(repeatResult[Rating.Good].card.due, now) },
-            { label: t("stats.answer_easy"), value: Rating.Easy, color: "bg-primary-600", interval: formatInterval(repeatResult[Rating.Easy].card.due, now) }
+            { label: t("stats.answer_again"), value: Rating.Again, interval: formatInterval(repeatResult[Rating.Again].card.due, now) },
+            { label: t("stats.answer_hard"), value: Rating.Hard, interval: formatInterval(repeatResult[Rating.Hard].card.due, now) },
+            { label: t("stats.answer_good"), value: Rating.Good, interval: formatInterval(repeatResult[Rating.Good].card.due, now) },
+            { label: t("stats.answer_easy"), value: Rating.Easy, interval: formatInterval(repeatResult[Rating.Easy].card.due, now) }
         ];
     }, [repeatResult, t]);
 
@@ -303,29 +315,21 @@ export default function ReviewScreen() {
         if (initialTotalCards <= 0) return 0;
         return Math.min(1, Math.max(0, uniqueCardsSeen / initialTotalCards));
     }, [uniqueCardsSeen, initialTotalCards]);
-
-  const sheetShadow = {
-        shadowColor: "#000",
-        shadowOpacity: isDark ? 0.5 : 0.16,
-        shadowRadius: 32,
-        shadowOffset: { width: 0, height: 12 },
-        elevation: 16
-    };
-
   return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: isCompleted ? (deckTitle || t("review.completed_title")) : (deckTitle || t("review.title")),
                     headerShadowVisible: false,
                     headerBackTitle: "",
                     headerStyle: {
-                        backgroundColor: isDark ? "#0B0A0C" : "#F8F0FB"
+                        backgroundColor: canvasBg
                     },
+                    headerTintColor: primaryText,
                     headerTitleStyle: {
-                        fontSize: 20,
+                        fontSize: 17,
                         fontWeight: "700",
-                        color: isDark ? "#DCD3E4" : "#544A5E"
+                        color: primaryText
                     },
                     headerRight: isCompleted
                         ? () => null
@@ -337,38 +341,45 @@ export default function ReviewScreen() {
                                 accessibilityLabel={t("review.card_options")}
                                 className="w-12 h-12 -mr-2 items-center justify-center"
                             >
-                                <Ionicons name="ellipsis-vertical" size={22} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                                <MaterialIcons name="more-vert" size={22} color={primaryText} />
                             </TouchableOpacity>
                         )
                 }}
             />
 
             {loading ? (
-                <View className="flex-1 justify-center items-center bg-gray-50 dark:bg-gray-950">
-                    <ActivityIndicator size="large" color="#5F4F73" />
+                <View className="flex-1 justify-center items-center">
+                    <ActivityIndicator size="large" color={highlightColor} />
                 </View>
             ) : isCompleted ? (
                 <View key="deck-completed-view" className="flex-1 justify-center px-6">
-                    <View className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-6">
-                        <Text className="text-xl font-bold text-gray-700 dark:text-gray-200">
+                    <View
+                        style={{
+                            backgroundColor: controlFill,
+                            borderRadius: controlRadius,
+                            ...controlShadow.card
+                        }}
+                        className="p-6"
+                    >
+                        <Text style={{ color: primaryText }} className="text-lg font-bold">
                             {t("review.completed_title")}
                         </Text>
-                        <Text className="text-base text-gray-600 dark:text-gray-400 mt-2">
+                        <Text style={{ color: secondaryText }} className="text-base mt-2">
                             {deckTitle
                                 ? t("review.completed_msg_named").replace("{deck}", deckTitle)
                                 : t("review.completed_msg_default")}
                         </Text>
 
-                        <View className="mt-6">
+                        <View className="mt-6 gap-4">
                             <View className="flex-row items-center justify-between">
-                                <Text className="text-base text-gray-500 dark:text-gray-400">{t("review.cards_reviewed")}</Text>
-                                <Text className="text-base font-bold text-gray-700 dark:text-gray-200">
+                                <Text style={{ color: secondaryText }} className="text-sm">{t("review.cards_reviewed")}</Text>
+                                <Text style={{ color: primaryText }} className="text-sm font-medium">
                                     {uniqueCardsSeen}
                                 </Text>
                             </View>
-                            <View className="mt-4 flex-row items-center justify-between">
-                                <Text className="text-base text-gray-500 dark:text-gray-400">{t("review.queued_today")}</Text>
-                                <Text className="text-base font-bold text-gray-700 dark:text-gray-200">
+                            <View className="flex-row items-center justify-between">
+                                <Text style={{ color: secondaryText }} className="text-sm">{t("review.queued_today")}</Text>
+                                <Text style={{ color: primaryText }} className="text-sm font-medium">
                                     {initialTotalCards}
                                 </Text>
                             </View>
@@ -377,28 +388,37 @@ export default function ReviewScreen() {
                         <TouchableOpacity
                             activeOpacity={0.85}
                             onPress={() => router.replace("/")}
-                            className="bg-primary-800 active:bg-primary-900 px-6 py-4 rounded-xl mt-8 items-center"
+                            style={{ backgroundColor: highlightColor, borderRadius: controlRadius }}
+                            className="px-6 py-4 mt-8 items-center"
                         >
-                            <Text className="text-white font-bold text-base">{t("review.back_to_decks")}</Text>
+                            <Text style={{ color: highlightInk }} className="font-medium text-sm">{t("review.back_to_decks")}</Text>
                         </TouchableOpacity>
 
                         {deckId && deckId !== "custom_study_deck" && (
-                            <View className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
-                                <Text className="text-xs text-gray-500 dark:text-gray-400 text-center mb-2.5">
+                            <View
+                                className="mt-4 pt-4"
+                                style={{ borderTopWidth: 1, borderTopColor: palette.border[mode] }}
+                            >
+                                <Text style={{ color: secondaryText }} className="text-xs text-center mb-2.5">
                                     {t("review.custom_study_hint")}
                                 </Text>
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={() => setIsCustomStudyVisible(true)}
                                     accessibilityRole="button"
-                                    className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800 px-5 py-3.5 rounded-xl flex-row items-center justify-center gap-2"
+                                    style={{
+                                        backgroundColor: controlFillRaise,
+                                        borderRadius: controlRadius,
+                                        ...controlShadow.chip
+                                    }}
+                                    className="px-5 py-3.5 flex-row items-center justify-center gap-2"
                                 >
-                                    <Ionicons
-                                        name="sparkles-outline"
+                                    <MaterialIcons
+                                        name="auto-awesome"
                                         size={17}
-                                        color={isDark ? "#B7A8C6" : "#5F4F73"}
+                                        color={highlightColor}
                                     />
-                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-sm">
+                                    <Text style={{ color: primaryText }} className="font-medium text-sm">
                                         {t("review.custom_study_cta")}
                                     </Text>
                                 </TouchableOpacity>
@@ -408,39 +428,49 @@ export default function ReviewScreen() {
                 </View>
             ) : currentCard ? (
                 <View key="deck-study-view" className="flex-1 min-h-0">
-                    <View className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-                        <View className="px-6 py-4 flex-row items-center justify-between gap-2">
-                            <Text className="text-base font-bold text-gray-600 dark:text-gray-300">
-                                {t("review.card_progress")
-                                    .replace("{current}", String(Math.min(uniqueCardsSeen, initialTotalCards || 1)))
-                                    .replace("{total}", String(initialTotalCards || 1))}
+                    <View className="px-6 pt-3 pb-2 flex-row items-center justify-between gap-3">
+                        <Text style={{ color: primaryText }} className="text-sm font-medium flex-1" numberOfLines={1}>
+                            {t("review.card_progress")
+                                .replace("{current}", String(Math.min(uniqueCardsSeen, initialTotalCards || 1)))
+                                .replace("{total}", String(initialTotalCards || 1))}
+                        </Text>
+                        <TouchableOpacity
+                            activeOpacity={0.75}
+                            onPress={() => setIsFsrsGuideVisible(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("review.a11y_fsrs_guide")}
+                            hitSlop={{ top: 8, bottom: 8, left: 10, right: 10 }}
+                            style={{
+                                backgroundColor: controlFill,
+                                borderRadius: controlRadius,
+                                flexShrink: 0
+                            }}
+                            className="flex-row items-center gap-1.5 px-3 min-h-[32px] justify-center"
+                        >
+                            <MaterialIcons name="help-outline" size={16} color={secondaryText} />
+                            <Text style={{ color: accent }} className="text-xs font-medium" numberOfLines={1}>
+                                {t("review.fsrs_guide_btn")}
                             </Text>
-                            <TouchableOpacity
-                                activeOpacity={0.75}
-                                onPress={() => setIsFsrsGuideVisible(true)}
-                                accessibilityRole="button"
-                                accessibilityLabel={t("review.a11y_fsrs_guide")}
-                                className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900"
-                            >
-                                <Ionicons name="help-circle-outline" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                                <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
-                                    {t("review.fsrs_guide_btn")}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-                        <View className="h-[3px] w-full bg-gray-100 dark:bg-gray-800">
-                            <View
-                                className="h-full bg-primary-600 dark:bg-primary-500"
-                                style={{ width: `${sessionProgress * 100}%` }}
-                            />
-                        </View>
+                        </TouchableOpacity>
+                    </View>
+                    <View style={{ height: 3, backgroundColor: palette.surfaceSubtle[mode] }} className="w-full">
+                        <View
+                            style={{ height: 3, width: `${sessionProgress * 100}%`, backgroundColor: highlightColor }}
+                        />
                     </View>
 
                     <View className="flex-1 min-h-0 px-6 pt-5 pb-6">
                         {isLeech && (
-                            <View className="mb-4 shrink-0 px-4 py-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 flex-row items-center gap-2.5">
-                                <Ionicons name="warning" size={16} color={isDark ? "#fbbf24" : "#b45309"} />
-                                <Text className="text-sm font-bold text-amber-900 dark:text-amber-200 flex-1">
+                            <View
+                                className="mb-4 shrink-0 px-4 py-3 flex-row items-center gap-2.5"
+                                style={{
+                                    backgroundColor: controlFillRaise,
+                                    borderRadius: controlRadius,
+                                    ...controlShadow.chip
+                                }}
+                            >
+                                <MaterialIcons name="warning" size={16} color={palette.warning[mode]} />
+                                <Text style={{ color: primaryText }} className="text-sm font-medium flex-1">
                                     {t("review.leech_warning")}
                                 </Text>
                             </View>
@@ -451,15 +481,20 @@ export default function ReviewScreen() {
                         </View>
 
                         {!showAnswer && (
-                            <View className="items-center mt-5 mb-1 shrink-0">
+                            <View className="mt-5 mb-1 shrink-0">
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={() => setShowAnswer(true)}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("review.show_answer")}
-                                    className="bg-white dark:bg-gray-900 border-2 border-primary-800 dark:border-primary-400 px-10 py-3.5 rounded-full items-center justify-center"
+                                    style={{
+                                        backgroundColor: highlightColor,
+                                        borderRadius: controlRadius,
+                                        ...controlShadow.chip
+                                    }}
+                                    className="py-4 items-center justify-center"
                                 >
-                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-lg">
+                                    <Text style={{ color: highlightInk }} className="font-bold text-lg">
                                         {t("review.show_answer")}
                                     </Text>
                                 </TouchableOpacity>
@@ -468,25 +503,47 @@ export default function ReviewScreen() {
                     </View>
 
                     {showAnswer && (
-                        <View className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-4 pt-4 pb-6">
+                        <View
+                            className="px-4 pt-4 pb-6"
+                            style={{ borderTopWidth: 1, borderTopColor: palette.border[mode] }}
+                        >
                             <View className="flex-row gap-2">
-                                {currentRatings.map((r) => (
-                                    <TouchableOpacity
-                                        key={r.value}
-                                        activeOpacity={0.85}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={t("review.next_in").replace("{label}", r.label).replace("{interval}", r.interval)}
-                                        onPress={() => handleRatingPress(r.value)}
-                                        className={`flex-1 px-1 py-3.5 rounded-xl items-center justify-center ${r.color}`}
-                                    >
-                                        <Text className={`${r.text} font-bold text-base`}>
-                                            {r.label}
-                                        </Text>
-                                        <Text className={`${r.text} font-medium text-xs mt-0.5`}>
-                                            {r.interval}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
+                                {currentRatings.map((r) => {
+                                    // Grade fills stay on the dark values in both themes: they
+                                    // sit on the canvas, and #151A16 reads at 6.6:1 or better
+                                    // on every one of them.
+                                    const fill =
+                                        r.value === Rating.Again
+                                            ? palette.danger.dark
+                                            : r.value === Rating.Hard
+                                            ? palette.warning.dark
+                                            : r.value === Rating.Good
+                                            ? palette.primary.dark
+                                            : palette.accent.dark;
+                                    const ink = palette.primary.inkDark;
+
+                                    return (
+                                        <TouchableOpacity
+                                            key={r.value}
+                                            activeOpacity={0.85}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={t("review.next_in").replace("{label}", r.label).replace("{interval}", r.interval)}
+                                            onPress={() => handleRatingPress(r.value)}
+                                            style={{
+                                                backgroundColor: fill,
+                                                borderRadius: controlRadius
+                                            }}
+                                            className="flex-1 px-1 py-3.5 items-center justify-center"
+                                        >
+                                            <Text style={{ color: ink }} className="font-medium text-sm">
+                                                {r.label}
+                                            </Text>
+                                            <Text style={{ color: ink }} className="text-xs mt-0.5">
+                                                {r.interval}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
                             </View>
                         </View>
                     )}
@@ -503,8 +560,12 @@ export default function ReviewScreen() {
                             className="flex-1 bg-black/50 justify-start items-end pt-16 pr-4"
                         >
                             <View
-                                className="bg-white dark:bg-gray-900 rounded-xl p-2 w-52 border border-gray-200 dark:border-gray-700"
-                                style={sheetShadow}
+                                style={{
+                                    backgroundColor: controlFill,
+                                    borderRadius: controlRadius,
+                                    ...controlShadow.card
+                                }}
+                                className="p-2 w-56"
                             >
                                 <Pressable
                                     onPress={() => {
@@ -514,23 +575,35 @@ export default function ReviewScreen() {
                                             params: { deckId, cardId: currentCard.id }
                                         });
                                     }}
-                                    className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
+                                    style={({ pressed }) => [
+                                        {
+                                            backgroundColor: pressed ? controlFillRaise : "transparent",
+                                            borderRadius: controlRadius
+                                        }
+                                    ]}
+                                    className="flex-row items-center gap-3 px-3 py-3.5"
                                 >
-                                    <Ionicons name="pencil" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">{t("review.edit_card")}</Text>
+                                    <MaterialIcons name="edit" size={18} color={highlightColor} />
+                                    <Text style={{ color: primaryText }} className="font-medium text-base">{t("review.edit_card")}</Text>
                                 </Pressable>
 
-                                <View className="h-[1px] bg-gray-200 dark:bg-gray-700 my-1" />
+                                <View style={{ height: 1, backgroundColor: palette.border[mode] }} className="my-1" />
 
                                 <Pressable
                                     onPress={() => {
                                         setIsMenuVisible(false);
                                         setIsCardInfoVisible(true);
                                     }}
-                                    className="flex-row items-center gap-3 px-3 py-3.5 rounded-lg active:bg-gray-100 dark:active:bg-gray-800"
+                                    style={({ pressed }) => [
+                                        {
+                                            backgroundColor: pressed ? controlFillRaise : "transparent",
+                                            borderRadius: controlRadius
+                                        }
+                                    ]}
+                                    className="flex-row items-center gap-3 px-3 py-3.5"
                                 >
-                                    <Ionicons name="stats-chart" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-base">{t("review.show_stats")}</Text>
+                                    <MaterialIcons name="bar-chart" size={18} color={highlightColor} />
+                                    <Text style={{ color: primaryText }} className="font-medium text-base">{t("review.show_stats")}</Text>
                                 </Pressable>
                             </View>
                         </TouchableOpacity>
