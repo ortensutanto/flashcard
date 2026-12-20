@@ -23,6 +23,7 @@ import {
     getPreviewNewCardsForCustomStudyLocal
 } from "../db/helpers/custom-study";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { controlTokens } from "../constants/theme";
 
 export type CustomOptionType =
     | "increase_new"
@@ -58,7 +59,7 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
     const router = useRouter();
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
-    const isDark = colorScheme === "dark";
+    const tokens = controlTokens(colorScheme === "dark");
 
     const filterOptions: { label: string; value: CustomStudyFilterMode }[] = [
         { label: t("deck_options.filter_new"), value: "new" },
@@ -296,21 +297,37 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                     />
                     <View
                         accessibilityViewIsModal
-                        className="bg-white dark:bg-gray-900 rounded-2xl p-5 w-full max-w-md border border-gray-200 dark:border-gray-700 shadow-xl max-h-[88%]"
+                        style={{
+                            width: "100%",
+                            maxWidth: 420,
+                            maxHeight: "88%",
+                            backgroundColor: tokens.controlFill,
+                            borderRadius: tokens.controlRadius,
+                            ...tokens.controlShadow.card
+                        }}
+                        className="p-5"
                     >
-                        <View className="flex-row justify-between items-start mb-3.5 border-b border-gray-200 dark:border-gray-700 pb-3">
+                        <View className="flex-row justify-between items-start pb-3">
                             <View className="flex-1 pr-2">
-                                <Text className="text-gray-900 dark:text-white text-xl font-bold">
+                                <Text style={{ color: tokens.title }} className="text-lg font-bold">
                                     {t("deck_options.custom_options_title")}
                                 </Text>
-                                <Text className="text-gray-500 dark:text-gray-400 text-xs mt-1 leading-4">
+                                <Text style={{ color: tokens.secondaryText }} className="text-xs mt-1">
                                     {t("deck_options.custom_options_subtitle")}
                                 </Text>
                             </View>
-                            <TouchableOpacity onPress={onClose} className="p-1">
-                                <MaterialIcons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
+                            <TouchableOpacity
+                                onPress={onClose}
+                                activeOpacity={0.6}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("deck_options.cancel")}
+                                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8, marginTop: -8 }}
+                            >
+                                <MaterialIcons name="close" size={22} color={tokens.primaryText} />
                             </TouchableOpacity>
                         </View>
+
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} className="mb-3" />
 
                         <ScrollView showsVerticalScrollIndicator={false}>
                             {([
@@ -367,57 +384,32 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                     key={opt.key}
                                     activeOpacity={0.8}
                                     onPress={() => handleSelectOption(opt.key)}
-                                    className={`p-3.5 rounded-2xl mb-2.5 flex-row items-start border ${
-                                        opt.isPrimary
-                                            ? "bg-primary-50 dark:bg-primary-950/60 border-primary-300 dark:border-primary-800"
-                                            : "bg-gray-50 dark:bg-gray-800/80 border-gray-200 dark:border-gray-700"
-                                    }`}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={opt.title}
+                                    style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                    className="p-3.5 mb-2.5 flex-row items-start"
                                 >
-                                    <View
-                                        className={`w-9 h-9 rounded-xl items-center justify-center mr-3 mt-0.5 border ${
-                                            opt.isPrimary
-                                                ? "bg-primary-800 dark:bg-primary-600 border-primary-800 dark:border-primary-500"
-                                                : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                        }`}
-                                    >
-                                        <MaterialIcons
-                                            name={opt.icon}
-                                            size={18}
-                                            color={opt.isPrimary ? "#ffffff" : isDark ? "#B7A8C6" : "#5F4F73"}
-                                        />
-                                    </View>
+                                    <MaterialIcons
+                                        name={opt.icon}
+                                        size={20}
+                                        color={tokens.secondaryText}
+                                        style={{ marginRight: 12, marginTop: 1 }}
+                                    />
                                     <View className="flex-1">
                                         <View className="flex-row items-center justify-between flex-wrap gap-1">
-                                            <Text
-                                                className={`font-bold text-sm flex-1 pr-1 ${
-                                                    opt.isPrimary
-                                                        ? "text-primary-900 dark:text-primary-200"
-                                                        : "text-gray-900 dark:text-white"
-                                                }`}
-                                            >
+                                            <Text style={{ color: tokens.primaryText }} className="font-medium text-sm flex-1 pr-1">
                                                 {opt.title}
                                             </Text>
-                                            <View
-                                                className={`px-2 py-0.5 rounded-full ${
-                                                    opt.reschedules
-                                                        ? "bg-primary-100/80 dark:bg-primary-900/60"
-                                                        : "bg-amber-100/80 dark:bg-amber-900/50"
-                                                }`}
+                                            <Text
+                                                style={{ color: opt.reschedules ? tokens.highlight : tokens.warning }}
+                                                className="text-xs font-medium"
                                             >
-                                                <Text
-                                                    className={`text-[10px] font-bold ${
-                                                        opt.reschedules
-                                                            ? "text-primary-800 dark:text-primary-300"
-                                                            : "text-amber-800 dark:text-amber-300"
-                                                    }`}
-                                                >
-                                                    {opt.reschedules
-                                                        ? t("deck_options.badge_reschedule")
-                                                        : t("deck_options.badge_no_reschedule")}
-                                                </Text>
-                                            </View>
+                                                {opt.reschedules
+                                                    ? t("deck_options.badge_reschedule")
+                                                    : t("deck_options.badge_no_reschedule")}
+                                            </Text>
                                         </View>
-                                        <Text className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-4">
+                                        <Text style={{ color: tokens.secondaryText }} className="text-xs mt-1">
                                             {opt.desc}
                                         </Text>
                                     </View>
@@ -443,40 +435,67 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                     />
                     <View
                         accessibilityViewIsModal
-                        className="bg-white dark:bg-gray-900 rounded-2xl p-6 w-full max-w-sm border border-gray-200 dark:border-gray-700 shadow-xl"
+                        style={{
+                            width: "100%",
+                            maxWidth: 380,
+                            backgroundColor: tokens.controlFill,
+                            borderRadius: tokens.controlRadius,
+                            ...tokens.controlShadow.card
+                        }}
+                        className="p-6"
                     >
-                        <View className="flex-row justify-between items-center mb-3 border-b border-gray-200 dark:border-gray-700 pb-3">
-                            <Text className="text-gray-900 dark:text-white text-lg font-bold flex-1 pr-2">
+                        <View className="flex-row justify-between items-center pb-3">
+                            <Text style={{ color: tokens.title }} className="text-lg font-bold flex-1 pr-2">
                                 {getPromptTitle()}
                             </Text>
-                            <TouchableOpacity onPress={() => setActivePromptOption(null)} className="p-1">
-                                <MaterialIcons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
+                            <TouchableOpacity
+                                onPress={() => setActivePromptOption(null)}
+                                activeOpacity={0.6}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("deck_options.cancel")}
+                                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8, marginTop: -8 }}
+                            >
+                                <MaterialIcons name="close" size={22} color={tokens.primaryText} />
                             </TouchableOpacity>
                         </View>
 
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} className="mb-3" />
+
                         {getPromptDescription() ? (
-                            <Text className="text-gray-500 dark:text-gray-400 text-xs mb-4 leading-4">
+                            <Text style={{ color: tokens.secondaryText }} className="text-xs mb-4">
                                 {getPromptDescription()}
                             </Text>
                         ) : null}
 
-                        <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">
+                        <Text style={{ color: tokens.secondaryText }} className="text-xs font-medium mb-2">
                             {getPromptInputLabel()}
                         </Text>
                         <TextInput
-                            className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-base font-bold text-gray-900 dark:text-white mb-5"
+                            style={{
+                                backgroundColor: tokens.controlFillRaise,
+                                borderRadius: tokens.controlRadius,
+                                color: tokens.primaryText
+                            }}
+                            className="px-4 py-3 text-base font-medium mb-5"
                             keyboardType="numeric"
                             value={promptInputValue}
                             onChangeText={setPromptInputValue}
                             autoFocus
+                            selectionColor={tokens.highlight}
+                            placeholderTextColor={tokens.mutedText}
                         />
 
                         <TouchableOpacity
                             onPress={handleExecutePromptOption}
-                            className="bg-primary-800 py-3.5 rounded-2xl items-center justify-center"
+                            style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                            className="py-3.5 items-center justify-center"
                             activeOpacity={0.85}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("deck_options.start")}
                         >
-                            <Text className="text-white font-bold text-base">{t("deck_options.start")}</Text>
+                            <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
+                                {t("deck_options.start")}
+                            </Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -503,53 +522,82 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                     />
                     <View
                         accessibilityViewIsModal={!isFilterModalVisible}
-                        className="bg-white dark:bg-gray-900 rounded-2xl p-6 w-full max-w-sm border border-gray-200 dark:border-gray-700 shadow-xl"
-                        style={{ height: 440 }}
+                        style={{
+                            width: "100%",
+                            maxWidth: 380,
+                            height: 440,
+                            backgroundColor: tokens.controlFill,
+                            borderRadius: tokens.controlRadius,
+                            ...tokens.controlShadow.card
+                        }}
+                        className="p-6"
                     >
-                        <View className="flex-row justify-between items-center mb-4 border-b border-gray-200 dark:border-gray-700 pb-3">
-                            <Text className="text-gray-900 dark:text-white text-lg font-bold flex-1 pr-2">
+                        <View className="flex-row justify-between items-center pb-3">
+                            <Text style={{ color: tokens.title }} className="text-lg font-bold flex-1 pr-2">
                                 {customStep === 1 ? t("deck_options.select_how_many") : t("deck_options.select_tags")}
                             </Text>
-                            <TouchableOpacity onPress={closeCustomStudyModal} className="p-1">
-                                <MaterialIcons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
+                            <TouchableOpacity
+                                onPress={closeCustomStudyModal}
+                                activeOpacity={0.6}
+                                accessibilityRole="button"
+                                accessibilityLabel={t("deck_options.cancel")}
+                                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8, marginTop: -8 }}
+                            >
+                                <MaterialIcons name="close" size={22} color={tokens.primaryText} />
                             </TouchableOpacity>
                         </View>
+
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} className="mb-4" />
 
                         {customStep === 1 ? (
                             <View className="flex-1 justify-between">
                                 <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">
+                                    <Text style={{ color: tokens.secondaryText }} className="text-xs font-medium mb-2">
                                         {t("deck_options.max_cards_count")}
                                     </Text>
                                     <TextInput
-                                        className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-base font-bold text-gray-900 dark:text-white mb-4"
+                                        style={{
+                                            backgroundColor: tokens.controlFillRaise,
+                                            borderRadius: tokens.controlRadius,
+                                            color: tokens.primaryText
+                                        }}
+                                        className="px-4 py-3 text-base font-medium mb-4"
                                         keyboardType="numeric"
                                         value={customCardCountInput}
                                         onChangeText={setCustomCardCountInput}
                                         placeholder={t("deck_options.card_limit_ph")}
-                                        placeholderTextColor="#9A90A8"
+                                        placeholderTextColor={tokens.mutedText}
+                                        selectionColor={tokens.highlight}
                                     />
 
-                                    <Text className="text-gray-700 dark:text-gray-300 text-xs font-bold uppercase mb-2">
+                                    <Text style={{ color: tokens.secondaryText }} className="text-xs font-medium mb-2">
                                         {t("deck_options.filter_mode")}
                                     </Text>
                                     <TouchableOpacity
                                         onPress={() => setIsFilterModalVisible(true)}
-                                        className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 flex-row justify-between items-center mb-4"
+                                        accessibilityRole="button"
+                                        accessibilityLabel={selectedFilterLabel}
+                                        style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                        className="px-4 py-3 flex-row justify-between items-center mb-4"
                                     >
-                                        <Text className="text-sm font-bold text-gray-900 dark:text-white flex-1 pr-2">
+                                        <Text style={{ color: tokens.primaryText }} className="text-sm font-medium flex-1 pr-2">
                                             {selectedFilterLabel}
                                         </Text>
-                                        <MaterialIcons name="expand-more" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                                        <MaterialIcons name="expand-more" size={20} color={tokens.secondaryText} />
                                     </TouchableOpacity>
                                 </ScrollView>
 
                                 <TouchableOpacity
                                     onPress={handleNextStep1}
-                                    className="bg-primary-800 py-3.5 rounded-2xl items-center justify-center mt-2"
+                                    style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                                    className="py-3.5 items-center justify-center mt-2"
                                     activeOpacity={0.85}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("deck_options.next")}
                                 >
-                                    <Text className="text-white font-bold text-base">{t("deck_options.next")}</Text>
+                                    <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
+                                        {t("deck_options.next")}
+                                    </Text>
                                 </TouchableOpacity>
                             </View>
                         ) : (
@@ -561,25 +609,25 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                             <TouchableOpacity
                                                 key={tag}
                                                 onPress={() => handleToggleCustomTag(tag)}
-                                                className={`p-3.5 rounded-xl mb-2 flex-row justify-between items-center border ${
-                                                    isChecked
-                                                        ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
-                                                        : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"
-                                                }`}
+                                                accessibilityRole="button"
+                                                accessibilityState={{ selected: isChecked }}
+                                                accessibilityLabel={tag}
+                                                style={{
+                                                    backgroundColor: isChecked ? tokens.controlFillSelected : tokens.controlFillRaise,
+                                                    borderRadius: tokens.controlRadius
+                                                }}
+                                                className="p-3.5 mb-2 flex-row justify-between items-center"
                                             >
                                                 <Text
-                                                    className={`text-sm font-bold ${
-                                                        isChecked
-                                                            ? "text-primary-900 dark:text-primary-300"
-                                                            : "text-gray-900 dark:text-white"
-                                                    }`}
+                                                    style={{ color: isChecked ? tokens.title : tokens.primaryText }}
+                                                    className="text-sm font-medium flex-1 pr-3"
                                                 >
                                                     {tag}
                                                 </Text>
                                                 <MaterialIcons
-                                                    name={isChecked ? "check-box" : "crop-square"}
+                                                    name={isChecked ? "check-circle" : "crop-square"}
                                                     size={20}
-                                                    color={isChecked ? (isDark ? "#B7A8C6" : "#5F4F73") : "#B4ACBE"}
+                                                    color={isChecked ? tokens.highlight : tokens.mutedText}
                                                 />
                                             </TouchableOpacity>
                                         );
@@ -591,12 +639,15 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                     disabled={!canStartTagStudy}
                                     accessibilityRole="button"
                                     accessibilityState={{ disabled: !canStartTagStudy }}
-                                    className={`bg-primary-800 py-3.5 rounded-2xl items-center justify-center ${
-                                        !canStartTagStudy ? "opacity-50" : ""
-                                    }`}
+                                    style={{
+                                        backgroundColor: tokens.highlight,
+                                        borderRadius: tokens.controlRadius,
+                                        opacity: canStartTagStudy ? 1 : 0.5
+                                    }}
+                                    className="py-3.5 items-center justify-center"
                                     activeOpacity={0.85}
                                 >
-                                    <Text className="text-white font-bold text-base">
+                                    <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
                                         {t("deck_options.start_custom_study")}
                                     </Text>
                                 </TouchableOpacity>
@@ -616,16 +667,31 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                             />
                             <View
                                 accessibilityViewIsModal
-                                className="bg-white dark:bg-gray-900 rounded-2xl p-6 w-full max-w-sm border border-gray-200 dark:border-gray-700 shadow-xl"
+                                style={{
+                                    width: "100%",
+                                    maxWidth: 380,
+                                    backgroundColor: tokens.controlFill,
+                                    borderRadius: tokens.controlRadius,
+                                    ...tokens.controlShadow.card
+                                }}
+                                className="p-6"
                             >
-                                <View className="flex-row justify-between items-center mb-4 border-b border-gray-200 dark:border-gray-700 pb-3">
-                                    <Text className="text-gray-900 dark:text-white text-lg font-bold flex-1 pr-2">
+                                <View className="flex-row justify-between items-center pb-3">
+                                    <Text style={{ color: tokens.title }} className="text-lg font-bold flex-1 pr-2">
                                         {t("deck_options.select_filter_mode")}
                                     </Text>
-                                    <TouchableOpacity onPress={() => setIsFilterModalVisible(false)} className="p-1">
-                                        <MaterialIcons name="close" size={24} color={isDark ? "#B4ACBE" : "#544A5E"} />
+                                    <TouchableOpacity
+                                        onPress={() => setIsFilterModalVisible(false)}
+                                        activeOpacity={0.6}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={t("deck_options.cancel")}
+                                        style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8, marginTop: -8 }}
+                                    >
+                                        <MaterialIcons name="close" size={22} color={tokens.primaryText} />
                                     </TouchableOpacity>
                                 </View>
+
+                                <View style={{ height: 1, backgroundColor: tokens.hairline }} className="mb-3" />
 
                                 <ScrollView showsVerticalScrollIndicator={false}>
                                     {filterOptions.map((opt) => {
@@ -637,27 +703,23 @@ export const CustomStudyModals: React.FC<CustomStudyModalsProps> = ({
                                                     setCustomFilterMode(opt.value);
                                                     setIsFilterModalVisible(false);
                                                 }}
-                                                className={`p-3.5 rounded-xl mb-2 flex-row justify-between items-center border ${
-                                                    isSelected
-                                                        ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
-                                                        : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"
-                                                }`}
+                                                accessibilityRole="button"
+                                                accessibilityState={{ selected: isSelected }}
+                                                accessibilityLabel={opt.label}
+                                                style={{
+                                                    backgroundColor: isSelected ? tokens.controlFillSelected : tokens.controlFillRaise,
+                                                    borderRadius: tokens.controlRadius
+                                                }}
+                                                className="p-3.5 mb-2 flex-row justify-between items-center"
                                             >
                                                 <Text
-                                                    className={`text-sm font-bold ${
-                                                        isSelected
-                                                            ? "text-primary-900 dark:text-primary-300"
-                                                            : "text-gray-900 dark:text-white"
-                                                    }`}
+                                                    style={{ color: isSelected ? tokens.title : tokens.primaryText }}
+                                                    className="text-sm font-medium flex-1 pr-3"
                                                 >
                                                     {opt.label}
                                                 </Text>
                                                 {isSelected && (
-                                                    <MaterialIcons
-                                                        name="check-circle"
-                                                        size={20}
-                                                        color={isDark ? "#B7A8C6" : "#5F4F73"}
-                                                    />
+                                                    <MaterialIcons name="check-circle" size={20} color={tokens.highlight} />
                                                 )}
                                             </TouchableOpacity>
                                         );

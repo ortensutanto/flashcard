@@ -13,13 +13,26 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { getTopTags, TagWithCount } from "../db/helpers/search";
 import { setPendingBrowseTagFilter } from "../utils/browseTagFilterBus";
+import { controlTokens } from "../constants/theme";
 
 export default function BrowseTagsScreen() {
     const db = useSQLiteContext();
     const router = useRouter();
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
-    const isDark = colorScheme === "dark";
+    const {
+        canvasBg,
+        controlFill,
+        controlFillRaise,
+        controlFillSelected,
+        controlRadius,
+        controlShadow,
+        primaryText,
+        secondaryText,
+        highlight,
+        highlightInk,
+        title
+    } = controlTokens(colorScheme === "dark");
 
     const params = useLocalSearchParams<{ selected?: string; matchAll?: string }>();
 
@@ -56,64 +69,80 @@ export default function BrowseTagsScreen() {
         router.back();
     };
 
+    const segments = [
+        { key: false, label: t("browse.match_any") },
+        { key: true, label: t("browse.match_all") }
+    ];
+
     return (
-        <View className="flex-1 bg-gray-50 dark:bg-gray-950">
+        <View style={{ flex: 1, backgroundColor: canvasBg }}>
             <Stack.Screen
                 options={{
                     title: t("browse.filter_by_tags"),
                     headerShadowVisible: false,
-                    headerStyle: {
-                        backgroundColor: isDark ? "#0B0A0C" : "#F8F0FB"
-                    },
+                    headerStyle: { backgroundColor: canvasBg },
                     headerTitleStyle: {
                         fontSize: 20,
                         fontWeight: "700",
-                        color: isDark ? "#DCD3E4" : "#544A5E"
+                        color: title
                     }
                 }}
             />
 
-            <View className="px-6 pt-6">
-                <View className="flex-row bg-gray-100 dark:bg-gray-800 p-1 rounded-lg border border-gray-200 dark:border-gray-700">
-                    <TouchableOpacity
-                        onPress={() => setMatchAll(false)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: !matchAll }}
-                        className={`flex-1 py-3 rounded-md items-center justify-center ${
-                            !matchAll
-                                ? "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-600"
-                                : "border border-transparent"
-                        }`}
-                    >
-                        <Text className={`text-base font-bold ${!matchAll ? "text-primary-800 dark:text-primary-300" : "text-gray-600 dark:text-gray-400"}`}>
-                            {t("browse.match_any")}
-                        </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        onPress={() => setMatchAll(true)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: matchAll }}
-                        className={`flex-1 py-3 rounded-md items-center justify-center ${
-                            matchAll
-                                ? "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-600"
-                                : "border border-transparent"
-                        }`}
-                    >
-                        <Text className={`text-base font-bold ${matchAll ? "text-primary-800 dark:text-primary-300" : "text-gray-600 dark:text-gray-400"}`}>
-                            {t("browse.match_all")}
-                        </Text>
-                    </TouchableOpacity>
+            <View className="px-6 pt-4">
+                <View
+                    style={{
+                        backgroundColor: controlFill,
+                        borderRadius: controlRadius,
+                        ...controlShadow.chip
+                    }}
+                    className="flex-row p-1"
+                >
+                    {segments.map(({ key, label }) => {
+                        const isActive = matchAll === key;
+                        return (
+                            <TouchableOpacity
+                                key={String(key)}
+                                onPress={() => setMatchAll(key)}
+                                activeOpacity={0.75}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: isActive }}
+                                style={{
+                                    backgroundColor: isActive ? controlFillSelected : "transparent",
+                                    borderRadius: controlRadius
+                                }}
+                                className="flex-1 h-11 items-center justify-center"
+                            >
+                                <Text
+                                    style={{ color: isActive ? title : secondaryText }}
+                                    className="text-sm font-medium"
+                                >
+                                    {label}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
                 </View>
             </View>
 
-            <ScrollView className="flex-1 px-6 pt-4" contentContainerStyle={{ paddingBottom: 24 }}>
-
+            <ScrollView
+                className="flex-1 px-6 pt-5"
+                contentContainerStyle={{ paddingBottom: 24 }}
+                showsVerticalScrollIndicator={false}
+            >
                 {loading ? (
-                    <ActivityIndicator className="mt-8" color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                    <ActivityIndicator className="mt-8" color={highlight} />
                 ) : tags.length === 0 ? (
-                    <View className="p-6 items-center justify-center bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
-                        <MaterialIcons name="sell" size={28} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                        <Text className="text-gray-700 dark:text-gray-200 text-sm text-center mt-2.5 leading-5">
+                    <View
+                        style={{
+                            backgroundColor: controlFillRaise,
+                            borderRadius: controlRadius,
+                            ...controlShadow.chip
+                        }}
+                        className="p-4 flex-row items-start gap-3"
+                    >
+                        <MaterialIcons name="sell" size={18} color={highlight} />
+                        <Text style={{ color: secondaryText }} className="text-sm flex-1">
                             {t("browse.no_tags_available")}
                         </Text>
                     </View>
@@ -125,51 +154,65 @@ export default function BrowseTagsScreen() {
                             return (
                                 <TouchableOpacity
                                     key={tag.id}
-                                    activeOpacity={0.7}
+                                    activeOpacity={0.75}
                                     onPress={() => toggleTag(tag.id)}
                                     accessibilityRole="button"
                                     accessibilityState={{ selected: isSelected }}
-                                    className={`px-4 py-4 rounded-xl mb-2 flex-row justify-between items-center border ${
-                                        isSelected
-                                            ? "bg-primary-50 dark:bg-primary-950/50 border-primary-200 dark:border-primary-800"
-                                            : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                    }`}
+                                    style={{
+                                        backgroundColor: isSelected
+                                            ? controlFillSelected
+                                            : controlFill,
+                                        borderRadius: controlRadius,
+                                        ...controlShadow.chip
+                                    }}
+                                    className="mb-2.5 flex-row justify-between items-center px-4 py-4"
                                 >
                                     <Text
-                                        className={`text-xl font-bold ${
-                                            isSelected
-                                                ? "text-primary-900 dark:text-primary-200"
-                                                : "text-gray-700 dark:text-gray-300"
-                                        }`}
+                                        style={{ color: isSelected ? title : primaryText }}
+                                        className="text-base flex-1 pr-3"
                                         numberOfLines={1}
                                     >
                                         {tag.name}
                                     </Text>
-                                    {isSelected && <MaterialIcons name="check-circle" size={22} color="#5F4F73" />}
+                                    {isSelected && (
+                                        <MaterialIcons
+                                            name="check-circle"
+                                            size={20}
+                                            color={highlight}
+                                        />
+                                    )}
                                 </TouchableOpacity>
                             );
                         })
                 )}
             </ScrollView>
 
-            <View className="px-6 pt-4 pb-8 bg-gray-50 dark:bg-gray-950 border-t border-gray-200 dark:border-gray-700 flex-row gap-3">
+            <View className="px-6 pt-4 pb-8 flex-row gap-2.5">
                 <TouchableOpacity
                     onPress={() => setSelected([])}
                     accessibilityRole="button"
-                    className="flex-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 py-4 rounded-xl items-center"
-                    activeOpacity={0.85}
+                    activeOpacity={0.75}
+                    style={{
+                        backgroundColor: controlFillRaise,
+                        borderRadius: controlRadius,
+                        ...controlShadow.chip
+                    }}
+                    className="flex-1 py-3.5 items-center"
                 >
-                    <Text className="text-gray-700 dark:text-gray-300 font-bold text-base">
+                    <Text style={{ color: primaryText }} className="text-sm font-medium">
                         {t("browse.clear_all")}
                     </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     onPress={apply}
                     accessibilityRole="button"
-                    className="flex-1 bg-primary-800 active:bg-primary-900 py-4 rounded-xl items-center"
                     activeOpacity={0.85}
+                    style={{ backgroundColor: highlight, borderRadius: controlRadius }}
+                    className="flex-1 py-3.5 items-center"
                 >
-                    <Text className="text-white font-bold text-base">{t("browse.done")}</Text>
+                    <Text style={{ color: highlightInk }} className="text-sm font-medium">
+                        {t("browse.done")}
+                    </Text>
                 </TouchableOpacity>
             </View>
         </View>

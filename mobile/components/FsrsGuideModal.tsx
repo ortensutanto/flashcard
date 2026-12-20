@@ -10,7 +10,7 @@ import {
 import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
-import { palette } from "../constants/theme";
+import { palette, controlTokens } from "../constants/theme";
 import { LanguageSwitcherHost, LanguageSwitcherPill } from "./LanguageSwitcherPill";
 
 interface FsrsGuideModalProps {
@@ -24,37 +24,39 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
-    const mode = isDark ? "dark" : "light";
-    const primaryIconColor = isDark ? "#B7A8C6" : "#5F4F73";
+    const tokens = controlTokens(isDark);
+    const mode = tokens.mode;
 
     if (!visible) {
         return null;
     }
 
+    // Same four grade fills as the rating strip, so the guide teaches the
+    // buttons the student is about to press.
     const ratingItems = [
         {
             id: "again",
             label: t("stats.answer_again"),
             desc: t("fsrs_guide.rating_again_desc"),
-            badgeClass: "bg-rose-500"
+            fill: palette.danger.dark
         },
         {
             id: "hard",
             label: t("stats.answer_hard"),
             desc: t("fsrs_guide.rating_hard_desc"),
-            badgeClass: "bg-amber-500"
+            fill: palette.warning.dark
         },
         {
             id: "good",
             label: t("stats.answer_good"),
             desc: t("fsrs_guide.rating_good_desc"),
-            badgeClass: "bg-grade-good dark:bg-grade-good-dark"
+            fill: palette.primary.dark
         },
         {
             id: "easy",
             label: t("stats.answer_easy"),
             desc: t("fsrs_guide.rating_easy_desc"),
-            badgeClass: "bg-primary-600"
+            fill: palette.accent.dark
         }
     ];
 
@@ -79,7 +81,12 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
         }
     ];
 
-    const stateItems = [
+    const stateItems: {
+        id: string;
+        label: string;
+        desc: string;
+        colors: { accent: { light: string; dark: string }; num: { light: string; dark: string } };
+    }[] = [
         {
             id: "new",
             label: t("deck_card.new"),
@@ -109,173 +116,194 @@ export const FsrsGuideModal: React.FC<FsrsGuideModalProps> = ({ visible, onClose
             onRequestClose={onClose}
         >
             <LanguageSwitcherHost resetKey={visible}>
-            <View className="flex-1 bg-black/55 justify-center items-center px-5 py-6">
-                <Pressable
-                    className="absolute inset-0"
-                    onPress={onClose}
-                    accessibilityLabel={t("fsrs_guide.a11y_close")}
-                />
+                <View className="flex-1 bg-black/50 justify-center items-center px-5 py-6">
+                    <Pressable
+                        className="absolute inset-0"
+                        onPress={onClose}
+                        accessibilityLabel={t("fsrs_guide.a11y_close")}
+                    />
 
-                <View
-                    accessibilityViewIsModal
-                    className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
-                    style={{
-                        maxHeight: "88%",
-                        shadowColor: "#000",
-                        shadowOpacity: isDark ? 0.55 : 0.2,
-                        shadowRadius: 32,
-                        shadowOffset: { width: 0, height: 14 },
-                        elevation: 20
-                    }}
-                >
                     <View
-                        style={{ zIndex: 40 }}
-                        className="px-5 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700 flex-row items-center justify-between gap-2"
+                        accessibilityViewIsModal
+                        style={{
+                            width: "100%",
+                            maxWidth: 420,
+                            maxHeight: "88%",
+                            backgroundColor: tokens.controlFill,
+                            borderRadius: tokens.controlRadius,
+                            ...tokens.controlShadow.card
+                        }}
                     >
-                        <View className="flex-row items-center gap-2 flex-1">
-                            <View className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                <MaterialIcons name="analytics" size={18} color={primaryIconColor} />
-                            </View>
-                            <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1" numberOfLines={1}>
+                        <View
+                            style={{ zIndex: 40 }}
+                            className="px-5 pt-4 pb-3 flex-row items-center justify-between gap-2"
+                        >
+                            <Text
+                                style={{ color: tokens.title }}
+                                className="text-lg font-bold flex-1"
+                                numberOfLines={1}
+                            >
                                 {t("fsrs_guide.title")}
                             </Text>
+
+                            <View className="flex-row items-center gap-2">
+                                <LanguageSwitcherPill />
+
+                                <TouchableOpacity
+                                    activeOpacity={0.6}
+                                    onPress={onClose}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("fsrs_guide.a11y_close")}
+                                    style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8 }}
+                                >
+                                    <MaterialIcons name="close" size={22} color={tokens.primaryText} />
+                                </TouchableOpacity>
+                            </View>
                         </View>
 
-                        <View className="flex-row items-center gap-2">
-                            <LanguageSwitcherPill />
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} />
 
-                            <TouchableOpacity
-                                activeOpacity={0.75}
-                                onPress={onClose}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={t("fsrs_guide.a11y_close")}
-                                className="w-8 h-8 rounded-lg items-center justify-center"
+                        <ScrollView
+                            showsVerticalScrollIndicator={false}
+                            bounces={false}
+                            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 }}
+                        >
+                            <View
+                                style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                className="p-4 mb-6"
                             >
-                                <MaterialIcons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
+                                <Text style={{ color: tokens.title }} className="text-sm font-bold">
+                                    {t("fsrs_guide.overview_title")}
+                                </Text>
+                                <Text style={{ color: tokens.secondaryText }} className="text-xs mt-1.5">
+                                    {t("fsrs_guide.overview_desc")}
+                                </Text>
+                            </View>
+
+                            <Text style={{ color: tokens.primaryText }} className="text-sm font-bold mb-2.5">
+                                {t("fsrs_guide.ratings_title")}
+                            </Text>
+                            <View className="gap-2 mb-6">
+                                {ratingItems.map((item) => (
+                                    <View
+                                        key={item.id}
+                                        style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                        className="p-3 flex-row items-center gap-3"
+                                    >
+                                        <View
+                                            style={{ backgroundColor: item.fill, borderRadius: tokens.controlRadius, width: 80 }}
+                                            className="py-1.5 px-2 items-center justify-center"
+                                        >
+                                            <Text
+                                                style={{ color: palette.primary.inkDark }}
+                                                className="font-medium text-xs"
+                                                numberOfLines={1}
+                                            >
+                                                {item.label}
+                                            </Text>
+                                        </View>
+                                        <Text style={{ color: tokens.secondaryText }} className="text-xs flex-1">
+                                            {item.desc}
+                                        </Text>
+                                    </View>
+                                ))}
+                            </View>
+
+                            <Text style={{ color: tokens.primaryText }} className="text-sm font-bold mb-1">
+                                {t("fsrs_guide.metrics_title")}
+                            </Text>
+                            <Text style={{ color: tokens.secondaryText }} className="text-xs mb-2.5">
+                                {t("fsrs_guide.metrics_hint")}
+                            </Text>
+                            <View className="gap-2 mb-6">
+                                {metricItems.map((m) => (
+                                    <View
+                                        key={m.id}
+                                        style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                        className="p-3 flex-row items-start gap-3"
+                                    >
+                                        <MaterialIcons
+                                            name={m.icon}
+                                            size={18}
+                                            color={tokens.secondaryText}
+                                            style={{ marginTop: 1 }}
+                                        />
+                                        <View className="flex-1">
+                                            <Text style={{ color: tokens.primaryText }} className="text-xs font-bold">
+                                                {m.title}
+                                            </Text>
+                                            <Text style={{ color: tokens.secondaryText }} className="text-xs mt-0.5">
+                                                {m.desc}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                ))}
+                            </View>
+
+                            <Text style={{ color: tokens.primaryText }} className="text-sm font-bold mb-2.5">
+                                {t("fsrs_guide.states_title")}
+                            </Text>
+                            <View className="gap-2 mb-6">
+                                {stateItems.map((st) => (
+                                    <View
+                                        key={st.id}
+                                        style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                        className="px-3 py-3 flex-row items-start gap-2.5"
+                                    >
+                                        <View
+                                            style={{
+                                                width: 10,
+                                                height: 10,
+                                                borderRadius: 9999,
+                                                marginTop: 4,
+                                                backgroundColor: st.colors.accent[mode]
+                                            }}
+                                        />
+                                        <View className="flex-1">
+                                            <Text style={{ color: st.colors.num[mode] }} className="text-xs font-bold">
+                                                {st.label}
+                                            </Text>
+                                            <Text style={{ color: tokens.secondaryText }} className="text-xs mt-0.5">
+                                                {st.desc}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                ))}
+                            </View>
+
+                            <View
+                                style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                className="p-3.5 flex-row items-start gap-2.5"
+                            >
+                                <MaterialIcons name="warning" size={18} color={tokens.warning} />
+                                <View className="flex-1">
+                                    <Text style={{ color: tokens.primaryText }} className="text-xs font-bold">
+                                        {t("fsrs_guide.leech_title")}
+                                    </Text>
+                                    <Text style={{ color: tokens.secondaryText }} className="text-xs mt-0.5">
+                                        {t("fsrs_guide.leech_desc")}
+                                    </Text>
+                                </View>
+                            </View>
+                        </ScrollView>
+
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} />
+
+                        <View className="px-5 pt-4 pb-5">
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={onClose}
+                                accessibilityRole="button"
+                                style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                                className="py-3.5 items-center justify-center"
+                            >
+                                <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
+                                    {t("fsrs_guide.got_it")}
+                                </Text>
                             </TouchableOpacity>
                         </View>
                     </View>
-
-                    <ScrollView
-                        showsVerticalScrollIndicator={false}
-                        bounces={false}
-                        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 }}
-                    >
-                        <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl p-4 mb-5">
-                            <Text className="text-sm font-bold text-primary-900 dark:text-primary-200">
-                                {t("fsrs_guide.overview_title")}
-                            </Text>
-                            <Text className="text-xs text-primary-900/80 dark:text-primary-200/80 mt-1.5 leading-5">
-                                {t("fsrs_guide.overview_desc")}
-                            </Text>
-                        </View>
-
-                        <Text className="text-sm font-bold text-gray-800 dark:text-gray-100 mb-2.5">
-                            {t("fsrs_guide.ratings_title")}
-                        </Text>
-                        <View className="gap-2 mb-5">
-                            {ratingItems.map((item) => (
-                                <View
-                                    key={item.id}
-                                    className="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-xl p-3 flex-row items-center gap-3"
-                                >
-                                    <View className={`w-20 py-1.5 px-2 rounded-lg items-center justify-center ${item.badgeClass}`}>
-                                        <Text className="text-white font-bold text-xs" numberOfLines={1}>
-                                            {item.label}
-                                        </Text>
-                                    </View>
-                                    <Text className="text-xs text-gray-600 dark:text-gray-300 flex-1 leading-5">
-                                        {item.desc}
-                                    </Text>
-                                </View>
-                            ))}
-                        </View>
-
-                        <Text className="text-sm font-bold text-gray-800 dark:text-gray-100 mb-1">
-                            {t("fsrs_guide.metrics_title")}
-                        </Text>
-                        <Text className="text-xs text-gray-500 dark:text-gray-400 mb-2.5">
-                            {t("fsrs_guide.metrics_hint")}
-                        </Text>
-                        <View className="gap-2 mb-5">
-                            {metricItems.map((m) => (
-                                <View
-                                    key={m.id}
-                                    className="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-xl p-3 flex-row items-start gap-3"
-                                >
-                                    <View className="w-9 h-9 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 items-center justify-center">
-                                        <MaterialIcons name={m.icon} size={18} color={primaryIconColor} />
-                                    </View>
-                                    <View className="flex-1">
-                                        <Text className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                                            {m.title}
-                                        </Text>
-                                        <Text className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 leading-5">
-                                            {m.desc}
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))}
-                        </View>
-
-                        <Text className="text-sm font-bold text-gray-800 dark:text-gray-100 mb-2.5">
-                            {t("fsrs_guide.states_title")}
-                        </Text>
-                        <View className="gap-2 mb-4">
-                            {stateItems.map((st) => (
-                                <View
-                                    key={st.id}
-                                    style={{
-                                        backgroundColor: st.colors.bg[mode],
-                                        borderColor: st.colors.border[mode],
-                                        borderWidth: 1
-                                    }}
-                                    className="flex-row rounded-xl overflow-hidden"
-                                >
-                                    <View style={{ width: 4, backgroundColor: st.colors.accent[mode] }} />
-                                    <View className="flex-1 px-3 py-2.5">
-                                        <Text
-                                            style={{ color: st.colors.num[mode] }}
-                                            className="text-xs font-bold"
-                                        >
-                                            {st.label}
-                                        </Text>
-                                        <Text className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 leading-5">
-                                            {st.desc}
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))}
-                        </View>
-
-                        <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl p-3.5 flex-row items-start gap-2.5">
-                            <MaterialIcons name="warning" size={18} color={isDark ? "#fbbf24" : "#b45309"} />
-                            <View className="flex-1">
-                                <Text className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                                    {t("fsrs_guide.leech_title")}
-                                </Text>
-                                <Text className="text-xs text-amber-900/85 dark:text-amber-200/85 mt-0.5 leading-5">
-                                    {t("fsrs_guide.leech_desc")}
-                                </Text>
-                            </View>
-                        </View>
-                    </ScrollView>
-
-                    <View className="px-5 pt-3 pb-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-                        <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={onClose}
-                            accessibilityRole="button"
-                            className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl items-center justify-center"
-                        >
-                            <Text className="text-white font-bold text-sm">
-                                {t("fsrs_guide.got_it")}
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
                 </View>
-            </View>
             </LanguageSwitcherHost>
         </Modal>
     );

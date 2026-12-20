@@ -114,6 +114,7 @@ export default function HomeScreen() {
     const guideTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const deckCreatedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const homeScrollRef = useRef<ScrollView>(null);
+    const homeScrollYRef = useRef(0);
     const deckTargetRef = useRef<View>(null);
     const addButtonRef = useRef<View>(null);
     const streakCardRef = useRef<View>(null);
@@ -327,6 +328,25 @@ export default function HomeScreen() {
             return () => clearTimeout(timer);
         }
     }, [settingsLoading, loading, settings.hasSeededTutorialDeck, settings.hasSeenTutorial]);
+
+    /**
+     * The tour's first and third stops live inside the scroll view, so each step
+     * has to bring its target into the visible band before the ring measures it.
+     * The other stops are chrome and already on screen.
+     */
+    const handleTutorialStepChange = React.useCallback((index: number) => {
+        if (index !== 0 && index !== 2) return;
+        const target = index === 0 ? deckTargetRef.current : streakCardRef.current;
+        if (!target) {
+            homeScrollRef.current?.scrollTo({ y: 0, animated: true });
+            return;
+        }
+        target.measureInWindow((_x: number, y: number, _width: number, height: number) => {
+            if (!Number.isFinite(y) || height <= 0) return;
+            const absoluteY = homeScrollYRef.current + y - Math.max(insets.top, 0);
+            homeScrollRef.current?.scrollTo({ y: Math.max(0, absoluteY - 96), animated: true });
+        });
+    }, [insets.top]);
 
     const openSpotlightTour = () => {
         setIsPlusMenuOpen(false);
@@ -721,11 +741,8 @@ export default function HomeScreen() {
                     </View>
                 </View>
             ) : (
-                <View
-                    style={{ borderBottomColor: palette.border[mode], borderBottomWidth: 1 }}
-                    className="px-6 pt-4 pb-4"
-                >
-                    <Text style={{ color: primaryText }} className="text-2xl font-bold">
+                <View className="px-6 pt-4 pb-4">
+                    <Text style={{ color: deckTitleColor }} className="text-2xl font-bold">
                         {activeTab === "search"
                             ? t("home.search_title")
                             : activeTab === "stats"
@@ -762,6 +779,8 @@ export default function HomeScreen() {
                     className="flex-1 px-6 pt-2"
                     contentContainerStyle={{ paddingBottom: bottomPadding }}
                     showsVerticalScrollIndicator={false}
+                    scrollEventThrottle={16}
+                    onScroll={(e) => { homeScrollYRef.current = e.nativeEvent.contentOffset.y; }}
                     refreshControl={
                         <RefreshControl
                             refreshing={refreshing}
@@ -823,6 +842,8 @@ export default function HomeScreen() {
                     className="flex-1 px-6 pt-2"
                     contentContainerStyle={{ paddingBottom: bottomPadding }}
                     showsVerticalScrollIndicator={false}
+                    scrollEventThrottle={16}
+                    onScroll={(e) => { homeScrollYRef.current = e.nativeEvent.contentOffset.y; }}
                     refreshControl={
                         <RefreshControl
                             refreshing={refreshing}
@@ -1093,7 +1114,12 @@ export default function HomeScreen() {
                     </Text>
                 </TouchableOpacity>
 
-                <View ref={addButtonRef} collapsable={false} className="mx-1 transform -translate-y-3">
+                <View
+                    ref={addButtonRef}
+                    collapsable={false}
+                    className="mx-1"
+                    style={{ marginBottom: 24 }}
+                >
                     <TouchableOpacity
                         activeOpacity={0.85}
                         onPress={() => setIsPlusMenuOpen(!isPlusMenuOpen)}
@@ -1159,19 +1185,26 @@ export default function HomeScreen() {
             </View>
 
             <Modal visible={isModalVisible} animationType="slide" transparent={false} onRequestClose={() => { if (!creating) setIsModalVisible(false); }}>
-                <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950">
-                    <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
+                <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }}>
+                    <View className="px-6 pt-3 pb-2 flex-row items-center">
                         <TouchableOpacity
                             onPress={() => setIsModalVisible(false)}
                             disabled={creating}
-                            className="w-11 h-11 -ml-2 rounded-lg items-center justify-center"
+                            style={{
+                                width: 44,
+                                height: 44,
+                                marginLeft: -8,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                opacity: creating ? 0.6 : 1
+                            }}
                             activeOpacity={0.7}
                             accessibilityRole="button"
                             accessibilityLabel={t("create_deck.a11y_back")}
                         >
-                            <MaterialIcons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                            <MaterialIcons name="arrow-back" size={24} color={primaryText} />
                         </TouchableOpacity>
-                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
+                        <Text style={{ color: deckTitleColor }} className="text-xl font-bold flex-1 ml-1">
                             {t("create_deck.title")}
                         </Text>
                     </View>
@@ -1182,12 +1215,17 @@ export default function HomeScreen() {
                         className="flex-1 px-6 pt-2"
                         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}
                     >
-                            <View className="bg-gray-100 dark:bg-gray-800 p-1.5 rounded-lg flex-row border border-gray-200 dark:border-gray-700 min-h-[54px] mb-5">
+                            <View
+                                style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
+                                className="p-1.5 flex-row mb-5"
+                            >
                                 <TouchableOpacity
                                     onPress={() => setCreateMode("manual")}
-                                    className={`flex-1 min-h-[46px] rounded-md items-center flex-row justify-center gap-2 ${
-                                        createMode === "manual" ? "bg-white dark:bg-gray-900 border border-primary-300 dark:border-primary-800" : "border border-transparent"
-                                    }`}
+                                    style={{
+                                        backgroundColor: createMode === "manual" ? controlFillSelected : "transparent",
+                                        borderRadius: controlRadius
+                                    }}
+                                    className="flex-1 min-h-[44px] items-center flex-row justify-center gap-2"
                                     activeOpacity={0.85}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_deck.a11y_mode_manual")}
@@ -1196,12 +1234,11 @@ export default function HomeScreen() {
                                     <MaterialIcons
                                         name="edit"
                                         size={18}
-                                        color={createMode === "manual" ? (isDark ? "#B7A8C6" : "#5F4F73") : "#8E8496"}
+                                        color={createMode === "manual" ? highlightColor : secondaryText}
                                     />
                                     <Text
-                                        className={`font-bold text-base ${
-                                            createMode === "manual" ? "text-primary-800 dark:text-primary-300" : "text-gray-500 dark:text-gray-400"
-                                        }`}
+                                        style={{ color: createMode === "manual" ? deckTitleColor : secondaryText }}
+                                        className="text-sm font-medium"
                                     >
                                         {t("create_deck.mode_manual")}
                                     </Text>
@@ -1209,9 +1246,11 @@ export default function HomeScreen() {
 
                                 <TouchableOpacity
                                     onPress={() => setCreateMode("ai")}
-                                    className={`flex-1 min-h-[46px] rounded-md items-center flex-row justify-center gap-2 ${
-                                        createMode === "ai" ? "bg-white dark:bg-gray-900 border border-primary-300 dark:border-primary-800" : "border border-transparent"
-                                    }`}
+                                    style={{
+                                        backgroundColor: createMode === "ai" ? controlFillSelected : "transparent",
+                                        borderRadius: controlRadius
+                                    }}
+                                    className="flex-1 min-h-[44px] items-center flex-row justify-center gap-2"
                                     activeOpacity={0.85}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("create_deck.a11y_mode_ai")}
@@ -1220,23 +1259,28 @@ export default function HomeScreen() {
                                     <MaterialIcons
                                         name="auto-awesome"
                                         size={18}
-                                        color={createMode === "ai" ? (isDark ? "#B7A8C6" : "#5F4F73") : "#8E8496"}
+                                        color={createMode === "ai" ? highlightColor : secondaryText}
                                     />
                                     <Text
-                                        className={`font-bold text-base ${
-                                            createMode === "ai" ? "text-primary-800 dark:text-primary-300" : "text-gray-500 dark:text-gray-400"
-                                        }`}
+                                        style={{ color: createMode === "ai" ? deckTitleColor : secondaryText }}
+                                        className="text-sm font-medium"
                                     >
                                         {t("create_deck.mode_ai")}
                                     </Text>
                                 </TouchableOpacity>
                             </View>
 
-                            <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_deck.deck_name")}</Text>
+                            <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">{t("create_deck.deck_name")}</Text>
                             <TextInput
-                                className="bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 text-base text-gray-800 dark:text-white mb-4"
+                                style={{
+                                    backgroundColor: controlFill,
+                                    borderRadius: controlRadius,
+                                    color: primaryText,
+                                    ...controlShadow.chip
+                                }}
+                                className="px-4 py-3 text-base mb-4"
                                 placeholder={t("create_deck.deck_name_ph")}
-                                placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                placeholderTextColor={palette.text.secondary[mode]}
                                 value={newDeckTitle}
                                 onChangeText={setNewDeckTitle}
                                 accessibilityLabel={t("create_deck.a11y_deck_name")}
@@ -1244,11 +1288,18 @@ export default function HomeScreen() {
 
                             {createMode === "ai" && (
                                 <View className="mb-2">
-                                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_deck.instructions")}</Text>
+                                    <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">{t("create_deck.instructions")}</Text>
                                     <TextInput
-                                        className="bg-gray-100 dark:bg-gray-800 rounded-lg px-4 py-3 text-base text-gray-800 dark:text-white mb-4 min-h-[90px]"
+                                        style={{
+                                            backgroundColor: controlFill,
+                                            borderRadius: controlRadius,
+                                            color: primaryText,
+                                            minHeight: 90,
+                                            ...controlShadow.chip
+                                        }}
+                                        className="px-4 py-3 text-base mb-4"
                                         placeholder={t("create_deck.instructions_ph")}
-                                        placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                        placeholderTextColor={palette.text.secondary[mode]}
                                         multiline
                                         textAlignVertical="top"
                                         value={aiPrompt}
@@ -1256,18 +1307,28 @@ export default function HomeScreen() {
                                         accessibilityLabel={t("create_deck.a11y_instructions")}
                                     />
 
-                                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_deck.card_count")}</Text>
-                                    <View className="flex-row items-center justify-between bg-gray-100 dark:bg-gray-800 rounded-lg p-2 mb-4">
+                                    <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">{t("create_deck.card_count")}</Text>
+                                    <View
+                                        style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
+                                        className="flex-row items-center justify-between p-2 mb-4"
+                                    >
                                         <TouchableOpacity
                                             onPress={() => updateCardCount(cardCount - 1)}
                                             accessibilityRole="button"
                                             accessibilityLabel={t("create_deck.a11y_fewer")}
-                                            className="w-12 h-12 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg items-center justify-center"
+                                            style={{
+                                                width: 44,
+                                                height: 44,
+                                                borderRadius: controlRadius,
+                                                backgroundColor: controlFillRaise
+                                            }}
+                                            className="items-center justify-center"
                                         >
-                                            <MaterialIcons name="remove" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                                            <MaterialIcons name="remove" size={18} color={primaryText} />
                                         </TouchableOpacity>
                                         <TextInput
-                                            className="flex-1 text-center text-base font-bold text-gray-900 dark:text-white"
+                                            style={{ color: primaryText }}
+                                            className="flex-1 text-center text-base font-medium"
                                             keyboardType="numeric"
                                             value={cardCountInput}
                                             onChangeText={handleCardCountTextChange}
@@ -1278,50 +1339,60 @@ export default function HomeScreen() {
                                             onPress={() => updateCardCount(cardCount + 1)}
                                             accessibilityRole="button"
                                             accessibilityLabel={t("create_deck.a11y_more")}
-                                            className="w-12 h-12 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg items-center justify-center"
+                                            style={{
+                                                width: 44,
+                                                height: 44,
+                                                borderRadius: controlRadius,
+                                                backgroundColor: controlFillRaise
+                                            }}
+                                            className="items-center justify-center"
                                         >
-                                            <MaterialIcons name="add" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                                            <MaterialIcons name="add" size={18} color={primaryText} />
                                         </TouchableOpacity>
                                     </View>
 
-                                    <Text className="text-primary-900 dark:text-primary-400 text-base font-bold mb-2">{t("create_deck.attachment")}</Text>
+                                    <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">{t("create_deck.attachment")}</Text>
                                     {attachment ? (
-                                        <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl p-3.5 flex-row justify-between items-center mb-4">
+                                        <View
+                                            style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
+                                            className="p-3 flex-row justify-between items-center mb-4"
+                                        >
                                             <View className="flex-row items-center flex-1 pr-2">
                                                 <MaterialIcons
                                                     name={isPowerPointAttachment(attachment) ? "slideshow" : "description"}
                                                     size={20}
-                                                    color={isDark ? "#B7A8C6" : "#5F4F73"}
+                                                    color={highlightColor}
                                                 />
-                                                <Text className="text-primary-800 dark:text-primary-300 font-bold text-base ml-2.5 flex-1" numberOfLines={1}>
+                                                <Text style={{ color: primaryText }} className="text-sm font-medium ml-2.5 flex-1" numberOfLines={1}>
                                                     {attachment.name}
                                                 </Text>
                                             </View>
                                             <TouchableOpacity
                                                 onPress={handleRemoveAttachment}
-                                                className="w-9 h-9 items-center justify-center"
+                                                style={{ width: 44, height: 44, marginRight: -6, alignItems: "center", justifyContent: "center" }}
                                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={t("create_deck.a11y_remove_attachment")}
                                             >
-                                                <MaterialIcons name="cancel" size={22} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                                                <MaterialIcons name="cancel" size={20} color={secondaryText} />
                                             </TouchableOpacity>
                                         </View>
                                     ) : (
                                         <TouchableOpacity
                                             onPress={handlePickDocument}
-                                            className="bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-3.5 flex-row items-center justify-center gap-2 mb-4 min-h-[48px]"
+                                            style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.chip }}
+                                            className="px-4 flex-row items-center justify-center gap-2 mb-4 min-h-[52px]"
                                         accessibilityRole="button"
                                         accessibilityLabel={t("create_deck.a11y_attach_file")}
                                         >
-                                            <MaterialIcons name="attach-file" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
-                                            <Text className="text-gray-700 dark:text-gray-300 font-bold text-base">{t("create_deck.attach_file")}</Text>
+                                            <MaterialIcons name="attach-file" size={20} color={secondaryText} />
+                                            <Text style={{ color: primaryText }} className="text-sm font-medium">{t("create_deck.attach_file")}</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>
                             )}
 
-                            <View className="flex-row gap-4 mt-2 mb-2">
+                            <View className="flex-row gap-3 mt-2 mb-2">
                                 <TouchableOpacity
                                     onPress={() => {
                                         setNewDeckTitle("");
@@ -1333,9 +1404,15 @@ export default function HomeScreen() {
                                         setIsModalVisible(false);
                                     }}
                                     disabled={creating}
-                                    className={`flex-1 min-w-0 bg-gray-100 dark:bg-gray-800 px-3 py-4 rounded-xl items-center justify-center overflow-hidden ${creating ? "opacity-50" : ""}`}
+                                    style={{
+                                        backgroundColor: controlFillRaise,
+                                        borderRadius: controlRadius,
+                                        opacity: creating ? 0.5 : 1,
+                                        ...controlShadow.chip
+                                    }}
+                                    className="flex-1 min-w-0 px-3 py-4 items-center justify-center overflow-hidden"
                                 >
-                                    <Text className="text-gray-700 dark:text-gray-300 font-bold text-base" numberOfLines={1} ellipsizeMode="tail">
+                                    <Text style={{ color: primaryText }} className="text-sm font-medium" numberOfLines={1} ellipsizeMode="tail">
                                         {t("create_deck.cancel")}
                                     </Text>
                                 </TouchableOpacity>
@@ -1343,18 +1420,19 @@ export default function HomeScreen() {
                                 <TouchableOpacity
                                     onPress={handleCreateDeck}
                                     disabled={creating}
-                                    className="flex-1 min-w-0 bg-primary-800 active:bg-primary-900 px-3 py-4 rounded-xl items-center flex-row justify-center gap-2 overflow-hidden"
+                                    style={{ backgroundColor: highlightColor, borderRadius: controlRadius }}
+                                    className="flex-1 min-w-0 px-3 py-4 items-center flex-row justify-center gap-2 overflow-hidden"
                                     activeOpacity={0.85}
                                 >
                                     {creating ? (
                                         <>
-                                            <ActivityIndicator color="white" size="small" />
-                                            <Text className="text-white font-bold text-sm flex-shrink" numberOfLines={1} ellipsizeMode="tail">
+                                            <ActivityIndicator color={highlightInk} size="small" />
+                                            <Text style={{ color: highlightInk }} className="text-sm font-medium flex-shrink" numberOfLines={1} ellipsizeMode="tail">
                                                 {createMode === "ai" ? t("create_card.ai_generating") : t("create_deck.creating")}
                                             </Text>
                                         </>
                                     ) : (
-                                        <Text className="text-white font-bold text-base flex-shrink" numberOfLines={1} ellipsizeMode="tail">
+                                        <Text style={{ color: highlightInk }} className="text-sm font-medium flex-shrink" numberOfLines={1} ellipsizeMode="tail">
                                             {createMode === "ai" ? t("create_deck.generate_count").replace("{count}", String(sanitizeCardCount(cardCount))) : t("create_deck.create")}
                                         </Text>
                                     )}
@@ -1363,7 +1441,8 @@ export default function HomeScreen() {
 
                             {creating && creatingStatus ? (
                                 <Text
-                                    className="text-center text-sm text-gray-500 dark:text-gray-400 mt-2"
+                                    style={{ color: secondaryText }}
+                                    className="text-center text-sm mt-2"
                                     accessibilityLiveRegion="polite"
                                 >
                                     {creatingStatus}
@@ -1461,6 +1540,7 @@ export default function HomeScreen() {
                 onClose={handleCloseTutorial}
                 onStartDemoDeck={handleStartDemoDeck}
                 onLanguageChange={handleLanguageChangeInTour}
+                onStepChange={handleTutorialStepChange}
             />
             <FsrsGuideModal
                 visible={isFsrsGuideVisible}

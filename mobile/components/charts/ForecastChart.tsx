@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { palette } from "../../constants/theme";
+import { palette, controlTokens } from "../../constants/theme";
 import { ForecastItem } from "../../db/helpers/user-stats";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 
@@ -24,6 +24,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
     const { colorScheme } = useColorScheme();
     const { t, settings } = useAppSettings();
     const isDark = colorScheme === "dark";
+    const tokens = controlTokens(isDark);
     const localeTag = LOCALE_TAG_MAP[settings.language] || "en-US";
 
     const formatWeekday = (dateStr: string, fallback: string) => {
@@ -42,26 +43,26 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
     const activeIdx = selectedIdx < visibleDays.length ? selectedIdx : 0;
     const selectedDay = visibleDays[activeIdx] ?? visibleDays[0];
 
-    const accent = isDark ? palette.accent.dark : palette.accent.light;
-    const primaryHighlight = isDark ? "#B7A8C6" : "#5F4F73";
-    const future = isDark ? palette.accentSoft.dark : palette.accentSoft.light;
+    const accent = isDark ? palette.primary.dark : palette.primary.default;
+    const primaryHighlight = tokens.highlight;
+    const future = isDark ? palette.primary.softDark : palette.primary.soft;
     const track = isDark ? palette.surfaceSubtle.dark : palette.surfaceSubtle.light;
 
     const maxCount = Math.max(1, ...visibleDays.map((d) => d.count));
 
     return (
-        <View className="bg-white dark:bg-gray-900 p-5 rounded-xl border border-gray-200 dark:border-gray-600 mb-6">
+        <View
+            style={{ backgroundColor: tokens.controlFill, borderRadius: tokens.controlRadius, ...tokens.controlShadow.card }}
+            className="p-5 mb-6"
+        >
             <View className="flex-row items-center justify-between mb-2">
                 <View className="flex-1 pr-2">
-                    <Text className="text-gray-700 dark:text-gray-300 font-bold text-sm">
+                    <Text style={{ color: tokens.emphasisText }} className="font-bold text-[15px]">
                         {t("stats.forecast_title")}
-                    </Text>
-                    <Text className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
-                        {t("stats.forecast_tap_hint")}
                     </Text>
                 </View>
 
-                <View className="flex-row bg-gray-100 dark:bg-gray-800 p-0.5 rounded-lg border border-gray-200 dark:border-gray-700">
+                <View style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }} className="flex-row p-0.5">
                     {([7, 14] as const).map((r) => {
                         const active = rangeDays === r;
                         return (
@@ -76,18 +77,15 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                                 }}
                                 accessibilityRole="button"
                                 accessibilityState={{ selected: active }}
-                                className={`px-2.5 py-1 rounded-md ${
-                                    active
-                                        ? "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
-                                        : "border border-transparent"
-                                }`}
+                                style={{
+                                    backgroundColor: active ? tokens.controlFillSelected : "transparent",
+                                    borderRadius: tokens.controlRadius
+                                }}
+                                className="px-2.5 py-1"
                             >
                                 <Text
-                                    className={`text-xs font-bold ${
-                                        active
-                                            ? "text-primary-800 dark:text-primary-300"
-                                            : "text-gray-500 dark:text-gray-400"
-                                    }`}
+                                    style={{ color: active ? tokens.title : tokens.secondaryText }}
+                                    className="text-[13px] font-bold"
                                 >
                                     {r === 7 ? t("stats.forecast_range_7d") : t("stats.forecast_range_14d")}
                                 </Text>
@@ -98,13 +96,15 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
             </View>
 
             {selectedDay && (
-                <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl px-3.5 py-2.5 mb-3 flex-row items-center justify-between">
+                <View
+                    style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius, ...tokens.controlShadow.chip }}
+                    className="px-3.5 py-2.5 mb-3 flex-row items-center justify-between"
+                >
                     <View className="flex-row items-center gap-2 flex-1">
                         <MaterialIcons name="calendar-today" size={16} color={primaryHighlight} />
-                        <Text className="text-xs font-bold text-primary-900 dark:text-primary-200 flex-1">
+                        <Text style={{ color: tokens.title }} className="text-[13px] font-bold flex-1">
                             {t("stats.forecast_selected_day")
                                 .replace("{label}", activeIdx === 0 ? t("stats.today") : formatWeekday(selectedDay.dateStr, selectedDay.label))
-                                .replace("{date}", selectedDay.dateStr)
                                 .replace("{count}", selectedDay.count.toLocaleString())}
                         </Text>
                     </View>
@@ -131,7 +131,8 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                         >
                             {day.count > 0 && isSelected && (
                                 <Text
-                                    className="text-[10px] font-bold text-primary-800 dark:text-primary-300 mb-1"
+                                    style={{ color: tokens.highlight }}
+                                    className="text-[10px] font-bold mb-1"
                                     numberOfLines={1}
                                 >
                                     {day.count}
@@ -147,19 +148,19 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                                             : isToday
                                             ? accent
                                             : future,
-                                        borderWidth: isSelected ? 1.5 : 0,
-                                        borderColor: isDark ? "#ffffff" : "#313D5A"
+                                        borderTopLeftRadius: 3,
+                                        borderTopRightRadius: 3
                                     }}
-                                    className="rounded-t-md"
                                 />
                             ) : (
                                 <View
                                     style={{
                                         height: isSelected ? 6 : 3,
                                         width: rangeDays === 7 ? "55%" : "68%",
-                                        backgroundColor: isSelected ? primaryHighlight : track
+                                        backgroundColor: isSelected ? primaryHighlight : track,
+                                        borderTopLeftRadius: 3,
+                                        borderTopRightRadius: 3
                                     }}
-                                    className="rounded-t-sm"
                                 />
                             )}
                         </TouchableOpacity>
@@ -187,9 +188,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                                         ? primaryHighlight
                                         : idx === 0
                                         ? accent
-                                        : isDark
-                                        ? palette.text.muted.dark
-                                        : palette.text.muted.light
+                                        : tokens.secondaryText
                                 }}
                             >
                                 {idx === 0 ? t("stats.today") : formatWeekday(day.dateStr, day.label)}
@@ -199,20 +198,20 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                 })}
             </View>
 
-            <View className="mt-4 pt-2 border-t border-gray-100 dark:border-gray-800">
+            <View style={{ borderTopWidth: 1, borderTopColor: tokens.hairline }} className="mt-4 pt-2">
                 <View className="flex-row items-center justify-between py-2">
-                    <Text className="text-gray-500 dark:text-gray-400 text-sm flex-1 pr-4">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[15px] flex-1 pr-4">
                         {t("stats.forecast_due_today")}
                     </Text>
-                    <Text className="text-sm font-bold text-gray-700 dark:text-gray-300">
+                    <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">
                         {(visibleDays.length > 0 ? visibleDays[0].count : 0).toLocaleString()}
                     </Text>
                 </View>
                 <View className="flex-row items-center justify-between py-2">
-                    <Text className="text-gray-500 dark:text-gray-400 text-sm flex-1 pr-4">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[15px] flex-1 pr-4">
                         {t("stats.forecast_next_days").replace("{count}", String(Math.max(0, visibleDays.length - 1)))}
                     </Text>
-                    <Text className="text-sm font-bold text-gray-700 dark:text-gray-300">
+                    <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">
                         {visibleDays.slice(1).reduce((sum, d) => sum + d.count, 0).toLocaleString()}
                     </Text>
                 </View>

@@ -1,18 +1,32 @@
 import React from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack } from "expo-router";
+import { useColorScheme } from "nativewind";
 import { UserStatsContent } from "../components/UserStatsContent";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { palette } from "../constants/theme";
 
 export default function UserStatsScreen() {
     const { t } = useAppSettings();
+    const { colorScheme } = useColorScheme();
+    const mode = colorScheme === "dark" ? "dark" : "light";
+    const canvasBg = palette.canvas[mode];
 
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: t("home.stats_title"),
-                    headerShadowVisible: false
+                    headerShadowVisible: false,
+                    headerTintColor: palette.text.primary[mode],
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: palette.primary.brightDark
+                    }
                 }}
             />
             <UserStatsContent paddingBottom={40} />

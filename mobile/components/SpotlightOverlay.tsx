@@ -1,8 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
+import Animated, {
+    Easing,
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming
+} from "react-native-reanimated";
 import {
     View,
     Text,
-    Modal,
+    BackHandler,
     TouchableOpacity,
     ScrollView,
     Pressable,
@@ -11,8 +17,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { Canvas, FillType, Path, Skia } from "@shopify/react-native-skia";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { SupportedLanguage } from "../db/helpers/i18n";
+import { controlTokens } from "../constants/theme";
 import { LanguageSwitcherHost, LanguageSwitcherPill } from "./LanguageSwitcherPill";
 
 export type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
@@ -22,6 +30,12 @@ export interface SpotlightStepItem {
     targetRef?: React.RefObject<View | null>;
     padding?: number;
     radius?: number;
+    /**
+     * How long the screen needs to bring this target into view before it can be
+     * measured. Steps that live inside a scrolling list set this so the frame
+     * waits for the scroll instead of flashing at the old position.
+     */
+    settleDelay?: number;
     icon: IconName;
     title: string;
     description: string;
@@ -47,6 +61,29 @@ interface TargetRect {
     y: number;
     width: number;
     height: number;
+}
+
+/**
+ * A target can sit partly or wholly outside the viewport once the tour scrolls.
+ * Clamping keeps the ring on the part you can actually see, and a target that is
+ * fully off screen reports null so the tooltip centres instead of pointing at
+ * nothing.
+ */
+function sameRect(a: TargetRect | null, b: TargetRect | null): boolean {
+    if (a === null || b === null) return a === b;
+    const close = (x: number, y: number) => Math.abs(x - y) < 1;
+    return close(a.x, b.x) && close(a.y, b.y) && close(a.width, b.width) && close(a.height, b.height);
+}
+
+function clampToViewport(rect: TargetRect, width: number, height: number): TargetRect | null {
+    const left = Math.max(0, rect.x);
+    const top = Math.max(0, rect.y);
+    const right = Math.min(width, rect.x + rect.width);
+    const bottom = Math.min(height, rect.y + rect.height);
+    const clampedWidth = right - left;
+    const clampedHeight = bottom - top;
+    if (clampedWidth <= 0 || clampedHeight <= 0) return null;
+    return { x: left, y: top, width: clampedWidth, height: clampedHeight };
 }
 
 function measureTargetNode(node: View | null): Promise<TargetRect | null> {
@@ -100,7 +137,19 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
 
     const [step, setStep] = useState(0);
     const [rect, setRect] = useState<TargetRect | null>(null);
+    // The stage is this overlay's own root. Targets are measured in the same
+    // space as the stage and then expressed relative to it, so no window
+    // origin, status bar or modal offset can shift the frame.
+    const stageRef = useRef<View>(null);
+    const [stage, setStage] = useState({ width: windowWidth, height: windowHeight });
     const onStepChangeRef = useRef(onStepChange);
+
+    // The frame fades as one; its shape is drawn from the measured rect, so the
+    // highlight is literally the target's own rounded rect rather than a box
+    // drawn near it.
+    const frameOpacity = useSharedValue(0);
+    const tooltipOpacity = useSharedValue(0);
+    const tooltipOffset = useSharedValue(10);
 
     useEffect(() => {
         onStepChangeRef.current = onStepChange;
@@ -111,8 +160,10 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
             setStep(0);
         } else {
             setRect(null);
+            frameOpacity.value = 0;
+            tooltipOpacity.value = 0;
         }
-    }, [visible]);
+    }, [visible, frameOpacity, tooltipOpacity]);
 
     useEffect(() => {
         if (visible) {
@@ -120,37 +171,128 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
         }
     }, [visible, step]);
 
+    // The overlay is part of the screen rather than a modal, so it has to
+    // claim the Android back button itself.
+    useEffect(() => {
+        if (!visible) return;
+        const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+            onClose();
+            return true;
+        });
+        return () => subscription.remove();
+    }, [visible, onClose]);
+
     const currentStep = steps[step] ?? steps[0];
     const targetRef = currentStep?.targetRef;
+    const stepRadius = currentStep?.radius ?? 5;
+    const settleDelay = currentStep?.settleDelay ?? 0;
 
+    /**
+     * Measurement loop. The screen gets a beat to scroll the target into view,
+     * then the loop keeps reading while layout settles. Nothing is drawn until
+     * a position is known, so a step never flashes over the previous section —
+     * the dim, ring and tooltip all appear where they belong, together.
+     */
     useEffect(() => {
         if (!visible || !currentStep) return;
 
         let cancelled = false;
-        let rafId: number | null = null;
-        const targetNode = targetRef?.current ?? null;
+        let hasDrawn = false;
+        let rect: TargetRect | null = null;
+        if (settleDelay > 0) {
+            frameOpacity.value = withTiming(0, { duration: 130 });
+            tooltipOpacity.value = withTiming(0, { duration: 130 });
+        }
 
-        const runMeasure = async () => {
-            const measured = await measureTargetNode(targetNode);
-            if (!cancelled) {
-                setRect(measured);
+        const measureAndApply = async (first: boolean) => {
+            const node = targetRef?.current ?? null;
+            const stageNode = stageRef.current;
+            const stageRect = stageNode ? await measureTargetNode(stageNode) : null;
+            const measured = node ? await measureTargetNode(node) : null;
+            if (cancelled) return;
+
+            const stageWidth = stageRect?.width ?? windowWidth;
+            const stageHeight = stageRect?.height ?? windowHeight;
+            setStage((prev) =>
+                Math.abs(prev.width - stageWidth) < 1 && Math.abs(prev.height - stageHeight) < 1
+                    ? prev
+                    : { width: stageWidth, height: stageHeight }
+            );
+
+            const local = measured
+                ? stageRect
+                    ? {
+                          x: measured.x - stageRect.x,
+                          y: measured.y - stageRect.y,
+                          width: measured.width,
+                          height: measured.height
+                      }
+                    : measured
+                : null;
+            const next = local ? clampToViewport(local, stageWidth, stageHeight) : null;
+            const reveal = first || !hasDrawn;
+            hasDrawn = true;
+
+            // The loop runs while the tour is open; only publish real movement
+            // so a still screen does not re-render three times a second.
+            if (!sameRect(rect, next)) {
+                rect = next;
+                setRect(next);
+            }
+
+            if (!next) {
+                frameOpacity.value = withTiming(0, { duration: 140 });
+                if (reveal) {
+                    tooltipOpacity.value = withTiming(1, { duration: 220 });
+                    tooltipOffset.value = withTiming(0, { duration: 220 });
+                }
+                return;
+            }
+
+            if (reveal) {
+                frameOpacity.value = withTiming(1, { duration: 180 });
+                tooltipOpacity.value = withTiming(1, { duration: 240 });
+                tooltipOffset.value = withTiming(0, { duration: 240 });
             }
         };
 
-        const timerId = setTimeout(() => {
-            rafId = requestAnimationFrame(() => {
-                runMeasure();
-            });
-        }, 100);
+        let settleTimer: ReturnType<typeof setTimeout> | null = null;
+        if (settleDelay > 0) {
+            settleTimer = setTimeout(() => {
+                measureAndApply(true);
+            }, settleDelay);
+        } else {
+            measureAndApply(true);
+        }
+        const interval = setInterval(() => {
+            measureAndApply(false);
+        }, 300);
 
         return () => {
             cancelled = true;
-            clearTimeout(timerId);
-            if (rafId !== null) {
-                cancelAnimationFrame(rafId);
-            }
+            if (settleTimer) clearTimeout(settleTimer);
+            clearInterval(interval);
         };
-    }, [visible, step, currentStep, targetRef, windowWidth, windowHeight]);
+    }, [
+        visible,
+        currentStep,
+        targetRef,
+        stepRadius,
+        settleDelay,
+        windowWidth,
+        windowHeight,
+        frameOpacity,
+        tooltipOpacity,
+        tooltipOffset
+    ]);
+
+    const frameFadeStyle = useAnimatedStyle(() => ({
+        opacity: frameOpacity.value
+    }));
+    const tooltipAnimatedStyle = useAnimatedStyle(() => ({
+        opacity: tooltipOpacity.value,
+        transform: [{ translateY: tooltipOffset.value }]
+    }));
 
     if (!visible || !currentStep) {
         return null;
@@ -158,114 +300,142 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
 
     const totalSteps = steps.length;
     const isLastStep = step === totalSteps - 1;
-    const primaryIconColor = isDark ? "#B7A8C6" : "#5F4F73";
-    const safeTop = Math.max(insets.top, 12);
-    const safeBottom = Math.max(insets.bottom, 12);
-    const tooltipWidth = Math.min(windowWidth - 32, 360);
+    const tokens = controlTokens(isDark);
+    // Positions are stage-relative; the stage spans the whole window (it is
+    // pulled under the system bars), so the safe margins have to add back the
+    // insets it swallowed.
+    const safeTop = insets.top + 12;
+    const safeBottom = insets.bottom + 12;
+    const stageWidth = stage.width;
+    const stageHeight = stage.height;
+    const tooltipWidth = Math.min(stageWidth - 32, 360);
     const padding = currentStep.padding ?? 6;
-    const radius = currentStep.radius ?? 14;
 
     const cutLeft = rect ? Math.max(0, rect.x - padding) : 0;
     const cutTop = rect ? Math.max(0, rect.y - padding) : 0;
-    const cutRight = rect ? Math.min(windowWidth, rect.x + rect.width + padding) : 0;
-    const cutBottom = rect ? Math.min(windowHeight, rect.y + rect.height + padding) : 0;
+    const cutRight = rect ? Math.min(stageWidth, rect.x + rect.width + padding) : 0;
+    const cutBottom = rect ? Math.min(stageHeight, rect.y + rect.height + padding) : 0;
     const cutWidth = Math.max(0, cutRight - cutLeft);
     const cutHeight = Math.max(0, cutBottom - cutTop);
     const hasValidCutout = Boolean(rect && cutWidth > 0 && cutHeight > 0);
 
     const spaceAbove = hasValidCutout ? cutTop - safeTop : 0;
-    const spaceBelow = hasValidCutout ? windowHeight - safeBottom - cutBottom : 0;
+    const spaceBelow = hasValidCutout ? stageHeight - safeBottom - cutBottom : 0;
     const placeBelow = spaceBelow >= spaceAbove;
     const availableSpace = placeBelow ? spaceBelow : spaceAbove;
     const canAnchorToTarget = hasValidCutout && availableSpace >= 220;
 
     const maxTooltipHeight = canAnchorToTarget
         ? Math.max(200, availableSpace - 24)
-        : Math.max(240, windowHeight - safeTop - safeBottom - 32);
+        : Math.max(240, stageHeight - safeTop - safeBottom - 32);
 
     const targetCenterX = cutLeft + cutWidth / 2;
     const tooltipLeft = canAnchorToTarget
-        ? Math.max(16, Math.min(windowWidth - tooltipWidth - 16, targetCenterX - tooltipWidth / 2))
-        : Math.max(16, (windowWidth - tooltipWidth) / 2);
+        ? Math.max(16, Math.min(stageWidth - tooltipWidth - 16, targetCenterX - tooltipWidth / 2))
+        : Math.max(16, (stageWidth - tooltipWidth) / 2);
 
     const arrowLeft = Math.max(20, Math.min(tooltipWidth - 32, targetCenterX - tooltipLeft - 6));
-
-    const ringRadius =
-        radius >= 999
-            ? Math.round(Math.min(cutWidth, cutHeight) / 2)
-            : radius;
 
     const tooltipPositionStyle = canAnchorToTarget
         ? placeBelow
             ? { position: "absolute" as const, left: tooltipLeft, top: cutBottom + 14, width: tooltipWidth }
-            : { position: "absolute" as const, left: tooltipLeft, bottom: windowHeight - cutTop + 14, width: tooltipWidth }
+            : { position: "absolute" as const, left: tooltipLeft, bottom: stageHeight - cutTop + 14, width: tooltipWidth }
         : { position: "relative" as const, width: tooltipWidth };
 
-    const cardSurfaceColor = isDark ? "#111827" : "#FFFFFF";
-    const cardBorderColor = isDark ? "#374151" : "#E5E7EB";
+    const cardSurfaceColor = tokens.controlFill;
+    const cutRadius = Math.round(
+        stepRadius >= 999 ? Math.min(cutWidth, cutHeight) / 2 : stepRadius
+    );
+
+    const dimPath = Skia.Path.Make();
+    dimPath.addRect(Skia.XYWHRect(0, 0, stageWidth, stageHeight));
+    if (hasValidCutout) {
+        dimPath.addRRect(
+            Skia.RRectXY(
+                Skia.XYWHRect(cutLeft, cutTop, cutWidth, cutHeight),
+                cutRadius,
+                cutRadius
+            )
+        );
+    }
+    dimPath.setFillType(FillType.EvenOdd);
+
+    const ringPath = hasValidCutout ? Skia.Path.Make() : null;
+    ringPath?.addRRect(
+        Skia.RRectXY(Skia.XYWHRect(cutLeft, cutTop, cutWidth, cutHeight), cutRadius, cutRadius)
+    );
 
     return (
-        <Modal
-            visible={visible}
-            transparent
-            animationType="fade"
-            statusBarTranslucent
-            onRequestClose={onClose}
+        <View
+            ref={stageRef}
+            collapsable={false}
+            style={{
+                position: "absolute",
+                top: -insets.top,
+                left: 0,
+                right: 0,
+                bottom: -insets.bottom,
+                zIndex: 999
+            }}
         >
             <LanguageSwitcherHost resetKey={`${visible}-${step}`}>
             <View className="flex-1 justify-center items-center">
+                <Animated.View
+                    pointerEvents="none"
+                    style={[
+                        { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+                        frameFadeStyle
+                    ]}
+                >
+                    <Canvas style={{ flex: 1 }}>
+                        <Path path={dimPath} color="rgba(0,0,0,0.65)" />
+                        {ringPath ? (
+                            <Path
+                                path={ringPath}
+                                color={tokens.highlight}
+                                style="stroke"
+                                strokeWidth={2}
+                            />
+                        ) : null}
+                    </Canvas>
+                </Animated.View>
+
                 {hasValidCutout ? (
                     <>
                         <Pressable
                             onPress={onClose}
                             accessibilityLabel={t("tutorial.a11y_close")}
                             style={{ position: "absolute", top: 0, left: 0, right: 0, height: cutTop }}
-                            className="bg-black/65"
                         />
                         <Pressable
                             onPress={onClose}
                             accessibilityLabel={t("tutorial.a11y_close")}
                             style={{ position: "absolute", top: cutBottom, left: 0, right: 0, bottom: 0 }}
-                            className="bg-black/65"
                         />
                         <Pressable
                             onPress={onClose}
                             accessibilityLabel={t("tutorial.a11y_close")}
                             style={{ position: "absolute", top: cutTop, left: 0, width: cutLeft, height: cutHeight }}
-                            className="bg-black/65"
                         />
                         <Pressable
                             onPress={onClose}
                             accessibilityLabel={t("tutorial.a11y_close")}
                             style={{ position: "absolute", top: cutTop, left: cutRight, right: 0, height: cutHeight }}
-                            className="bg-black/65"
-                        />
-                        <View
-                            pointerEvents="none"
-                            style={{
-                                position: "absolute",
-                                top: cutTop,
-                                left: cutLeft,
-                                width: cutWidth,
-                                height: cutHeight,
-                                borderRadius: ringRadius,
-                                borderWidth: 2.5,
-                                borderColor: isDark ? "#CBC5EA" : "#FFFFFF"
-                            }}
                         />
                     </>
                 ) : (
                     <Pressable
                         onPress={onClose}
                         accessibilityLabel={t("tutorial.a11y_close")}
-                        className="absolute inset-0 bg-black/65"
+                        className="absolute inset-0"
                     />
                 )}
 
-                <View
+                <Animated.View
                     accessibilityViewIsModal
                     style={[
                         tooltipPositionStyle,
+                        tooltipAnimatedStyle,
                         {
                             zIndex: 20,
                             shadowColor: "#000",
@@ -284,46 +454,45 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                 left: arrowLeft,
                                 ...(placeBelow
                                     ? {
-                                          top: -6,
-                                          borderTopWidth: 1,
-                                          borderLeftWidth: 1
+                                          top: -6
                                       }
                                     : {
-                                          bottom: -6,
-                                          borderBottomWidth: 1,
-                                          borderRightWidth: 1
+                                          bottom: -6
                                       }),
                                 width: 12,
                                 height: 12,
                                 transform: [{ rotate: "45deg" }],
                                 backgroundColor: cardSurfaceColor,
-                                borderColor: cardBorderColor,
                                 zIndex: 2
                             }}
                         />
                     )}
 
                     <View
-                        style={{ maxHeight: maxTooltipHeight }}
-                        className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
+                        style={[
+                            {
+                                maxHeight: maxTooltipHeight,
+                                backgroundColor: cardSurfaceColor,
+                                borderRadius: tokens.controlRadius
+                            },
+                            tokens.controlShadow.card
+                        ]}
                     >
                         <View
                             style={{ zIndex: 40 }}
-                            className="px-4 pt-3.5 pb-2.5 border-b border-gray-200 dark:border-gray-700 flex-row items-center justify-between gap-2"
+                            className="px-4 pt-3.5 pb-2.5 flex-row items-center justify-between gap-2"
                         >
-                            <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 px-2.5 py-1 rounded-full">
-                                <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
-                                    {t("tutorial.step_counter")
-                                        .replace("{current}", String(step + 1))
-                                        .replace("{total}", String(totalSteps))}
-                                </Text>
-                            </View>
+                            <Text style={{ color: tokens.secondaryText }} className="text-xs font-medium">
+                                {t("tutorial.step_counter")
+                                    .replace("{current}", String(step + 1))
+                                    .replace("{total}", String(totalSteps))}
+                            </Text>
 
                             <View className="flex-row items-center gap-2">
                                 <LanguageSwitcherPill onLanguageChange={onLanguageChange} />
 
                                 <TouchableOpacity
-                                    activeOpacity={0.75}
+                                    activeOpacity={0.6}
                                     onPress={onClose}
                                     hitSlop={8}
                                     accessibilityRole="button"
@@ -331,13 +500,9 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                     className="px-1.5 py-1 items-center justify-center"
                                 >
                                     {isLastStep ? (
-                                        <MaterialIcons
-                                            name="close"
-                                            size={20}
-                                            color={isDark ? "#B4ACBE" : "#655C74"}
-                                        />
+                                        <MaterialIcons name="close" size={20} color={tokens.primaryText} />
                                     ) : (
-                                        <Text className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                                        <Text style={{ color: tokens.secondaryText }} className="text-xs font-medium">
                                             {t("tutorial.skip")}
                                         </Text>
                                     )}
@@ -345,28 +510,31 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                             </View>
                         </View>
 
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} />
+
                         <ScrollView
                             showsVerticalScrollIndicator={false}
                             bounces={false}
                             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14 }}
                         >
-                            <View className="flex-row items-center gap-3">
-                                <View className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                    <MaterialIcons name={currentStep.icon} size={20} color={primaryIconColor} />
-                                </View>
-                                <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1">
+                            <View className="flex-row items-center gap-2.5">
+                                <MaterialIcons name={currentStep.icon} size={20} color={tokens.highlight} />
+                                <Text style={{ color: tokens.title }} className="text-base font-bold flex-1">
                                     {currentStep.title}
                                 </Text>
                             </View>
 
-                            <Text className="text-sm text-gray-600 dark:text-gray-300 mt-2.5 leading-5">
+                            <Text style={{ color: tokens.secondaryText }} className="text-sm mt-2.5">
                                 {currentStep.description}
                             </Text>
 
                             {currentStep.badge ? (
-                                <View className="mt-3 self-start flex-row items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900">
-                                    <MaterialIcons name="auto-awesome" size={14} color={primaryIconColor} />
-                                    <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
+                                <View
+                                    style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                    className="mt-3 self-start flex-row items-center gap-1.5 px-3 py-2"
+                                >
+                                    <MaterialIcons name="auto-awesome" size={14} color={tokens.highlight} />
+                                    <Text style={{ color: tokens.primaryText }} className="text-xs font-medium">
                                         {currentStep.badge}
                                     </Text>
                                 </View>
@@ -377,10 +545,11 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                     {currentStep.chips.map((chip) => (
                                         <View
                                             key={chip.label}
-                                            className="flex-row items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                                            style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                            className="flex-row items-center gap-1.5 px-2.5 py-2"
                                         >
-                                            <MaterialIcons name={chip.icon} size={13} color={primaryIconColor} />
-                                            <Text className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                                            <MaterialIcons name={chip.icon} size={13} color={tokens.secondaryText} />
+                                            <Text style={{ color: tokens.primaryText }} className="text-xs font-medium">
                                                 {chip.label}
                                             </Text>
                                         </View>
@@ -389,7 +558,9 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                             ) : null}
                         </ScrollView>
 
-                        <View className="px-4 pt-2.5 pb-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} />
+
+                        <View className="px-4 pt-3 pb-4">
                             <View className="flex-row items-center justify-center gap-2 mb-3">
                                 {steps.map((s, idx) => {
                                     const isActive = idx === step;
@@ -404,11 +575,12 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                             accessibilityLabel={t("tutorial.a11y_step_dot")
                                                 .replace("{current}", String(idx + 1))
                                                 .replace("{total}", String(totalSteps))}
-                                            className={`h-2 rounded-full ${
-                                                isActive
-                                                    ? "w-6 bg-primary-800 dark:bg-primary-300"
-                                                    : "w-2 bg-gray-300 dark:bg-gray-600"
-                                            }`}
+                                            style={{
+                                                height: 8,
+                                                borderRadius: 9999,
+                                                width: isActive ? 24 : 8,
+                                                backgroundColor: isActive ? tokens.highlight : tokens.controlFillRaise
+                                            }}
                                         />
                                     );
                                 })}
@@ -420,14 +592,15 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                         activeOpacity={0.85}
                                         onPress={primaryFinalCta.onPress}
                                         accessibilityRole="button"
-                                        className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl flex-row items-center justify-center gap-2 mb-2.5"
+                                        style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                                        className="py-3.5 flex-row items-center justify-center gap-2 mb-2.5"
                                     >
                                         <MaterialIcons
                                             name={primaryFinalCta.icon ?? "play-arrow"}
                                             size={16}
-                                            color="#ffffff"
+                                            color={tokens.highlightInk}
                                         />
-                                        <Text className="text-white font-bold text-sm">
+                                        <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
                                             {primaryFinalCta.label}
                                         </Text>
                                     </TouchableOpacity>
@@ -438,14 +611,11 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                                 activeOpacity={0.8}
                                                 onPress={() => setStep((prev) => Math.max(0, prev - 1))}
                                                 accessibilityRole="button"
-                                                className="flex-1 bg-gray-100 dark:bg-gray-800 py-3 rounded-xl flex-row items-center justify-center gap-1.5 border border-gray-200 dark:border-gray-700"
+                                                style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius, flex: 1 }}
+                                                className="py-3 flex-row items-center justify-center gap-1.5"
                                             >
-                                                <MaterialIcons
-                                                    name="arrow-back"
-                                                    size={16}
-                                                    color={isDark ? "#DCD3E4" : "#544A5E"}
-                                                />
-                                                <Text className="text-gray-700 dark:text-gray-200 font-bold text-sm">
+                                                <MaterialIcons name="arrow-back" size={16} color={tokens.primaryText} />
+                                                <Text style={{ color: tokens.primaryText }} className="text-sm font-medium">
                                                     {t("tutorial.back")}
                                                 </Text>
                                             </TouchableOpacity>
@@ -455,11 +625,12 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                             activeOpacity={0.85}
                                             onPress={onClose}
                                             accessibilityRole="button"
-                                            className="flex-1 bg-gray-100 dark:bg-gray-800 py-3 rounded-xl flex-row items-center justify-center gap-1.5 border border-gray-200 dark:border-gray-700"
-                                        >
-                                            <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
-                                                {t("tutorial.done")}
-                                            </Text>
+                                            style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius, flex: 1 }}
+                                        className="py-3 flex-row items-center justify-center gap-1.5"
+                                    >
+                                        <Text style={{ color: tokens.primaryText }} className="text-sm font-medium">
+                                            {t("tutorial.done")}
+                                        </Text>
                                         </TouchableOpacity>
                                     </View>
                                 </View>
@@ -470,14 +641,11 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                             activeOpacity={0.8}
                                             onPress={() => setStep((prev) => Math.max(0, prev - 1))}
                                             accessibilityRole="button"
-                                            className="flex-1 bg-gray-100 dark:bg-gray-800 py-3 rounded-xl flex-row items-center justify-center gap-1.5 border border-gray-200 dark:border-gray-700"
+                                            style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius, flex: 1 }}
+                                            className="py-3 flex-row items-center justify-center gap-1.5"
                                         >
-                                            <MaterialIcons
-                                                name="arrow-back"
-                                                size={16}
-                                                color={isDark ? "#DCD3E4" : "#544A5E"}
-                                            />
-                                            <Text className="text-gray-700 dark:text-gray-200 font-bold text-sm">
+                                            <MaterialIcons name="arrow-back" size={16} color={tokens.primaryText} />
+                                            <Text style={{ color: tokens.primaryText }} className="text-sm font-medium">
                                                 {t("tutorial.back")}
                                             </Text>
                                         </TouchableOpacity>
@@ -493,24 +661,25 @@ export const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                                             }
                                         }}
                                         accessibilityRole="button"
-                                        className="flex-1 bg-primary-800 active:bg-primary-900 py-3 rounded-xl flex-row items-center justify-center gap-1.5"
+                                        style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius, flex: 1 }}
+                                        className="py-3 flex-row items-center justify-center gap-1.5"
                                     >
-                                        <Text className="text-white font-bold text-sm">
+                                        <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
                                             {isLastStep ? t("tutorial.done") : t("tutorial.next")}
                                         </Text>
                                         <MaterialIcons
-                                            name={isLastStep ? "check-circle-outline" : "arrow-forward"}
+                                            name={isLastStep ? "check" : "arrow-forward"}
                                             size={16}
-                                            color="#ffffff"
+                                            color={tokens.highlightInk}
                                         />
                                     </TouchableOpacity>
                                 </View>
                             )}
                         </View>
                     </View>
-                </View>
+                </Animated.View>
             </View>
             </LanguageSwitcherHost>
-        </Modal>
+        </View>
     );
 };

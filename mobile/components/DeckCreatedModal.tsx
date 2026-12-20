@@ -9,6 +9,7 @@ import {
 import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { controlTokens } from "../constants/theme";
 
 interface DeckCreatedModalProps {
     visible: boolean;
@@ -32,6 +33,7 @@ export const DeckCreatedModal: React.FC<DeckCreatedModalProps> = ({
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const tokens = controlTokens(isDark);
 
     if (!visible) {
         return null;
@@ -67,28 +69,27 @@ export const DeckCreatedModal: React.FC<DeckCreatedModalProps> = ({
 
                 <View
                     accessibilityViewIsModal
-                    className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 p-6"
                     style={{
-                        shadowColor: "#000",
-                        shadowOpacity: isDark ? 0.55 : 0.2,
-                        shadowRadius: 32,
-                        shadowOffset: { width: 0, height: 14 },
-                        elevation: 20
+                        width: "100%",
+                        maxWidth: 380,
+                        backgroundColor: tokens.controlFill,
+                        borderRadius: tokens.controlRadius,
+                        ...tokens.controlShadow.card
                     }}
+                    className="p-6"
                 >
-                    <View className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 items-center justify-center self-center mb-4">
-                        <MaterialIcons
-                            name="check-circle"
-                            size={32}
-                            color={isDark ? "#6ee7b7" : "#15803d"}
-                        />
-                    </View>
+                    <MaterialIcons
+                        name="check-circle"
+                        size={30}
+                        color={tokens.highlight}
+                        style={{ alignSelf: "center", marginBottom: 12 }}
+                    />
 
-                    <Text className="text-xl font-bold text-center text-gray-900 dark:text-gray-100">
+                    <Text style={{ color: tokens.title }} className="text-lg font-bold text-center">
                         {t("create_deck.success_title")}
                     </Text>
 
-                    <Text className="text-sm text-gray-600 dark:text-gray-300 text-center mt-2 leading-5">
+                    <Text style={{ color: tokens.secondaryText }} className="text-sm text-center mt-2">
                         {message}
                     </Text>
 
@@ -99,25 +100,27 @@ export const DeckCreatedModal: React.FC<DeckCreatedModalProps> = ({
                                     activeOpacity={0.85}
                                     onPress={onPrimaryAction}
                                     accessibilityRole="button"
-                                    className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl flex-row items-center justify-center gap-2"
+                                    style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                                    className="py-3.5 flex-row items-center justify-center gap-2"
                                 >
                                     <MaterialIcons
-                                        name={isAiWithCards ? "play-arrow" : "add-circle-outline"}
-                                        size={18}
-                                        color="#ffffff"
+                                        name={isAiWithCards ? "play-arrow" : "add"}
+                                        size={17}
+                                        color={tokens.highlightInk}
                                     />
-                                    <Text className="text-white font-bold text-sm">
+                                    <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
                                         {resolvedPrimaryLabel}
                                     </Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    activeOpacity={0.8}
+                                    activeOpacity={0.85}
                                     onPress={onClose}
                                     accessibilityRole="button"
-                                    className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 py-3 rounded-xl items-center justify-center"
+                                    style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius, ...tokens.controlShadow.chip }}
+                                    className="py-3.5 items-center justify-center"
                                 >
-                                    <Text className="text-gray-700 dark:text-gray-200 font-bold text-sm">
+                                    <Text style={{ color: tokens.primaryText }} className="text-sm font-medium">
                                         {t("create_deck.success_close")}
                                     </Text>
                                 </TouchableOpacity>
@@ -127,9 +130,10 @@ export const DeckCreatedModal: React.FC<DeckCreatedModalProps> = ({
                                 activeOpacity={0.85}
                                 onPress={onClose}
                                 accessibilityRole="button"
-                                className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl items-center justify-center"
+                                style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                                className="py-3.5 items-center justify-center"
                             >
-                                <Text className="text-white font-bold text-sm">
+                                <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
                                     {t("create_deck.success_continue")}
                                 </Text>
                             </TouchableOpacity>

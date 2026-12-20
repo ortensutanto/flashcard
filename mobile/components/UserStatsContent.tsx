@@ -16,9 +16,8 @@ import {
 } from "../db/helpers/user-stats";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { getBadgeData, evaluateBadges, BadgeItem } from "../db/helpers/badges";
-import { palette } from "../constants/theme";
+import { palette, controlTokens } from "../constants/theme";
 import { CalendarHeatmap } from "./charts/CalendarHeatmap";
-import { CardStateBar } from "./charts/CardStateBar";
 import { ForecastChart } from "./charts/ForecastChart";
 import { DailyStreakProgressCard } from "./DailyStreakProgressCard";
 
@@ -33,77 +32,49 @@ type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 interface StatRowProps {
     label: string;
     value: string;
-    valueClass?: string;
+    valueColor?: string;
 }
 
-const StatRow: React.FC<StatRowProps> = ({ label, value, valueClass }) => (
-    <View className="flex-row items-center justify-between py-2">
-        <Text className="text-gray-500 dark:text-gray-400 text-sm flex-1 pr-4">
-            {label}
-        </Text>
-        <Text className={`text-sm font-bold ${valueClass || "text-gray-800 dark:text-gray-200"}`}>
-            {value}
-        </Text>
-    </View>
-);
+const StatRow: React.FC<StatRowProps> = ({ label, value, valueColor }) => {
+    const { colorScheme } = useColorScheme();
+    const tokens = controlTokens(colorScheme === "dark");
+    return (
+        <View className="flex-row items-center justify-between py-2">
+            <Text style={{ color: tokens.secondaryText }} className="text-[15px] flex-1 pr-4">
+                {label}
+            </Text>
+            <Text style={{ color: valueColor ?? tokens.emphasisText }} className="text-[15px] font-bold">
+                {value}
+            </Text>
+        </View>
+    );
+};
 
 interface KpiItem {
     id: string;
-    icon: IconName;
     label: string;
     value: string;
     sub: string;
     extraSub?: string;
-    explanation: string;
 }
-
-const KpiCard: React.FC<{
-    item: KpiItem;
-    iconColor: string;
-    isSelected: boolean;
-    onPress: () => void;
-}> = ({ item, iconColor, isSelected, onPress }) => (
-    <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityState={{ selected: isSelected }}
-        className={`flex-1 bg-white dark:bg-gray-900 p-3.5 rounded-xl border ${
-            isSelected
-                ? "border-primary-600 dark:border-primary-400 bg-primary-50/40 dark:bg-primary-950/30"
-                : "border-gray-200 dark:border-gray-700"
-        }`}
-    >
-        <View className="flex-row items-center gap-1.5 mb-1.5">
-            <MaterialIcons name={item.icon} size={16} color={iconColor} />
-            <Text className="text-xs font-medium text-gray-500 dark:text-gray-400 flex-1" numberOfLines={1}>
-                {item.label}
-            </Text>
-            <MaterialIcons
-                name={isSelected ? "expand-less" : "info-outline"}
-                size={14}
-                color={iconColor}
-            />
-        </View>
-        <Text className="text-xl font-bold text-gray-900 dark:text-gray-100" numberOfLines={1}>
-            {item.value}
-        </Text>
-        <Text className="text-xs text-gray-500 dark:text-gray-400 mt-0.5" numberOfLines={1}>
-            {item.sub}
-        </Text>
-        {item.extraSub ? (
-            <Text className="text-xs font-bold text-rose-600 dark:text-rose-400 mt-0.5" numberOfLines={1}>
-                {item.extraSub}
-            </Text>
-        ) : null}
-    </TouchableOpacity>
-);
 
 export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBottom = 100 }) => {
     const db = useSQLiteContext();
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
+    const cardSurface = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.card
+    };
+    const raisedSurface = {
+        backgroundColor: tokens.controlFillRaise,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
     const scrollRef = useRef<ScrollView>(null);
 
     const [viewMode, setViewMode] = useState<"summary" | "details">("summary");
@@ -113,13 +84,12 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState(false);
 
-    // Interactive selection states
-    const [selectedKpiId, setSelectedKpiId] = useState<string | null>(null);
+    // Selection state for the chart legends
     const [selectedMaturityKey, setSelectedMaturityKey] = useState<string | null>(null);
     const [selectedRatingKey, setSelectedRatingKey] = useState<string | null>(null);
     const [selectedBadgeId, setSelectedBadgeId] = useState<string | null>(null);
 
-    // Interactive FSRS Memory Explorer state in Details tab
+    // Memory explorer selection (Details tab)
     const [fsrsExplorerTab, setFsrsExplorerTab] = useState<"stability" | "difficulty" | "hourly">("stability");
     const [selectedBinIdx, setSelectedBinIdx] = useState<number>(0);
 
@@ -156,13 +126,13 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
     };
 
     const earnedBadges = badges.filter((b) => b.unlocked);
-    const primaryIconColor = isDark ? "#B7A8C6" : "#5F4F73";
+    const primaryIconColor = tokens.highlight;
 
     if (loading && !refreshing) {
         return (
             <View className="flex-1 justify-center items-center py-16">
-                <ActivityIndicator size="large" color="#5F4F73" />
-                <Text className="text-gray-500 dark:text-gray-400 text-base mt-3">
+                <ActivityIndicator size="large" color={tokens.highlight} />
+                <Text style={{ color: tokens.secondaryText }} className="text-[15px] mt-3">
                     {t("stats.calculating")}
                 </Text>
             </View>
@@ -172,28 +142,29 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
     if (error && !stats) {
         return (
             <ScrollView
-                className="flex-1 px-5 pt-4"
+                className="flex-1 px-6 pt-4"
                 contentContainerStyle={{ paddingBottom }}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
-                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#5F4F73"]} />
+                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[tokens.highlight]} />
                 }
             >
-                <View className="bg-white dark:bg-gray-900 p-5 rounded-xl border border-gray-200 dark:border-gray-600">
-                    <Text className="text-gray-700 dark:text-gray-300 text-lg font-bold">
+                <View style={cardSurface} className="p-5">
+                    <Text style={{ color: tokens.emphasisText }} className="text-[20px] font-bold">
                         {t("stats.error_title")}
                     </Text>
-                    <Text className="text-gray-500 dark:text-gray-400 text-base mt-1 mb-4">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[15px] mt-1 mb-4">
                         {t("stats.error_body")}
                     </Text>
                     <TouchableOpacity
                         onPress={onRefresh}
-                        className="h-12 justify-center items-center bg-gray-100 dark:bg-gray-800 rounded-xl"
+                        style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                        className="min-h-[48px] justify-center items-center"
                         activeOpacity={0.85}
                         accessibilityRole="button"
                         accessibilityLabel={t("stats.retry")}
                     >
-                        <Text className="text-base font-bold text-gray-700 dark:text-gray-300">
+                        <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
                             {t("stats.retry")}
                         </Text>
                     </TouchableOpacity>
@@ -208,59 +179,37 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
             [
                 {
                     id: "studied_today",
-                    icon: "schedule",
                     label: t("stats.studied_today"),
                     value: data.todayStudyTimeFormatted,
-                    sub: t("stats.total_time_short").replace("{value}", data.totalStudyTimeFormatted),
-                    explanation: t("stats.kpi_studied_today_explain")
-                        .replace("{today}", data.todayStudyTimeFormatted)
-                        .replace("{total}", data.totalStudyTimeFormatted)
-                        .replace("{reviews}", String(data.todayReviewsCount))
+                    sub: t("stats.total_time_short").replace("{value}", data.totalStudyTimeFormatted)
                 },
                 {
                     id: "retention",
-                    icon: "check-circle-outline",
                     label: t("stats.true_retention"),
                     value: retentionDisplay,
-                    sub: t("stats.facts_short").replace("{count}", data.totalRememberedFacts.toLocaleString()),
-                    explanation: t("stats.kpi_retention_explain")
-                        .replace("{rate}", retentionDisplay)
-                        .replace("{facts}", data.totalRememberedFacts.toLocaleString())
+                    sub: t("stats.facts_short").replace("{count}", data.totalRememberedFacts.toLocaleString())
                 }
             ],
             [
                 {
                     id: "best_streak",
-                    icon: "local-fire-department",
                     label: t("stats.best_streak"),
                     value: t("stats.days_short").replace("{count}", String(data.longestStreak)),
-                    sub: t("stats.avg_speed_short").replace("{value}", data.avgSpeedFormatted),
-                    explanation: t("stats.kpi_streak_explain")
-                        .replace("{best}", String(data.longestStreak))
-                        .replace("{current}", String(data.currentStreak))
-                        .replace("{speed}", data.avgSpeedFormatted)
+                    sub: t("stats.avg_speed_short").replace("{value}", data.avgSpeedFormatted)
                 },
                 {
                     id: "total_cards",
-                    icon: "layers",
                     label: t("stats.total_cards"),
                     value: data.cardStateDist.totalCards.toLocaleString(),
                     sub: t("stats.mature_short").replace("{count}", data.cardStateDist.matureCount.toLocaleString()),
                     extraSub: data.leechCount > 0
                         ? t("stats.leech_short").replace("{count}", String(data.leechCount))
-                        : undefined,
-                    explanation: t("stats.kpi_cards_explain")
-                        .replace("{total}", data.cardStateDist.totalCards.toLocaleString())
-                        .replace("{new}", data.cardStateDist.newCount.toLocaleString())
-                        .replace("{learning}", data.cardStateDist.learningCount.toLocaleString())
-                        .replace("{young}", data.cardStateDist.youngCount.toLocaleString())
-                        .replace("{mature}", data.cardStateDist.matureCount.toLocaleString())
+                        : undefined
                 }
             ]
         ];
 
         const allKpis = [...kpiRows[0], ...kpiRows[1]];
-        const activeKpi = allKpis.find((k) => k.id === selectedKpiId) ?? null;
 
         const maturitySegments = [
             {
@@ -268,69 +217,59 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                 label: t("stats.state_new"),
                 count: data.cardStateDist.newCount,
                 color: isDark ? palette.maturity.new.dark : palette.maturity.new.light,
-                explain: t("stats.state_new_explain")
             },
             {
                 key: "learning",
                 label: t("stats.state_learning"),
                 count: data.cardStateDist.learningCount,
                 color: isDark ? palette.maturity.learning.dark : palette.maturity.learning.light,
-                explain: t("stats.state_learning_explain")
             },
             {
                 key: "young",
                 label: t("stats.state_young"),
                 count: data.cardStateDist.youngCount,
                 color: isDark ? palette.maturity.young.dark : palette.maturity.young.light,
-                explain: t("stats.state_young_explain")
             },
             {
                 key: "mature",
                 label: t("stats.state_mature"),
                 count: data.cardStateDist.matureCount,
                 color: isDark ? palette.maturity.mature.dark : palette.maturity.mature.light,
-                explain: t("stats.state_mature_explain")
             }
         ];
 
-        const activeMaturity = maturitySegments.find((m) => m.key === selectedMaturityKey) ?? null;
 
         const ratingItems = [
             {
                 key: "again",
                 label: t("stats.answer_again"),
                 count: data.ratingDist.againCount,
-                barClass: "bg-rose-500",
-                textClass: "text-rose-600 dark:text-rose-400",
-                explain: t("stats.rating_again_explain")
+                barColor: palette.rating.again[mode],
+                textColor: palette.rating.again[mode],
             },
             {
                 key: "hard",
                 label: t("stats.answer_hard"),
                 count: data.ratingDist.hardCount,
-                barClass: "bg-amber-500",
-                textClass: "text-amber-600 dark:text-amber-400",
-                explain: t("stats.rating_hard_explain")
+                barColor: palette.rating.hard[mode],
+                textColor: palette.rating.hard[mode],
             },
             {
                 key: "good",
                 label: t("stats.answer_good"),
                 count: data.ratingDist.goodCount,
-                barClass: "bg-grade-good dark:bg-grade-good-dark",
-                textClass: "text-grade-goodText dark:text-grade-goodText-dark",
-                explain: t("stats.rating_good_explain")
+                barColor: palette.rating.good[mode],
+                textColor: palette.rating.good[mode],
             },
             {
                 key: "easy",
                 label: t("stats.answer_easy"),
                 count: data.ratingDist.easyCount,
-                barClass: "bg-primary-600",
-                textClass: "text-primary-700 dark:text-primary-300",
-                explain: t("stats.rating_easy_explain")
+                barColor: tokens.highlight,
+                textColor: tokens.highlight,
             }
         ];
 
-        const activeRating = ratingItems.find((r) => r.key === selectedRatingKey) ?? null;
         const activeBadge = badges.find((b) => b.id === selectedBadgeId) ?? null;
 
         const totalCards = data.cardStateDist.totalCards;
@@ -346,64 +285,58 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                     className="mb-3"
                 />
 
-                <View className="flex-row items-center gap-1.5 mb-2.5 px-1">
-                    <MaterialIcons name="pan-tool" size={13} color={primaryIconColor} />
-                    <Text className="text-xs text-gray-500 dark:text-gray-400 flex-1">
-                        {t("stats.interactive_hint")}
-                    </Text>
-                </View>
-
-                <View className="gap-3 mb-3.5">
-                    {kpiRows.map((row, rowIdx) => (
-                        <View key={rowIdx} className="flex-row gap-3">
-                            {row.map((item) => (
-                                <KpiCard
+                <View style={cardSurface} className="p-4 mb-3.5">
+                    <View className="flex-row flex-wrap">
+                        {allKpis.map((item, idx) => {
+                            const isRight = idx % 2 === 1;
+                            const isBottom = idx >= 2;
+                            return (
+                                <View
                                     key={item.id}
-                                    item={item}
-                                    iconColor={primaryIconColor}
-                                    isSelected={selectedKpiId === item.id}
-                                    onPress={() =>
-                                        setSelectedKpiId((prev) => (prev === item.id ? null : item.id))
-                                    }
-                                />
-                            ))}
-                        </View>
-                    ))}
-
-                    {activeKpi && (
-                        <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl p-3.5 flex-row items-start gap-2.5">
-                            <MaterialIcons name={activeKpi.icon} size={18} color={primaryIconColor} style={{ marginTop: 1 }} />
-                            <View className="flex-1">
-                                <Text className="text-xs font-bold text-primary-900 dark:text-primary-200">
-                                    {activeKpi.label} · {activeKpi.value}
-                                </Text>
-                                <Text className="text-xs text-primary-900/85 dark:text-primary-200/85 mt-1 leading-5">
-                                    {activeKpi.explanation}
-                                </Text>
-                            </View>
-                            <TouchableOpacity
-                                hitSlop={8}
-                                onPress={() => setSelectedKpiId(null)}
-                                accessibilityRole="button"
-                            >
-                                <MaterialIcons name="close" size={16} color={primaryIconColor} />
-                            </TouchableOpacity>
-                        </View>
-                    )}
+                                    style={{
+                                        width: "50%",
+                                        paddingLeft: isRight ? 14 : 0,
+                                        paddingRight: isRight ? 0 : 14,
+                                        paddingTop: isBottom ? 12 : 0,
+                                        paddingBottom: isBottom ? 0 : 12,
+                                        borderLeftWidth: isRight ? 1 : 0,
+                                        borderLeftColor: tokens.hairline,
+                                        borderTopWidth: isBottom ? 1 : 0,
+                                        borderTopColor: tokens.hairline
+                                    }}
+                                >
+                                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium">
+                                        {item.label}
+                                    </Text>
+                                    <Text style={{ color: tokens.emphasisText }} className="text-[20px] font-bold mt-0.5" numberOfLines={1}>
+                                        {item.value}
+                                    </Text>
+                                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5" numberOfLines={1}>
+                                        {item.sub}
+                                    </Text>
+                                    {item.extraSub ? (
+                                        <Text style={{ color: palette.rating.again[mode] }} className="text-[13px] font-bold mt-0.5" numberOfLines={1}>
+                                            {item.extraSub}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                            );
+                        })}
+                    </View>
                 </View>
 
-                {/* Interactive Card State Distribution */}
-                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-3.5">
+                {/* Card states */}
+                <View style={cardSurface} className="p-4 mb-3.5">
                     <View className="flex-row items-center justify-between mb-3">
-                        <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">
+                        <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">
                             {t("stats.card_state_distribution")}
                         </Text>
-                        <Text className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-bold">
                             {totalCards.toLocaleString()}
                         </Text>
                     </View>
 
-                    <View className="h-3.5 w-full flex-row overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800 mb-3">
+                    <View style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }} className="h-3.5 w-full flex-row overflow-hidden mb-3">
                         {totalCards > 0 &&
                             maturitySegments.map((seg, idx) =>
                                 seg.count > 0 ? (
@@ -444,22 +377,22 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                                     prev === seg.key ? null : seg.key
                                                 )
                                             }
-                                            className={`flex-1 flex-row items-center justify-between px-2.5 py-2 rounded-lg border ${
-                                                isSel
-                                                    ? "bg-primary-50/70 dark:bg-primary-950/50 border-primary-300 dark:border-primary-800"
-                                                    : "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700"
-                                            }`}
+                                            style={{
+                                                backgroundColor: isSel ? tokens.controlFillSelected : tokens.controlFillRaise,
+                                                borderRadius: tokens.controlRadius
+                                            }}
+                                            className="flex-1 flex-row items-center justify-between px-2.5 py-2"
                                         >
                                             <View className="flex-row items-center gap-2 flex-1 pr-1">
                                                 <View
                                                     style={{ backgroundColor: seg.color }}
                                                     className="w-2.5 h-2.5 rounded-sm"
                                                 />
-                                                <Text className="text-xs font-medium text-gray-700 dark:text-gray-300" numberOfLines={1}>
+                                                <Text style={{ color: isSel ? tokens.title : tokens.primaryText }} className="text-[13px] font-medium" numberOfLines={1}>
                                                     {seg.label}
                                                 </Text>
                                             </View>
-                                            <Text className="text-xs font-bold text-gray-800 dark:text-gray-200">
+                                            <Text style={{ color: tokens.emphasisText }} className="text-[13px] font-bold">
                                                 {seg.count.toLocaleString()} ({pct}%)
                                             </Text>
                                         </TouchableOpacity>
@@ -469,43 +402,26 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                         ))}
                     </View>
 
-                    {activeMaturity && (
-                        <View className="mt-3 pt-2.5 border-t border-gray-200 dark:border-gray-700 flex-row items-start gap-2">
-                            <View
-                                style={{ backgroundColor: activeMaturity.color }}
-                                className="w-3 h-3 rounded-sm mt-1"
-                            />
-                            <View className="flex-1">
-                                <Text className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                                    {activeMaturity.label}: {activeMaturity.count.toLocaleString()}{" "}
-                                    ({totalCards > 0 ? Math.round((activeMaturity.count / totalCards) * 100) : 0}%)
-                                </Text>
-                                <Text className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 leading-4">
-                                    {activeMaturity.explain}
-                                </Text>
-                            </View>
-                        </View>
-                    )}
                 </View>
 
-                {/* Interactive Answer Ratings */}
-                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-3.5">
+                {/* Ratings */}
+                <View style={cardSurface} className="p-4 mb-3.5">
                     <View className="flex-row items-center justify-between mb-3">
-                        <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">
+                        <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">
                             {t("stats.answer_ratings")}
                         </Text>
-                        <Text className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-bold">
                             {t("stats.total_count").replace("{count}", String(totalRatings))}
                         </Text>
                     </View>
 
                     {totalRatings === 0 ? (
-                        <Text className="text-xs text-gray-500 dark:text-gray-400">
+                        <Text style={{ color: tokens.secondaryText }} className="text-[13px]">
                             {t("stats.no_ratings_yet")}
                         </Text>
                     ) : (
                         <>
-                            <View className="h-3.5 w-full flex-row overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800 mb-3">
+                            <View style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }} className="h-3.5 w-full flex-row overflow-hidden mb-3">
                                 {ratingItems.map((r, idx) =>
                                     r.count > 0 ? (
                                         <TouchableOpacity
@@ -516,8 +432,8 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                                     prev === r.key ? null : r.key
                                                 )
                                             }
-                                            className={r.barClass}
                                             style={{
+                                                backgroundColor: r.barColor,
                                                 flexGrow: r.count,
                                                 opacity:
                                                     selectedRatingKey && selectedRatingKey !== r.key
@@ -543,19 +459,19 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                                     prev === r.key ? null : r.key
                                                 )
                                             }
-                                            className={`flex-1 items-center py-2 px-1 rounded-xl border ${
-                                                isSel
-                                                    ? "bg-primary-50/70 dark:bg-primary-950/50 border-primary-300 dark:border-primary-800"
-                                                    : "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700"
-                                            }`}
+                                            style={{
+                                                backgroundColor: isSel ? tokens.controlFillSelected : tokens.controlFillRaise,
+                                                borderRadius: tokens.controlRadius
+                                            }}
+                                            className="flex-1 items-center py-2 px-1"
                                         >
-                                            <Text className={`text-xs font-bold ${r.textClass}`} numberOfLines={1}>
+                                            <Text style={{ color: r.textColor }} className="text-[13px] font-bold" numberOfLines={1}>
                                                 {r.label}
                                             </Text>
-                                            <Text className="text-xs font-bold text-gray-800 dark:text-gray-200 mt-0.5">
+                                            <Text style={{ color: tokens.emphasisText }} className="text-[13px] font-bold mt-0.5">
                                                 {r.count}
                                             </Text>
-                                            <Text className="text-[11px] text-gray-500 dark:text-gray-400">
+                                            <Text style={{ color: tokens.secondaryText }} className="text-[11px]">
                                                 {pct}%
                                             </Text>
                                         </TouchableOpacity>
@@ -563,28 +479,17 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                 })}
                             </View>
 
-                            {activeRating && (
-                                <View className="mt-3 pt-2.5 border-t border-gray-200 dark:border-gray-700">
-                                    <Text className={`text-xs font-bold ${activeRating.textClass}`}>
-                                        {activeRating.label}: {activeRating.count.toLocaleString()} (
-                                        {Math.round((activeRating.count / totalRatings) * 100)}%)
-                                    </Text>
-                                    <Text className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 leading-4">
-                                        {activeRating.explain}
-                                    </Text>
-                                </View>
-                            )}
                         </>
                     )}
                 </View>
 
-                {/* Interactive Achievement Badges */}
-                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-4">
+                {/* Badges */}
+                <View style={cardSurface} className="p-4 mb-4">
                     <View className="flex-row items-center justify-between mb-3">
-                        <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">
+                        <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">
                             {t("stats.badges")}
                         </Text>
-                        <Text className="text-xs font-bold text-primary-700 dark:text-primary-300">
+                        <Text style={{ color: tokens.highlight }} className="text-[13px] font-bold">
                             {t("stats.badges_summary_sub")
                                 .replace("{earned}", String(earnedBadges.length))
                                 .replace("{total}", String(badges.length))}
@@ -603,30 +508,29 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                             prev === badge.id ? null : badge.id
                                         )
                                     }
-                                    className={`flex-row items-center gap-1.5 px-3 py-2 rounded-lg border ${
-                                        isSel
-                                            ? "bg-primary-100 dark:bg-primary-900/70 border-primary-500 dark:border-primary-400"
+                                    style={{
+                                        backgroundColor: isSel
+                                            ? tokens.controlFillSelected
                                             : badge.unlocked
-                                            ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
-                                            : "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
-                                    }`}
+                                            ? tokens.controlFillRaise
+                                            : tokens.controlFill,
+                                        borderRadius: tokens.controlRadius
+                                    }}
+                                    className="flex-row items-center gap-1.5 px-3 py-2"
                                 >
                                     <MaterialIcons
                                         name={badge.unlocked ? "emoji-events" : "radio-button-unchecked"}
                                         size={14}
-                                        color={badge.unlocked ? primaryIconColor : isDark ? "#8E8496" : "#9A90A8"}
+                                        color={badge.unlocked ? tokens.highlight : tokens.mutedText}
                                     />
                                     <Text
-                                        className={`text-xs font-bold ${
-                                            badge.unlocked
-                                                ? "text-primary-800 dark:text-primary-300"
-                                                : "text-gray-600 dark:text-gray-300"
-                                        }`}
+                                        style={{ color: badge.unlocked ? tokens.title : tokens.secondaryText }}
+                                        className="text-[13px] font-bold"
                                     >
                                         {t(badge.titleKey)}
                                     </Text>
                                     {!badge.unlocked ? (
-                                        <Text className="text-xs text-gray-500 dark:text-gray-400">
+                                        <Text style={{ color: tokens.secondaryText }} className="text-[13px]">
                                             ({badge.displayProgress.endsWith("%")
                                                 ? badge.displayProgress
                                                 : `${badge.current}/${badge.target}`})
@@ -644,31 +548,30 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                 : 0;
                         const remaining = Math.max(0, activeBadge.target - activeBadge.current);
                         return (
-                            <View className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                            <View style={{ borderTopWidth: 1, borderTopColor: tokens.hairline }} className="mt-3 pt-3">
                                 <View className="flex-row items-center justify-between">
-                                    <Text className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                                    <Text style={{ color: tokens.emphasisText }} className="text-[13px] font-bold">
                                         {t(activeBadge.titleKey)}
                                     </Text>
-                                    <Text className="text-xs font-bold text-primary-700 dark:text-primary-300">
+                                    <Text style={{ color: tokens.highlight }} className="text-[13px] font-bold">
                                         {activeBadge.unlocked
                                             ? t("stats.unlocked")
                                             : `${pct}%`}
                                     </Text>
                                 </View>
-                                <Text className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5">
                                     {t(activeBadge.descKey)}
                                 </Text>
-                                <View className="h-2 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden mt-2">
+                                <View style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }} className="h-2 w-full overflow-hidden mt-2">
                                     <View
-                                        className={`h-full rounded-full ${
-                                            activeBadge.unlocked
-                                                ? "bg-primary-600 dark:bg-primary-500"
-                                                : "bg-amber-500"
-                                        }`}
-                                        style={{ width: `${activeBadge.unlocked ? 100 : pct}%` }}
+                                        className="h-full"
+                                        style={{
+                                            backgroundColor: activeBadge.unlocked ? tokens.highlight : palette.rating.hard[mode],
+                                            width: `${activeBadge.unlocked ? 100 : pct}%`
+                                        }}
                                     />
                                 </View>
-                                <Text className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                <Text style={{ color: tokens.secondaryText }} className="text-[11px] mt-1">
                                     {activeBadge.displayProgress.endsWith("%") && !activeBadge.unlocked
                                         ? `${activeBadge.displayProgress} / ${activeBadge.target}%`
                                         : `${activeBadge.displayProgress}${
@@ -686,9 +589,9 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                     activeOpacity={0.8}
                     onPress={() => switchViewMode("details")}
                     accessibilityRole="button"
-                    className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 py-3.5 px-4 rounded-xl flex-row items-center justify-center gap-2"
+                    className="self-center min-h-[44px] px-2 flex-row items-center justify-center gap-1.5"
                 >
-                    <Text className="text-sm font-bold text-primary-800 dark:text-primary-300">
+                    <Text style={{ color: tokens.highlight }} className="text-[15px] font-medium">
                         {t("stats.view_full_details")}
                     </Text>
                     <MaterialIcons name="arrow-forward" size={16} color={primaryIconColor} />
@@ -751,12 +654,12 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                 : t("stats.fsrs_hourly_sub");
 
         return (
-            <View className="bg-white dark:bg-gray-900 p-5 rounded-xl border border-gray-200 dark:border-gray-600 mb-6">
-                <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm mb-2.5">
+            <View style={cardSurface} className="p-5 mb-6">
+                <Text style={{ color: tokens.emphasisText }} className="font-bold text-[15px] mb-2.5">
                     {t("stats.fsrs_histogram_title")}
                 </Text>
 
-                <View className="flex-row bg-gray-100 dark:bg-gray-800 p-1 rounded-xl border border-gray-200 dark:border-gray-700 mb-3 gap-1">
+                <View style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius, ...tokens.controlShadow.chip }} className="flex-row p-1 mb-3 gap-1">
                     {tabs.map((tab) => {
                         const active = fsrsExplorerTab === tab.key;
                         return (
@@ -769,23 +672,20 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                 }}
                                 accessibilityRole="tab"
                                 accessibilityState={{ selected: active }}
-                                className={`flex-1 flex-row items-center justify-center py-2 px-1.5 rounded-lg gap-1 ${
-                                    active
-                                        ? "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
-                                        : "border border-transparent"
-                                }`}
+                                style={{
+                                    backgroundColor: active ? tokens.controlFillSelected : "transparent",
+                                    borderRadius: tokens.controlRadius
+                                }}
+                                className="flex-1 flex-row items-center justify-center py-2 px-1.5 gap-1"
                             >
                                 <MaterialIcons
                                     name={tab.icon}
                                     size={13}
-                                    color={active ? primaryIconColor : isDark ? "#8E8496" : "#655C74"}
+                                    color={active ? tokens.highlight : tokens.mutedText}
                                 />
                                 <Text
-                                    className={`text-xs font-bold ${
-                                        active
-                                            ? "text-primary-800 dark:text-primary-300"
-                                            : "text-gray-500 dark:text-gray-400"
-                                    }`}
+                                    style={{ color: active ? tokens.title : tokens.secondaryText }}
+                                    className="text-[13px] font-bold"
                                     numberOfLines={1}
                                 >
                                     {tab.label}
@@ -795,13 +695,13 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                     })}
                 </View>
 
-                <Text className="text-xs text-gray-500 dark:text-gray-400 mb-3 leading-4">
+                <Text style={{ color: tokens.secondaryText }} className="text-[13px] mb-3 leading-4">
                     {subtitle}
                 </Text>
 
                 {selectedItem && (
-                    <View className="bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900 rounded-xl px-3.5 py-2 mb-3 flex-row items-center justify-between">
-                        <Text className="text-xs font-bold text-primary-900 dark:text-primary-200">
+                    <View style={raisedSurface} className="px-3.5 py-2 mb-3 flex-row items-center justify-between">
+                        <Text style={{ color: tokens.title }} className="text-[13px] font-bold">
                             {fsrsExplorerTab === "hourly"
                                 ? t("stats.fsrs_hour_detail")
                                       .replace("{label}", selectedItem.detailLabel ?? selectedItem.label)
@@ -829,7 +729,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                 className="flex-1 items-center justify-end h-full"
                             >
                                 {item.count > 0 && isSel && (
-                                    <Text className="text-[10px] font-bold text-primary-800 dark:text-primary-300 mb-1" numberOfLines={1}>
+                                    <Text style={{ color: tokens.highlight }} className="text-[10px] font-bold mb-1" numberOfLines={1}>
                                         {item.count}
                                     </Text>
                                 )}
@@ -837,17 +737,11 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                     style={{
                                         height: h > 0 ? h : isSel ? 6 : 3,
                                         width: "68%",
-                                        backgroundColor: isSel
-                                            ? primaryIconColor
-                                            : h > 0
-                                            ? isDark
-                                                ? "#5F5468"
-                                                : "#CBC5EA"
-                                            : isDark
-                                            ? "#332E36"
-                                            : "#EDE9F4"
+                                        backgroundColor: h > 0 ? tokens.highlight : tokens.controlFillRaise,
+                                        opacity: isSel || h === 0 ? 1 : 0.45,
+                                        borderTopLeftRadius: 3,
+                                        borderTopRightRadius: 3
                                     }}
-                                    className="rounded-t-md"
                                 />
                             </TouchableOpacity>
                         );
@@ -866,11 +760,8 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                             >
                                 <Text
                                     numberOfLines={1}
-                                    className={`text-[9px] ${
-                                        isSel
-                                            ? "font-bold text-primary-800 dark:text-primary-300"
-                                            : "text-gray-500 dark:text-gray-400"
-                                    }`}
+                                    style={{ color: isSel ? tokens.title : tokens.secondaryText }}
+                                    className={`text-[9px] ${isSel ? "font-bold" : ""}`}
                                 >
                                     {item.label}
                                 </Text>
@@ -894,10 +785,8 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
 
             {renderFsrsExplorerCard(data)}
 
-            <CardStateBar data={data.cardStateDist} />
-
-            <View className="bg-white dark:bg-gray-900 p-5 rounded-xl border border-gray-200 dark:border-gray-600 mb-6">
-                <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm mb-3">
+            <View style={cardSurface} className="p-5 mb-6">
+                <Text style={{ color: tokens.emphasisText }} className="font-bold text-[15px] mb-3">
                     {t("stats.study_time_and_metrics")}
                 </Text>
 
@@ -917,47 +806,47 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                 <StatRow
                     label={t("stats.leech_cards")}
                     value={`${data.leechCount}`}
-                    valueClass={data.leechCount > 0 ? "text-rose-600 dark:text-rose-400" : undefined}
+                    valueColor={data.leechCount > 0 ? palette.rating.again[mode] : undefined}
                 />
 
-                <View className="border-t border-gray-200 dark:border-gray-700 mt-3 pt-3">
+                <View style={{ borderTopWidth: 1, borderTopColor: tokens.hairline }} className="mt-3 pt-3">
                     <View className="flex-row items-center justify-between mb-1">
-                        <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
+                        <Text style={{ color: tokens.emphasisText }} className="font-bold text-[15px]">
                             {t("stats.answer_ratings")}
                         </Text>
-                        <Text className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-bold">
                             {t("stats.total_count").replace("{count}", String(data.ratingDist.totalCount))}
                         </Text>
                     </View>
                     <StatRow
                         label={t("stats.answer_again")}
                         value={`${data.ratingDist.againCount}`}
-                        valueClass="text-rose-600 dark:text-rose-400"
+                        valueColor={palette.rating.again[mode]}
                     />
                     <StatRow
                         label={t("stats.answer_hard")}
                         value={`${data.ratingDist.hardCount}`}
-                        valueClass="text-amber-600 dark:text-amber-400"
+                        valueColor={palette.rating.hard[mode]}
                     />
                     <StatRow
                         label={t("stats.answer_good")}
                         value={`${data.ratingDist.goodCount}`}
-                        valueClass="text-grade-goodText dark:text-grade-goodText-dark"
+                        valueColor={palette.rating.good[mode]}
                     />
                     <StatRow
                         label={t("stats.answer_easy")}
                         value={`${data.ratingDist.easyCount}`}
-                        valueClass="text-primary-700 dark:text-primary-300"
+                        valueColor={tokens.highlight}
                     />
                 </View>
             </View>
 
-            <View className="bg-white dark:bg-gray-900 p-5 rounded-xl border border-gray-200 dark:border-gray-600 mb-6">
+            <View style={cardSurface} className="p-5 mb-6">
                 <View className="flex-row items-center justify-between mb-2">
-                    <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
+                    <Text style={{ color: tokens.emphasisText }} className="font-bold text-[15px]">
                         {t("stats.badges")}
                     </Text>
-                    <Text className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-bold">
                         {`${earnedBadges.length}/${badges.length}`}
                     </Text>
                 </View>
@@ -970,32 +859,31 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                     return (
                         <View
                             key={badge.id}
-                            className="py-3 border-b border-gray-100 dark:border-gray-800 last:border-b-0"
+                            className="py-3"
                         >
                             <View className="flex-row items-center justify-between">
-                                <Text className="text-gray-700 dark:text-gray-200 text-base font-bold flex-1 pr-3">
+                                <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold flex-1 pr-3">
                                     {t(badge.titleKey)}
                                 </Text>
                                 {badge.unlocked && (
-                                    <Text className="text-xs font-bold text-primary-700 dark:text-primary-400">
+                                    <Text style={{ color: tokens.highlight }} className="text-[13px] font-bold">
                                         {t("stats.unlocked")}
                                     </Text>
                                 )}
                             </View>
-                            <Text className="text-gray-500 dark:text-gray-400 text-xs mt-1">
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-1">
                                 {t(badge.descKey)}
                             </Text>
-                            <View className="h-2 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden mt-2.5">
+                            <View style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }} className="h-2 w-full overflow-hidden mt-2.5">
                                 <View
-                                    className={`h-full rounded-full ${
-                                        badge.unlocked
-                                            ? "bg-primary-600 dark:bg-primary-500"
-                                            : "bg-red-600 dark:bg-red-500"
-                                    }`}
-                                    style={{ width: `${badge.unlocked ? 100 : pct}%` }}
+                                    className="h-full"
+                                    style={{
+                                        backgroundColor: badge.unlocked ? tokens.highlight : palette.rating.hard[mode],
+                                        width: `${badge.unlocked ? 100 : pct}%`
+                                    }}
                                 />
                             </View>
-                            <Text className="text-gray-500 dark:text-gray-400 text-xs mt-1.5">
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-1.5">
                                 {badge.displayProgress.endsWith("%") && !badge.unlocked
                                     ? `${badge.displayProgress} / ${badge.target}%`
                                     : `${badge.displayProgress}${
@@ -1014,16 +902,16 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
     return (
         <ScrollView
             ref={scrollRef}
-            className="flex-1 px-5 pt-4"
+            className="flex-1 px-6 pt-4"
             contentContainerStyle={{ paddingBottom }}
             showsVerticalScrollIndicator={false}
             refreshControl={
-                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#5F4F73"]} />
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[tokens.highlight]} />
             }
         >
             {stats && (
                 <>
-                    <View className="bg-gray-100 dark:bg-gray-800 p-1 rounded-xl flex-row border border-gray-200 dark:border-gray-700 mb-4">
+                    <View style={{ backgroundColor: tokens.controlFill, borderRadius: tokens.controlRadius, ...tokens.controlShadow.chip }} className="p-1 flex-row mb-4">
                         {(["summary", "details"] as const).map((tabKey) => {
                             const active = viewMode === tabKey;
                             return (
@@ -1033,18 +921,15 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                     onPress={() => switchViewMode(tabKey)}
                                     accessibilityRole="button"
                                     accessibilityState={{ selected: active }}
-                                    className={`flex-1 py-2.5 rounded-lg items-center justify-center ${
-                                        active
-                                            ? "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
-                                            : "border border-transparent"
-                                    }`}
+                                    style={{
+                                        backgroundColor: active ? tokens.controlFillSelected : "transparent",
+                                        borderRadius: tokens.controlRadius
+                                    }}
+                                    className="flex-1 py-2.5 items-center justify-center"
                                 >
                                     <Text
-                                        className={`text-sm font-bold ${
-                                            active
-                                                ? "text-primary-800 dark:text-primary-300"
-                                                : "text-gray-500 dark:text-gray-400"
-                                        }`}
+                                        style={{ color: active ? tokens.title : tokens.secondaryText }}
+                                        className="text-[15px] font-bold"
                                     >
                                         {t(tabKey === "summary" ? "stats.tab_summary" : "stats.tab_details")}
                                     </Text>

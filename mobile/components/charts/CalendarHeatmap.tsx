@@ -3,7 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity } from "react-native";
 import Svg, { Rect, Text as SvgText, G } from "react-native-svg";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColorScheme } from "nativewind";
-import { palette } from "../../constants/theme";
+import { palette, controlTokens } from "../../constants/theme";
 import { HeatmapDay } from "../../db/helpers/user-stats";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 
@@ -23,6 +23,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     const { colorScheme } = useColorScheme();
     const { t, settings } = useAppSettings();
     const isDark = colorScheme === "dark";
+    const tokens = controlTokens(isDark);
     const localeMap: Record<string, string> = {
         id: "id-ID",
         en: "en-US",
@@ -41,13 +42,12 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
         selectedDateStr ?? (!hasClearedSelection && days.length > 0 ? days[days.length - 1].dateStr : null);
     const selectedDay = effectiveDateStr ? days.find((d) => d.dateStr === effectiveDateStr) ?? null : null;
     const scrollRef = useRef<ScrollView>(null);
-    const [viewportWidth, setViewportWidth] = useState(0);
 
     const cellSize = 14;
     const cellGap = 4;
     const labelOffsetX = 30;
     const labelOffsetY = 18;
-    const labelColor = isDark ? palette.text.muted.dark : palette.text.muted.light;
+    const labelColor = isDark ? palette.text.secondary.dark : palette.text.secondary.light;
     const weekCount = 53;
 
     const gridWidth = labelOffsetX + weekCount * (cellSize + cellGap);
@@ -102,25 +102,26 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             Number(day.dateStr.slice(8, 10))
         ).toLocaleDateString(localeTag, { day: "numeric", month: "long" });
 
-    const canScroll = viewportWidth > 0 && gridWidth > viewportWidth;
-
     const scrollToNow = () => {
         scrollRef.current?.scrollTo({ x: gridWidth, animated: false });
     };
 
     return (
-        <View className="bg-white dark:bg-gray-900 p-5 rounded-xl border border-gray-200 dark:border-gray-600 mb-6">
+        <View
+            style={{ backgroundColor: tokens.controlFill, borderRadius: tokens.controlRadius, ...tokens.controlShadow.card }}
+            className="p-5 mb-6"
+        >
             <View className="flex-row justify-between items-center mb-3">
-                <Text className="text-gray-700 dark:text-gray-300 font-bold text-sm">
+                <Text style={{ color: tokens.emphasisText }} className="font-bold text-[15px]">
                     {t("stats.review_heatmap")}
                 </Text>
-                <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold">
+                <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-bold">
                     {activeDaysCount === 1 ? t("stats.days_active_one") : t("stats.days_active").replace("{count}", String(activeDaysCount))}
                 </Text>
             </View>
 
             <View className="flex-row items-center gap-1.5 mb-4">
-                <Text className="text-[11px] text-gray-500 dark:text-gray-400">{t("stats.less")}</Text>
+                <Text style={{ color: tokens.secondaryText }} className="text-[11px]">{t("stats.less")}</Text>
                 {tiers.map((color, idx) => (
                     <View
                         key={idx}
@@ -128,40 +129,31 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                         className="w-3 h-3 rounded-xs"
                     />
                 ))}
-                <Text className="text-[11px] text-gray-500 dark:text-gray-400">{t("stats.more")}</Text>
-                <Text className="text-[11px] text-gray-400 dark:text-gray-500 ml-1">
-                    {t("stats.heatmap_scale")}
-                </Text>
+                <Text style={{ color: tokens.secondaryText }} className="text-[11px]">{t("stats.more")}</Text>
             </View>
 
             <View className="mb-4">
                 <View className="flex-row items-center justify-between py-2.5">
-                    <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">{t("stats.total_reviews")}</Text>
-                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">{totalReviews.toLocaleString()}</Text>
+                    <Text style={{ color: tokens.secondaryText }} className="text-[15px] flex-1 pr-4">{t("stats.total_reviews")}</Text>
+                    <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">{totalReviews.toLocaleString()}</Text>
                 </View>
                 <View className="flex-row items-center justify-between py-2.5">
-                    <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">{t("stats.days_studied")}</Text>
-                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">{pctActive}%</Text>
+                    <Text style={{ color: tokens.secondaryText }} className="text-[15px] flex-1 pr-4">{t("stats.days_studied")}</Text>
+                    <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">{pctActive}%</Text>
                 </View>
                 <View className="flex-row items-center justify-between py-2.5">
-                    <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">{t("stats.daily_average")}</Text>
-                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">{dailyAvg}</Text>
+                    <Text style={{ color: tokens.secondaryText }} className="text-[15px] flex-1 pr-4">{t("stats.daily_average")}</Text>
+                    <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">{dailyAvg}</Text>
                 </View>
                 <View className="flex-row items-center justify-between py-2.5">
-                    <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">{t("stats.streak")}</Text>
-                    <Text className="text-gray-700 dark:text-gray-300 text-base font-bold">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[15px] flex-1 pr-4">{t("stats.streak")}</Text>
+                    <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">
                         {t("stats.days_short").replace("{count}", String(currentStreak))}
                     </Text>
                 </View>
             </View>
 
-            {canScroll ? (
-                <Text className="text-[11px] text-gray-400 dark:text-gray-500 mb-1.5">
-                    {t("stats.heatmap_scroll_hint")}
-                </Text>
-            ) : null}
-
-            <View onLayout={(e) => setViewportWidth(e.nativeEvent.layout.width)}>
+            <View>
                 <ScrollView
                     ref={scrollRef}
                     horizontal
@@ -235,12 +227,12 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             </View>
 
             {selectedDay && (
-                <View className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-600 flex-row justify-between items-center">
+                <View style={{ borderTopWidth: 1, borderTopColor: tokens.hairline }} className="mt-4 pt-3 flex-row justify-between items-center">
                     <View className="flex-1 pr-3">
-                        <Text className="text-gray-700 dark:text-gray-300 font-bold text-base">
+                        <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">
                             {dayLabel(selectedDay)}
                         </Text>
-                        <Text className="text-gray-500 dark:text-gray-400 text-base mt-0.5">
+                        <Text style={{ color: tokens.secondaryText }} className="text-[15px] mt-0.5">
                             {selectedDay.count === 0
                                 ? t("stats.no_reviews_day")
                                 : t("stats.cards_reviewed").replace("{count}", String(selectedDay.count))}
@@ -259,7 +251,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                         <MaterialIcons
                             name="close"
                             size={20}
-                            color={isDark ? palette.text.muted.dark : palette.text.muted.light}
+                            color={tokens.secondaryText}
                         />
                     </TouchableOpacity>
                 </View>

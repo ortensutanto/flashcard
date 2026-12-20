@@ -10,6 +10,7 @@ import {
 import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { controlTokens } from "../constants/theme";
 import { LanguageSwitcherHost, LanguageSwitcherPill } from "./LanguageSwitcherPill";
 
 interface AppGuideModalProps {
@@ -32,34 +33,30 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
-    const primaryIconColor = isDark ? "#B7A8C6" : "#5F4F73";
+    const tokens = controlTokens(isDark);
 
     if (!visible) {
         return null;
     }
 
-    const steps: { id: string; icon: IconName; title: string; desc: string }[] = [
+    const steps: { id: string; title: string; desc: string }[] = [
         {
             id: "step1",
-            icon: "add-circle-outline",
             title: t("app_guide.step1_title"),
             desc: t("app_guide.step1_desc")
         },
         {
             id: "step2",
-            icon: "layers",
             title: t("app_guide.step2_title"),
             desc: t("app_guide.step2_desc")
         },
         {
             id: "step3",
-            icon: "school",
             title: t("app_guide.step3_title"),
             desc: t("app_guide.step3_desc")
         },
         {
             id: "step4",
-            icon: "bar-chart",
             title: t("app_guide.step4_title"),
             desc: t("app_guide.step4_desc")
         }
@@ -81,126 +78,127 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
             onRequestClose={onClose}
         >
             <LanguageSwitcherHost resetKey={visible}>
-            <View className="flex-1 bg-black/55 justify-center items-center px-5 py-6">
-                <Pressable
-                    className="absolute inset-0"
-                    onPress={onClose}
-                    accessibilityLabel={t("app_guide.a11y_close")}
-                />
+                <View className="flex-1 bg-black/50 justify-center items-center px-5 py-6">
+                    <Pressable
+                        className="absolute inset-0"
+                        onPress={onClose}
+                        accessibilityLabel={t("app_guide.a11y_close")}
+                    />
 
-                <View
-                    accessibilityViewIsModal
-                    className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
-                    style={{
-                        maxHeight: "88%",
-                        shadowColor: "#000",
-                        shadowOpacity: isDark ? 0.55 : 0.2,
-                        shadowRadius: 32,
-                        shadowOffset: { width: 0, height: 14 },
-                        elevation: 20
-                    }}
-                >
                     <View
-                        style={{ zIndex: 40 }}
-                        className="px-5 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700 flex-row items-center justify-between gap-2"
+                        accessibilityViewIsModal
+                        style={{
+                            width: "100%",
+                            maxWidth: 420,
+                            maxHeight: "88%",
+                            backgroundColor: tokens.controlFill,
+                            borderRadius: tokens.controlRadius,
+                            ...tokens.controlShadow.card
+                        }}
                     >
-                        <View className="flex-row items-center gap-2 flex-1">
-                            <View className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                <MaterialIcons name="help-outline" size={18} color={primaryIconColor} />
-                            </View>
-                            <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1" numberOfLines={1}>
+                        <View
+                            style={{ zIndex: 40 }}
+                            className="px-5 pt-4 pb-3 flex-row items-center justify-between gap-2"
+                        >
+                            <Text
+                                style={{ color: tokens.title }}
+                                className="text-lg font-bold flex-1"
+                                numberOfLines={1}
+                            >
                                 {t("app_guide.title")}
                             </Text>
+
+                            <View className="flex-row items-center gap-2">
+                                <LanguageSwitcherPill />
+
+                                <TouchableOpacity
+                                    activeOpacity={0.6}
+                                    onPress={onClose}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t("app_guide.a11y_close")}
+                                    style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8 }}
+                                >
+                                    <MaterialIcons name="close" size={22} color={tokens.primaryText} />
+                                </TouchableOpacity>
+                            </View>
                         </View>
 
-                        <View className="flex-row items-center gap-2">
-                            <LanguageSwitcherPill />
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} />
 
+                        <ScrollView
+                            showsVerticalScrollIndicator={false}
+                            bounces={false}
+                            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 }}
+                        >
+                            <Text style={{ color: tokens.secondaryText }} className="text-sm mb-4">
+                                {t("app_guide.subtitle")}
+                            </Text>
+
+                            <View className="gap-2.5 mb-6">
+                                {steps.map((step) => (
+                                    <View
+                                        key={step.id}
+                                        style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                        className="p-3.5"
+                                    >
+                                        <View className="flex-1">
+                                            <Text style={{ color: tokens.title }} className="text-sm font-bold">
+                                                {step.title}
+                                            </Text>
+                                            <Text style={{ color: tokens.secondaryText }} className="text-xs mt-1">
+                                                {step.desc}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                ))}
+                            </View>
+
+                            {shortcuts.length > 0 && (
+                                <View>
+                                    <Text style={{ color: tokens.secondaryText }} className="text-xs font-medium mb-2.5">
+                                        {t("app_guide.shortcuts_title")}
+                                    </Text>
+                                    <View className="flex-row flex-wrap gap-2">
+                                        {shortcuts.map((item) => (
+                                            <TouchableOpacity
+                                                key={item.id}
+                                                activeOpacity={0.8}
+                                                onPress={() => {
+                                                    onClose();
+                                                    item.onPress?.();
+                                                }}
+                                                accessibilityRole="button"
+                                                style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                                                className="flex-row items-center gap-1.5 px-3 py-2.5"
+                                            >
+                                                <MaterialIcons name={item.icon} size={15} color={tokens.highlight} />
+                                                <Text style={{ color: tokens.primaryText }} className="text-xs font-medium">
+                                                    {item.label}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </View>
+                            )}
+                        </ScrollView>
+
+                        <View style={{ height: 1, backgroundColor: tokens.hairline }} />
+
+                        <View className="px-5 pt-4 pb-5">
                             <TouchableOpacity
-                                activeOpacity={0.75}
+                                activeOpacity={0.85}
                                 onPress={onClose}
-                                hitSlop={8}
                                 accessibilityRole="button"
-                                accessibilityLabel={t("app_guide.a11y_close")}
-                                className="w-8 h-8 rounded-lg items-center justify-center"
+                                style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                                className="py-3.5 items-center justify-center"
                             >
-                                <MaterialIcons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
+                                <Text style={{ color: tokens.highlightInk }} className="text-sm font-medium">
+                                    {t("app_guide.got_it")}
+                                </Text>
                             </TouchableOpacity>
                         </View>
                     </View>
-
-                    <ScrollView
-                        showsVerticalScrollIndicator={false}
-                        bounces={false}
-                        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 }}
-                    >
-                        <Text className="text-xs text-gray-600 dark:text-gray-400 mb-4 leading-5">
-                            {t("app_guide.subtitle")}
-                        </Text>
-
-                        <View className="gap-3 mb-5">
-                            {steps.map((step) => (
-                                <View
-                                    key={step.id}
-                                    className="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-xl p-3.5 flex-row items-start gap-3"
-                                >
-                                    <View className="w-9 h-9 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center mt-0.5">
-                                        <MaterialIcons name={step.icon} size={18} color={primaryIconColor} />
-                                    </View>
-                                    <View className="flex-1">
-                                        <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">
-                                            {step.title}
-                                        </Text>
-                                        <Text className="text-xs text-gray-600 dark:text-gray-300 mt-1 leading-5">
-                                            {step.desc}
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))}
-                        </View>
-
-                        {shortcuts.length > 0 && (
-                            <View>
-                                <Text className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2.5">
-                                    {t("app_guide.shortcuts_title")}
-                                </Text>
-                                <View className="flex-row flex-wrap gap-2">
-                                    {shortcuts.map((item) => (
-                                        <TouchableOpacity
-                                            key={item.id}
-                                            activeOpacity={0.8}
-                                            onPress={() => {
-                                                onClose();
-                                                item.onPress?.();
-                                            }}
-                                            accessibilityRole="button"
-                                            className="flex-row items-center gap-1.5 px-3 py-2 rounded-xl bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-900"
-                                        >
-                                            <MaterialIcons name={item.icon} size={15} color={primaryIconColor} />
-                                            <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
-                                                {item.label}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
-                            </View>
-                        )}
-                    </ScrollView>
-
-                    <View className="px-5 pt-3 pb-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-                        <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={onClose}
-                            accessibilityRole="button"
-                            className="bg-primary-800 active:bg-primary-900 py-3.5 rounded-xl items-center justify-center"
-                        >
-                            <Text className="text-white font-bold text-sm">
-                                {t("app_guide.got_it")}
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
                 </View>
-            </View>
             </LanguageSwitcherHost>
         </Modal>
     );

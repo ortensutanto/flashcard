@@ -22,6 +22,8 @@ import {
 } from "../db/helpers/decks";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { CustomStudyModals } from "../components/CustomStudyModals";
+import ConfirmModal from "../components/ConfirmModal";
+import { palette } from "../constants/theme";
 
 export default function DeckOptionsScreen() {
     const { deckId, openCustomStudy } = useLocalSearchParams<{ deckId: string; openCustomStudy?: string }>();
@@ -35,6 +37,7 @@ export default function DeckOptionsScreen() {
     const [publishedDeckId, setPublishedDeckId] = useState<string | null>(null);
     const [deckTitle, setDeckTitle] = useState<string>("");
     const [isOptionsModalVisible, setIsOptionsModalVisible] = useState(false);
+    const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false);
 
     useEffect(() => {
         if (deckId) {
@@ -88,124 +91,177 @@ export default function DeckOptionsScreen() {
         setMaxReviews(Math.max(0, val));
     };
 
-    const handleDeleteDeck = () => {
-        Alert.alert(
-            t("deck_options.delete_deck_confirm_title"),
-            t("deck_options.delete_deck_confirm_msg"),
-            [
-                { text: t("deck_options.cancel"), style: "cancel" },
-                {
-                    text: t("deck_options.delete"),
-                    style: "destructive",
-                    onPress: async () => {
-                        try {
-                            await deleteDeckLocal(db, deckId);
-                            router.dismissTo("/");
-                        } catch {
-                            Alert.alert(t("deck_options.error_title"), t("deck_options.error_delete"));
-                        }
-                    }
-                }
-            ]
-        );
+    const performDeleteDeck = async () => {
+        setIsDeleteConfirmVisible(false);
+        try {
+            await deleteDeckLocal(db, deckId);
+            router.dismissTo("/");
+        } catch {
+            Alert.alert(t("deck_options.error_title"), t("deck_options.error_delete"));
+        }
     };
 
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+
+    const canvasBg = palette.canvas[mode];
+    const controlFill = palette.control.fill[mode];
+    const controlFillRaise = palette.control.fillRaise[mode];
+    const controlShadow = palette.control.shadow[mode];
+    const controlRadius = palette.control.radius;
+    const primaryText = palette.text.primary[mode];
+    const secondaryText = palette.text.secondary[mode];
+    const hairline = palette.border[mode];
+    const dangerColor = palette.danger[mode];
+    const titleColor = palette.primary.brightDark;
+    const highlightColor = isDark ? palette.primary.dark : palette.primary.default;
+    const highlightInk = isDark ? palette.primary.inkDark : palette.primary.ink;
+
+    const renderStepper = (
+        value: number,
+        onChange: (next: number) => void,
+        labelId: string
+    ) => (
+        <View className="flex-row items-center gap-1.5">
+            <TouchableOpacity
+                onPress={() => onChange(value - 1)}
+                activeOpacity={0.6}
+                accessibilityRole="button"
+                accessibilityLabel={`${labelId} −1`}
+                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: controlRadius, backgroundColor: controlFillRaise }}
+            >
+                <MaterialIcons name="remove" size={18} color={primaryText} />
+            </TouchableOpacity>
+            <TextInput
+                style={{
+                    width: 56,
+                    height: 40,
+                    borderRadius: controlRadius,
+                    backgroundColor: controlFillRaise,
+                    color: primaryText,
+                    textAlign: "center"
+                }}
+                className="text-base font-medium"
+                keyboardType="numeric"
+                value={String(value)}
+                onChangeText={(val) => onChange(parseInt(val, 10) || 0)}
+                selectionColor={highlightColor}
+                accessibilityLabel={labelId}
+            />
+            <TouchableOpacity
+                onPress={() => onChange(value + 1)}
+                activeOpacity={0.6}
+                accessibilityRole="button"
+                accessibilityLabel={`${labelId} +1`}
+                style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: controlRadius, backgroundColor: controlFillRaise }}
+            >
+                <MaterialIcons name="add" size={18} color={primaryText} />
+            </TouchableOpacity>
+        </View>
+    );
 
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: t("deck_options.title"),
+                    headerShadowVisible: false,
+                    headerBackTitle: '',
+                    headerTintColor: primaryText,
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: '700',
+                        color: titleColor
+                    },
                     headerRight: () => (
-                        <TouchableOpacity onPress={handleSave} className="p-1">
-                            <MaterialIcons name="check" size={24} color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                        <TouchableOpacity
+                            onPress={handleSave}
+                            activeOpacity={0.85}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("deck_options.ok")}
+                            style={{
+                                width: 40,
+                                height: 40,
+                                borderRadius: controlRadius,
+                                backgroundColor: highlightColor,
+                                alignItems: "center",
+                                justifyContent: "center"
+                            }}
+                        >
+                            <MaterialIcons name="check" size={22} color={highlightInk} />
                         </TouchableOpacity>
                     )
                 }}
             />
 
-            <ScrollView className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false}>
-                <View className="mb-6">
-                    <Text className="text-primary-900 dark:text-primary-400 text-xs font-bold uppercase tracking-wider mb-5">
-                        {t("deck_options.daily_limits")}
-                    </Text>
+            <ScrollView
+                className="flex-1 px-6 pt-4"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingBottom: 40 }}
+            >
+                <Text style={{ color: secondaryText }} className="text-xs font-medium mb-2">
+                    {t("deck_options.daily_limits")}
+                </Text>
 
-                    <View className="flex-row justify-between items-center mb-6">
-                        <View className="flex-1 mr-2">
-                            <Text className="text-base font-bold text-gray-900 dark:text-white">{t("deck_options.new_cards")}</Text>
-                            <Text className="text-xs text-gray-400 dark:text-gray-500">{t("deck_options.cards_per_day")}</Text>
+                <View
+                    style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                    className="p-4 mb-6"
+                >
+                    <View className="flex-row items-center justify-between">
+                        <View className="flex-1 mr-3">
+                            <Text style={{ color: primaryText }} className="text-sm font-medium">
+                                {t("deck_options.new_cards")}
+                            </Text>
+                            <Text style={{ color: secondaryText }} className="text-xs mt-1">
+                                {t("deck_options.cards_per_day")}
+                            </Text>
                         </View>
-                        <View className="flex-row items-center gap-2">
-                            <TouchableOpacity
-                                onPress={() => updateNewCards(newCards - 1)}
-                                className="p-1"
-                            >
-                                <MaterialIcons name="remove-circle-outline" size={26} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                            </TouchableOpacity>
-                            <TextInput
-                                className="w-16 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2 py-1.5 text-center text-base font-bold text-gray-900 dark:text-white"
-                                keyboardType="numeric"
-                                value={String(newCards)}
-                                onChangeText={(val) => updateNewCards(parseInt(val, 10) || 0)}
-                            />
-                            <TouchableOpacity
-                                onPress={() => updateNewCards(newCards + 1)}
-                                className="p-1"
-                            >
-                                <MaterialIcons name="add-circle-outline" size={26} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                            </TouchableOpacity>
-                        </View>
+                        {renderStepper(newCards, updateNewCards, t("deck_options.new_cards"))}
                     </View>
 
-                    <View className="flex-row justify-between items-center mb-6">
-                        <View className="flex-1 mr-2">
-                            <Text className="text-base font-bold text-gray-900 dark:text-white">{t("deck_options.max_reviews")}</Text>
-                            <Text className="text-xs text-gray-400 dark:text-gray-500">{t("deck_options.cards_per_day")}</Text>
+                    <View style={{ height: 1, backgroundColor: hairline }} className="my-4" />
+
+                    <View className="flex-row items-center justify-between">
+                        <View className="flex-1 mr-3">
+                            <Text style={{ color: primaryText }} className="text-sm font-medium">
+                                {t("deck_options.max_reviews")}
+                            </Text>
+                            <Text style={{ color: secondaryText }} className="text-xs mt-1">
+                                {t("deck_options.cards_per_day")}
+                            </Text>
                         </View>
-                        <View className="flex-row items-center gap-2">
-                            <TouchableOpacity
-                                onPress={() => updateMaxReviews(maxReviews - 1)}
-                                className="p-1"
-                            >
-                                <MaterialIcons name="remove-circle-outline" size={26} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                            </TouchableOpacity>
-                            <TextInput
-                                className="w-16 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-2 py-1.5 text-center text-base font-bold text-gray-900 dark:text-white"
-                                keyboardType="numeric"
-                                value={String(maxReviews)}
-                                onChangeText={(val) => updateMaxReviews(parseInt(val, 10) || 0)}
-                            />
-                            <TouchableOpacity
-                                onPress={() => updateMaxReviews(maxReviews + 1)}
-                                className="p-1"
-                            >
-                                <MaterialIcons name="add-circle-outline" size={26} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                            </TouchableOpacity>
-                        </View>
+                        {renderStepper(maxReviews, updateMaxReviews, t("deck_options.max_reviews"))}
                     </View>
 
-                    <View className="flex-row justify-between items-center py-2">
-                        <Text className="text-sm font-bold text-gray-900 dark:text-white flex-1 mr-3">
+                    <View style={{ height: 1, backgroundColor: hairline }} className="my-4" />
+
+                    <View className="flex-row items-center justify-between">
+                        <Text style={{ color: primaryText }} className="text-sm font-medium flex-1 mr-3">
                             {t("deck_options.ignore_limit")}
                         </Text>
                         <Switch
                             value={ignoreLimit}
                             onValueChange={setIgnoreLimit}
-                            trackColor={{ false: isDark ? "#544A5E" : "#e2e8f0", true: "#5F4F73" }}
-                            thumbColor="#ffffff"
+                            trackColor={{ false: controlFillRaise, true: highlightColor }}
+                            thumbColor={palette.text.emphasis[mode]}
                         />
                     </View>
                 </View>
 
                 <TouchableOpacity
                     onPress={() => setIsOptionsModalVisible(true)}
-                    className="bg-primary-800 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-4"
+                    style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                    className="flex-row items-center justify-center gap-2.5 py-4 mb-3"
                     activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("deck_options.custom_study")}
                 >
-                    <MaterialIcons name="auto-awesome" size={18} color="white" />
-                    <Text className="text-white font-bold text-base">
+                    <MaterialIcons name="auto-awesome" size={20} color={highlightColor} />
+                    <Text style={{ color: primaryText }} className="text-sm font-medium">
                         {t("deck_options.custom_study")}
                     </Text>
                 </TouchableOpacity>
@@ -213,23 +269,29 @@ export default function DeckOptionsScreen() {
                 {publishedDeckId ? (
                     <TouchableOpacity
                         onPress={() => router.push({ pathname: "/edit-deck", params: { deckId } })}
-                        className="bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-900 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-4"
+                        style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                        className="flex-row items-center justify-center gap-2.5 py-4 mb-3"
                         activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("shared_decks.edit_listing")}
                     >
-                        <MaterialIcons name="cloud-upload" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                        <Text className="text-primary-800 dark:text-primary-300 font-bold text-base">
+                        <MaterialIcons name="cloud-upload" size={20} color={secondaryText} />
+                        <Text style={{ color: primaryText }} className="text-sm font-medium">
                             {t("shared_decks.edit_listing")}
                         </Text>
                     </TouchableOpacity>
                 ) : null}
 
                 <TouchableOpacity
-                    onPress={handleDeleteDeck}
-                    className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 py-4 rounded-2xl items-center justify-center flex-row gap-2 mb-8"
+                    onPress={() => setIsDeleteConfirmVisible(true)}
+                    style={{ backgroundColor: controlFill, borderRadius: controlRadius, ...controlShadow.card }}
+                    className="flex-row items-center justify-center gap-2.5 py-4 mb-8"
                     activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("deck_options.delete_deck")}
                 >
-                    <MaterialIcons name="delete" size={18} color="#e11d48" />
-                    <Text className="text-rose-600 dark:text-rose-400 font-bold text-base">
+                    <MaterialIcons name="delete" size={20} color={dangerColor} />
+                    <Text style={{ color: dangerColor }} className="text-sm font-medium">
                         {t("deck_options.delete_deck")}
                     </Text>
                 </TouchableOpacity>
@@ -240,6 +302,16 @@ export default function DeckOptionsScreen() {
                 deckTitle={deckTitle}
                 visible={isOptionsModalVisible}
                 onClose={() => setIsOptionsModalVisible(false)}
+            />
+
+            <ConfirmModal
+                visible={isDeleteConfirmVisible}
+                title={t("deck_options.delete_deck_confirm_title")}
+                message={t("deck_options.delete_deck_confirm_msg")}
+                confirmLabel={t("deck_options.delete")}
+                cancelLabel={t("deck_options.cancel")}
+                onCancel={() => setIsDeleteConfirmVisible(false)}
+                onConfirm={performDeleteDeck}
             />
         </SafeAreaView>
     );

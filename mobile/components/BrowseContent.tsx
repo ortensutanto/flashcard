@@ -23,6 +23,7 @@ import {
     CardSearchResult
 } from "../db/helpers/search";
 import { createCustomStudyFromCardIdsLocal } from "../db/helpers/custom-study";
+import { controlTokens } from "../constants/theme";
 
 const MAX_HISTORY = 5;
 
@@ -36,8 +37,19 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
     const tagFilterParams = useLocalSearchParams<{ selected?: string; matchAll?: string }>();
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
-    const isDark = colorScheme === "dark";
-    const mutedIcon = isDark ? "#B4ACBE" : "#8E8496";
+    const {
+        controlFill,
+        controlFillRaise,
+        controlFillSelected,
+        controlRadius,
+        controlShadow,
+        primaryText,
+        secondaryText,
+        mutedText,
+        highlight: highlightColor,
+        hairline,
+        title
+    } = controlTokens(colorScheme === "dark");
 
     const [query, setQuery] = useState("");
     const [history, setHistory] = useState<string[]>([]);
@@ -214,80 +226,82 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
 
     return (
         <ScrollView
-            className="flex-1 px-6 pt-6"
+            className="flex-1 px-6 pt-4"
             contentContainerStyle={{ paddingBottom }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
         >
-            <View className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-4 h-12 mb-4">
-                {isSearchingActive && (
-                    <TouchableOpacity
-                        hitSlop={8}
-                        onPress={handleResetAllSearch}
-                        className="mr-2.5 -ml-1"
-                        accessibilityLabel={t("browse.back_to_tags")}
-                        accessibilityRole="button"
-                    >
-                        <MaterialIcons name="arrow-back" size={22} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                    </TouchableOpacity>
-                )}
-
+            <View
+                style={{
+                    backgroundColor: controlFill,
+                    borderRadius: controlRadius,
+                    ...controlShadow.chip
+                }}
+                className="flex-row items-center h-12 px-4 mb-6"
+            >
+                <MaterialIcons name="search" size={20} color={secondaryText} />
                 <TextInput
                     value={query}
                     onChangeText={setQuery}
                     onSubmitEditing={handleSearchPress}
                     placeholder={t("browse.search_placeholder")}
-                    placeholderTextColor="#8E8496"
-                    className="flex-1 text-base text-gray-900 dark:text-white"
+                    placeholderTextColor={mutedText}
+                    selectionColor={highlightColor}
+                    style={{ color: primaryText }}
+                    className="text-base flex-1 ml-2.5 p-0"
                     returnKeyType="search"
                 />
 
-                {query.length > 0 && (
-                    <TouchableOpacity hitSlop={8} onPress={clearTextSearch} className="pl-2" accessibilityRole="button" accessibilityLabel={t("browse.clear_all")}>
-                        <MaterialIcons name="cancel" size={18} color={mutedIcon} />
-                    </TouchableOpacity>
-                )}
+                {searching ? (
+                    <ActivityIndicator size="small" color={highlightColor} className="mr-2.5" />
+                ) : null}
 
-                <TouchableOpacity
-                    hitSlop={8}
-                    onPress={handleSearchPress}
-                    disabled={searching}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("browse.search_placeholder")}
-                    className="pl-2"
-                >
-                    {searching ? (
-                        <ActivityIndicator size="small" color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                    ) : (
-                        <MaterialIcons name="search" size={20} color={mutedIcon} />
-                    )}
-                </TouchableOpacity>
+                {query.length > 0 ? (
+                    <TouchableOpacity
+                        hitSlop={10}
+                        onPress={clearTextSearch}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("browse.clear_all")}
+                    >
+                        <MaterialIcons name="cancel" size={18} color={secondaryText} />
+                    </TouchableOpacity>
+                ) : null}
             </View>
 
-            {isSearchingActive && (
-                <View className="mb-4">
+            {isSearchingActive ? (
+                <>
                     <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={{ alignItems: "center", gap: 8 }}
+                        contentContainerStyle={{ alignItems: "center", gap: 10, paddingRight: 8 }}
+                        className="mb-5"
                     >
                         {selectedTagIds.map((tagId) => {
                             const tag = getTagById(tagId);
                             return (
                                 <View
                                     key={tagId}
-                                    className="flex-row items-center bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 px-3.5 py-2 rounded-lg"
+                                    style={{
+                                        backgroundColor: controlFillSelected,
+                                        borderRadius: controlRadius,
+                                        ...controlShadow.chip
+                                    }}
+                                    className="flex-row items-center gap-2 px-4 py-2"
                                 >
-                                    <Text className="text-primary-800 dark:text-primary-300 font-bold text-sm mr-1.5">
+                                    <Text style={{ color: highlightColor }} className="text-sm font-bold">
                                         {tag.name}
                                     </Text>
                                     <TouchableOpacity
-                                        hitSlop={6}
+                                        hitSlop={8}
                                         onPress={() => removeSelectedTag(tagId)}
                                         accessibilityRole="button"
                                         accessibilityLabel={`${t("browse.clear_all")} ${tag.name}`}
                                     >
-                                        <MaterialIcons name="cancel" size={16} color={isDark ? "#CBC5EA" : "#73628A"} />
+                                        <MaterialIcons
+                                            name="cancel"
+                                            size={16}
+                                            color={highlightColor}
+                                        />
                                     </TouchableOpacity>
                                 </View>
                             );
@@ -304,11 +318,15 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                 } as any)
                             }
                             accessibilityRole="button"
-                            className="flex-row items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 rounded-lg"
-                            activeOpacity={0.7}
+                            activeOpacity={0.75}
+                            style={{
+                                backgroundColor: controlFill,
+                                borderRadius: controlRadius,
+                                ...controlShadow.chip
+                            }}
+                            className="px-5 py-2"
                         >
-                            <MaterialIcons name="add" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} style={{ marginRight: 6 }} />
-                            <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
+                            <Text style={{ color: primaryText }} className="text-sm font-bold">
                                 {t("browse.add_tag")}
                             </Text>
                         </TouchableOpacity>
@@ -318,120 +336,162 @@ export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 11
                                 onPress={() => setTagMatchAll(!tagMatchAll)}
                                 accessibilityRole="button"
                                 accessibilityState={{ selected: tagMatchAll }}
-                                className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 rounded-lg"
-                                activeOpacity={0.7}
+                                activeOpacity={0.75}
+                                style={{
+                                    backgroundColor: tagMatchAll ? controlFillSelected : controlFill,
+                                    borderRadius: controlRadius,
+                                    ...controlShadow.chip
+                                }}
+                                className="px-5 py-2"
                             >
-                                <Text className="text-gray-700 dark:text-gray-300 font-bold text-sm">
-                                    {t("browse.match_mode").replace("{mode}", tagMatchAll ? t("browse.mode_all") : t("browse.mode_any"))}
+                                <Text
+                                    style={{ color: tagMatchAll ? highlightColor : primaryText }}
+                                    className="text-sm font-bold"
+                                >
+                                    {t("browse.match_mode").replace(
+                                        "{mode}",
+                                        tagMatchAll ? t("browse.mode_all") : t("browse.mode_any")
+                                    )}
                                 </Text>
                             </TouchableOpacity>
                         )}
                     </ScrollView>
-                </View>
-            )}
 
-            {isSearchingActive ? (
-                <SearchResults
-                    results={results}
-                    searching={searching}
-                    hasActiveFilters={selectedTagIds.length > 0}
-                    onBack={handleResetAllSearch}
-                    onOpenDeck={openDeck}
-                    onOpenCard={openCard}
-                    onSelectTag={handleSelectTagFromSearch}
-                    onStartStudy={startTagStudy}
-                />
+                    <SearchResults
+                        results={results}
+                        searching={searching}
+                        hasActiveFilters={selectedTagIds.length > 0}
+                        onBack={handleResetAllSearch}
+                        onOpenDeck={openDeck}
+                        onOpenCard={openCard}
+                        onSelectTag={handleSelectTagFromSearch}
+                        onStartStudy={startTagStudy}
+                    />
+                </>
             ) : (
                 <>
                     {history.length > 0 && (
-                        <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
-                            <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
+                        <View
+                            style={{
+                                backgroundColor: controlFill,
+                                borderRadius: controlRadius,
+                                ...controlShadow.card
+                            }}
+                            className="px-4 py-2 mb-6"
+                        >
+                            <Text
+                                style={{ color: secondaryText }}
+                                className="text-xs font-medium pt-2 pb-1"
+                            >
                                 {t("browse.recent_searches")}
                             </Text>
                             {history.map((item, index) => (
                                 <View
                                     key={`${item}-${index}`}
-                                    className={`flex-row items-center justify-between ${index < history.length - 1 ? "border-b border-gray-200 dark:border-gray-700" : ""}`}
+                                    style={{
+                                        borderBottomWidth: index < history.length - 1 ? 1 : 0,
+                                        borderBottomColor: hairline
+                                    }}
+                                    className="flex-row items-center"
                                 >
                                     <TouchableOpacity
-                                        className="flex-row items-center gap-3 flex-1 py-3"
+                                        className="flex-row items-center gap-3 flex-1 py-3.5"
                                         onPress={() => setQuery(item)}
                                         accessibilityRole="button"
                                     >
-                                        <MaterialIcons name="schedule" size={18} color={mutedIcon} />
-                                        <Text className="text-gray-800 dark:text-gray-100 font-medium text-base flex-1" numberOfLines={1}>
+                                        <MaterialIcons
+                                            name="schedule"
+                                            size={18}
+                                            color={secondaryText}
+                                        />
+                                        <Text
+                                            style={{ color: primaryText }}
+                                            className="text-sm flex-1"
+                                            numberOfLines={1}
+                                        >
                                             {item}
                                         </Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity
-                                        hitSlop={8}
+                                        hitSlop={10}
                                         onPress={() => removeHistoryItem(index)}
                                         accessibilityRole="button"
                                         accessibilityLabel={`${t("browse.clear_all")} ${item}`}
                                     >
-                                        <MaterialIcons name="close" size={18} color={mutedIcon} />
+                                        <MaterialIcons name="close" size={18} color={secondaryText} />
                                     </TouchableOpacity>
                                 </View>
                             ))}
                         </View>
                     )}
 
-                    <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
-                        <View className="flex-row items-center justify-between mb-1">
-                            <Text className="text-gray-700 dark:text-gray-200 text-sm font-bold">
+                    <View
+                        style={{
+                            backgroundColor: controlFill,
+                            borderRadius: controlRadius,
+                            ...controlShadow.card
+                        }}
+                        className="px-4 py-4"
+                    >
+                        <View className="flex-row items-center justify-between">
+                            <Text style={{ color: title }} className="text-lg font-bold">
                                 {t("browse.top_tags")}
                             </Text>
                             <TouchableOpacity
-                                hitSlop={8}
+                                hitSlop={10}
                                 onPress={loadTopTags}
                                 accessibilityRole="button"
-                                className="flex-row items-center gap-1.5 py-1"
+                                accessibilityLabel={t("browse.refresh")}
+                                className="-mr-2 w-8 h-8 items-center justify-center"
                             >
-                                <MaterialIcons name="refresh" size={15} color={mutedIcon} />
-                                <Text className="text-gray-500 dark:text-gray-400 text-sm font-medium">{t("browse.refresh")}</Text>
+                                <MaterialIcons name="refresh" size={18} color={secondaryText} />
                             </TouchableOpacity>
                         </View>
-                        <Text className="text-gray-500 dark:text-gray-400 text-xs mb-3">
-                            {t("browse.top_tags_sub")}
-                        </Text>
 
                         {tagsLoading ? (
-                            <ActivityIndicator className="my-6" color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                            <ActivityIndicator className="my-6" color={highlightColor} />
                         ) : topTags.length === 0 ? (
-                            <View className="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-xl p-4 my-1 flex-row items-start gap-2.5">
-                                <MaterialIcons
-                                    name="sell"
-                                    size={18}
-                                    color={isDark ? "#B7A8C6" : "#5F4F73"}
-                                    style={{ marginTop: 2 }}
-                                />
-                                <Text className="text-gray-700 dark:text-gray-200 text-sm leading-5 flex-1">
+                            <View
+                                style={{
+                                    backgroundColor: controlFillRaise,
+                                    borderRadius: controlRadius,
+                                    ...controlShadow.chip
+                                }}
+                                className="p-4 flex-row items-start gap-3 mt-4"
+                            >
+                                <MaterialIcons name="sell" size={18} color={highlightColor} />
+                                <Text
+                                    style={{ color: secondaryText }}
+                                    className="text-sm flex-1"
+                                >
                                     {t("browse.no_tags_yet")}
                                 </Text>
                             </View>
                         ) : (
-                            <View className="flex-row flex-wrap">
+                            <View className="flex-row flex-wrap gap-2.5 mt-4">
                                 {topTags.map((tag) => {
                                     const isSelected = selectedTagIds.includes(tag.id);
                                     return (
                                         <TouchableOpacity
                                             key={tag.id}
-                                            activeOpacity={0.7}
+                                            activeOpacity={0.75}
                                             onPress={() => toggleTagSelect(tag.id)}
                                             accessibilityRole="button"
                                             accessibilityState={{ selected: isSelected }}
-                                            className={`flex-row items-center px-4 py-2.5 mr-2 mb-2 rounded-lg border ${
-                                                isSelected
-                                                    ? "bg-primary-50 dark:bg-primary-950/60 border-primary-200 dark:border-primary-900"
-                                                    : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                            }`}
+                                            style={{
+                                                backgroundColor: isSelected
+                                                    ? controlFillSelected
+                                                    : controlFillRaise,
+                                                borderRadius: controlRadius,
+                                                ...controlShadow.chip
+                                            }}
+                                            className="px-5 py-2"
                                         >
                                             <Text
-                                                className={`text-sm font-bold ${
-                                                    isSelected
-                                                        ? "text-primary-800 dark:text-primary-300"
-                                                        : "text-gray-700 dark:text-gray-300"
-                                                }`}
+                                                style={{
+                                                    color: isSelected ? highlightColor : primaryText
+                                                }}
+                                                className="text-sm font-bold"
                                             >
                                                 {tag.name}
                                             </Text>
@@ -469,8 +529,19 @@ function SearchResults({
 }) {
     const { t } = useAppSettings();
     const { colorScheme } = useColorScheme();
-    const isDark = colorScheme === "dark";
-    const mutedIcon = isDark ? "#B4ACBE" : "#8E8496";
+    const tokens = controlTokens(colorScheme === "dark");
+    const {
+        controlFill,
+        controlFillRaise,
+        controlRadius,
+        controlShadow,
+        primaryText,
+        secondaryText,
+        mutedText,
+        highlight,
+        highlightInk,
+        hairline
+    } = tokens;
     const total = results.cards.length + results.tags.length + results.decks.length;
 
     const getCardTypeLabel = (cardType: string): string => {
@@ -481,28 +552,37 @@ function SearchResults({
     };
 
     if (searching && total === 0) {
-        return <ActivityIndicator className="my-8" color={isDark ? "#B7A8C6" : "#5F4F73"} />;
+        return <ActivityIndicator className="my-8" color={highlight} />;
     }
 
     if (total === 0) {
         return (
-            <View className="bg-white dark:bg-gray-900 p-6 rounded-xl border border-gray-200 dark:border-gray-700">
-                <View className="flex-row items-center gap-2.5">
-                    <Text className="text-gray-700 dark:text-gray-200 text-base">
-                        {hasActiveFilters
-                            ? t("browse.no_decks_for_tags")
-                            : t("browse.no_results")}
-                    </Text>
-                </View>
+            <View
+                style={{
+                    backgroundColor: controlFill,
+                    borderRadius: controlRadius,
+                    ...controlShadow.card
+                }}
+                className="p-6"
+            >
+                <MaterialIcons name="search-off" size={20} color={secondaryText} />
+                <Text style={{ color: secondaryText }} className="text-base mt-3">
+                    {hasActiveFilters ? t("browse.no_decks_for_tags") : t("browse.no_results")}
+                </Text>
                 {onBack && (
                     <TouchableOpacity
                         onPress={onBack}
                         accessibilityRole="button"
-                        className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-4 py-3 rounded-xl flex-row items-center gap-2 mt-4 self-start"
-                        activeOpacity={0.7}
+                        activeOpacity={0.75}
+                        style={{
+                            backgroundColor: controlFillRaise,
+                            borderRadius: controlRadius,
+                            ...controlShadow.chip
+                        }}
+                        className="flex-row items-center gap-2 px-4 py-2.5 mt-5 self-start"
                     >
-                        <MaterialIcons name="arrow-back" size={16} color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                        <Text className="text-gray-800 dark:text-gray-100 font-bold text-sm">
+                        <MaterialIcons name="arrow-back" size={16} color={primaryText} />
+                        <Text style={{ color: primaryText }} className="text-sm font-medium">
                             {t("browse.back_to_tags")}
                         </Text>
                     </TouchableOpacity>
@@ -511,107 +591,171 @@ function SearchResults({
         );
     }
 
+    const SectionLabel = ({ label, count }: { label: string; count: number }) => (
+        <View className="flex-row items-center justify-between py-3">
+            <Text style={{ color: primaryText }} className="text-sm font-bold">
+                {label}
+            </Text>
+            <Text style={{ color: mutedText }} className="text-xs">
+                {String(count)}
+            </Text>
+        </View>
+    );
+
     return (
         <View>
-            {results.decks.length > 0 && (
-                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-4">
-                    <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
-                        {t("browse.decks")} ({results.decks.length})
-                    </Text>
-                    {results.decks.map((deck) => (
-                        <TouchableOpacity
-                            key={deck.id}
-                            activeOpacity={0.7}
-                            onPress={() => onOpenDeck?.(deck)}
-                            accessibilityRole="button"
-                            className="flex-row items-center justify-between py-3.5 border-b border-gray-200 dark:border-gray-700 last:border-b-0"
-                        >
-                            <Text
-                                className="text-gray-800 dark:text-gray-100 font-medium text-base flex-1 pr-2"
-                                numberOfLines={1}
-                            >
-                                {deck.title}
-                            </Text>
-                            <MaterialIcons name="chevron-right" size={18} color={mutedIcon} />
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            )}
-
             {onStartStudy && results.cards.length > 0 && (
                 <TouchableOpacity
                     onPress={onStartStudy}
                     disabled={searching}
                     accessibilityRole="button"
                     accessibilityState={{ disabled: searching }}
-                    className="bg-primary-800 active:bg-primary-900 py-4 rounded-xl mb-4 items-center flex-row justify-center gap-2"
                     activeOpacity={0.85}
+                    style={{
+                        backgroundColor: highlight,
+                        borderRadius: controlRadius,
+                        opacity: searching ? 0.6 : 1
+                    }}
+                    className="flex-row items-center justify-center gap-2 py-3.5 mb-6"
                 >
                     {searching ? (
-                        <ActivityIndicator size="small" color="white" />
+                        <ActivityIndicator size="small" color={highlightInk} />
                     ) : (
-                        <MaterialIcons name="play-arrow" size={18} color="white" />
+                        <MaterialIcons name="play-arrow" size={18} color={highlightInk} />
                     )}
-                    <Text className="text-white font-bold text-base">
+                    <Text style={{ color: highlightInk }} className="text-sm font-medium">
                         {t("browse.start_custom_study")}
                     </Text>
                 </TouchableOpacity>
             )}
 
-            {results.cards.length > 0 && (
-                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-4">
-                    <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
-                        {t("browse.cards")} ({results.cards.length})
-                    </Text>
-                    {results.cards.map((card) => (
-                        <TouchableOpacity
-                            key={card.id}
-                            activeOpacity={0.7}
-                            onPress={() => onOpenCard(card)}
-                            accessibilityRole="button"
-                            className="py-3.5 border-b border-gray-200 dark:border-gray-700 last:border-b-0"
-                        >
-                            <Text
-                                className="text-gray-800 dark:text-gray-100 font-medium text-base"
-                                numberOfLines={2}
+            <View
+                style={{
+                    backgroundColor: controlFill,
+                    borderRadius: controlRadius,
+                    ...controlShadow.card
+                }}
+                className="px-4 py-1 mb-6"
+            >
+                {results.decks.length > 0 && (
+                    <View>
+                        <SectionLabel label={t("browse.decks")} count={results.decks.length} />
+                        {results.decks.map((deck, index) => (
+                            <TouchableOpacity
+                                key={deck.id}
+                                activeOpacity={0.75}
+                                onPress={() => onOpenDeck?.(deck)}
+                                accessibilityRole="button"
+                                style={{
+                                    borderBottomWidth: index < results.decks.length - 1 ? 1 : 0,
+                                    borderBottomColor: hairline
+                                }}
+                                className="flex-row items-center justify-between py-3.5"
                             >
-                                {card.frontPreview || t("browse.no_text")}
-                            </Text>
-                            <View className="flex-row items-center mt-2">
-                                <MaterialIcons name="folder-open" size={14} color={mutedIcon} />
-                                <Text className="text-gray-500 dark:text-gray-400 text-sm ml-1.5 flex-1" numberOfLines={1}>
-                                    {card.deckTitle}
+                                <Text
+                                    style={{ color: tokens.title }}
+                                    className="text-base flex-1 pr-2"
+                                    numberOfLines={1}
+                                >
+                                    {deck.title}
                                 </Text>
-                                <Text className="text-gray-500 dark:text-gray-400 text-sm">
-                                    {getCardTypeLabel(card.cardType)}
-                                </Text>
-                            </View>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            )}
+                                <MaterialIcons
+                                    name="chevron-right"
+                                    size={18}
+                                    color={secondaryText}
+                                />
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                )}
 
-            {results.tags.length > 0 && (
-                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-                    <Text className="text-gray-500 dark:text-gray-400 text-sm font-bold mb-1">
-                        {t("browse.tags")} ({results.tags.length})
-                    </Text>
-                    {results.tags.map((tag) => (
-                        <TouchableOpacity
-                            key={tag.id}
-                            className="flex-row items-center justify-between py-3.5 border-b border-gray-200 dark:border-gray-700 last:border-b-0"
-                            onPress={() => onSelectTag?.(tag.id)}
-                            disabled={!onSelectTag}
-                            activeOpacity={0.7}
-                            accessibilityRole="button"
-                            accessibilityState={{ disabled: !onSelectTag }}
-                        >
-                            <Text className="text-gray-800 dark:text-gray-100 font-medium text-base">{tag.name}</Text>
-                            {onSelectTag && <MaterialIcons name="add-circle-outline" size={18} color={isDark ? "#B7A8C6" : "#5F4F73"} />}
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            )}
+                {results.cards.length > 0 && (
+                    <View
+                        style={{
+                            borderTopWidth: results.decks.length > 0 ? 1 : 0,
+                            borderTopColor: hairline
+                        }}
+                    >
+                        <SectionLabel label={t("browse.cards")} count={results.cards.length} />
+                        {results.cards.map((card, index) => (
+                            <TouchableOpacity
+                                key={card.id}
+                                activeOpacity={0.75}
+                                onPress={() => onOpenCard(card)}
+                                accessibilityRole="button"
+                                style={{
+                                    borderBottomWidth: index < results.cards.length - 1 ? 1 : 0,
+                                    borderBottomColor: hairline
+                                }}
+                                className="py-3.5"
+                            >
+                                <Text
+                                    style={{ color: primaryText }}
+                                    className="text-base"
+                                    numberOfLines={2}
+                                >
+                                    {card.frontPreview || t("browse.no_text")}
+                                </Text>
+                                <View className="flex-row items-center mt-2">
+                                    <MaterialIcons
+                                        name="folder-open"
+                                        size={14}
+                                        color={secondaryText}
+                                    />
+                                    <Text
+                                        style={{ color: secondaryText }}
+                                        className="text-xs ml-1.5 flex-1"
+                                        numberOfLines={1}
+                                    >
+                                        {card.deckTitle}
+                                    </Text>
+                                    <Text style={{ color: mutedText }} className="text-xs">
+                                        {getCardTypeLabel(card.cardType)}
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                )}
+
+                {results.tags.length > 0 && (
+                    <View
+                        style={{
+                            borderTopWidth:
+                                results.decks.length > 0 || results.cards.length > 0 ? 1 : 0,
+                            borderTopColor: hairline
+                        }}
+                    >
+                        <SectionLabel label={t("browse.tags")} count={results.tags.length} />
+                        {results.tags.map((tag, index) => (
+                            <TouchableOpacity
+                                key={tag.id}
+                                onPress={() => onSelectTag?.(tag.id)}
+                                disabled={!onSelectTag}
+                                activeOpacity={0.75}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: !onSelectTag }}
+                                style={{
+                                    borderBottomWidth: index < results.tags.length - 1 ? 1 : 0,
+                                    borderBottomColor: hairline
+                                }}
+                                className="flex-row items-center justify-between py-3.5"
+                            >
+                                <Text style={{ color: primaryText }} className="text-sm">
+                                    {tag.name}
+                                </Text>
+                                {onSelectTag && (
+                                    <MaterialIcons
+                                        name="add-circle"
+                                        size={18}
+                                        color={highlight}
+                                    />
+                                )}
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                )}
+            </View>
         </View>
     );
 }

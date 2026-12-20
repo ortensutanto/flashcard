@@ -18,6 +18,7 @@ import {
     formatSeconds
 } from "../db/helpers/card-stats";
 import { useAppSettings } from "../db/helpers/app-settings-context";
+import { palette, controlTokens } from "../constants/theme";
 
 interface CardInfoModalProps {
     visible: boolean;
@@ -41,6 +42,7 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
     const { settings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const tokens = controlTokens(isDark);
     const locale = settings.language === "id" ? "id-ID" : "en-US";
     const [stats, setStats] = useState<CardDetailedStats | null>(null);
     const [loading, setLoading] = useState(false);
@@ -103,38 +105,46 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
     const getRatingLabel = (rating: number) => {
         switch (rating) {
             case 1:
-                return { text: t("stats.answer_again"), textClass: "text-rose-600 dark:text-rose-400" };
+                return { text: t("stats.answer_again"), color: palette.danger.dark };
             case 2:
-                return { text: t("stats.answer_hard"), textClass: "text-amber-600 dark:text-amber-400" };
+                return { text: t("stats.answer_hard"), color: palette.warning.dark };
             case 3:
-                return { text: t("stats.answer_good"), textClass: "text-grade-goodText dark:text-grade-goodText-dark" };
+                return { text: t("stats.answer_good"), color: palette.primary.dark };
             case 4:
-                return { text: t("stats.answer_easy"), textClass: "text-primary-700 dark:text-primary-300" };
+                return { text: t("stats.answer_easy"), color: palette.accent.dark };
             default:
-                return { text: t("card_info.state_review"), textClass: "text-gray-600 dark:text-gray-300" };
+                return { text: t("card_info.state_review"), color: tokens.secondaryText };
         }
     };
 
-    const statRow = (row: Row) => (
-        <View
-            key={row.id}
-            className="flex-row items-center justify-between py-2.5"
-        >
-            <Text className="text-gray-500 dark:text-gray-400 text-base flex-1 pr-4">
-                {row.label}
-            </Text>
-            <Text
-                className={`text-base font-bold ${row.valueClass || "text-gray-700 dark:text-gray-300"}`}
-                numberOfLines={1}
-            >
-                {row.value}
-            </Text>
+    const isLapseRow = (row: Row) => row.id === "lapses";
+
+    const statRow = (row: Row, index: number, total: number) => (
+        <View key={row.id}>
+            <View className="flex-row items-center justify-between py-3">
+                <Text style={{ color: tokens.secondaryText }} className="text-sm flex-1 pr-4">
+                    {row.label}
+                </Text>
+                <Text
+                    style={{ color: isLapseRow(row) ? tokens.danger : tokens.primaryText }}
+                    className="text-sm font-medium"
+                    numberOfLines={1}
+                >
+                    {row.value}
+                </Text>
+            </View>
+            {index < total - 1 ? (
+                <View style={{ height: 1, backgroundColor: tokens.hairline }} />
+            ) : null}
         </View>
     );
 
     const renderRows = (rows: Row[]) => (
-        <View className="mb-8">
-            {rows.map((row) => statRow(row))}
+        <View
+            style={{ backgroundColor: tokens.controlFill, borderRadius: tokens.controlRadius, ...tokens.controlShadow.card }}
+            className="px-4 mb-7"
+        >
+            {rows.map((row, index) => statRow(row, index, rows.length))}
         </View>
     );
 
@@ -168,7 +178,7 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
 
     const lifetimeRows: Row[] = stats ? [
         { id: "total_reviews", label: t("card_info.total_reviews"), value: String(stats.totalReps) },
-        { id: "lapses", label: t("card_info.lapses"), value: String(stats.totalLapses), valueClass: "text-rose-600 dark:text-rose-400" },
+        { id: "lapses", label: t("card_info.lapses"), value: String(stats.totalLapses) },
         { id: "total_time", label: t("card_info.total_time"), value: stats.totalTimeFormatted },
         { id: "avg_time", label: t("card_info.avg_time"), value: stats.avgTimeFormatted }
     ] : [];
@@ -180,66 +190,82 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
             transparent={false}
             onRequestClose={onClose}
         >
-            <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["top", "bottom", "left", "right"]}>
-                <View className="px-6 py-4 flex-row items-center bg-gray-50 dark:bg-gray-950">
+            <SafeAreaView
+                style={{ flex: 1, backgroundColor: tokens.canvasBg }}
+                edges={["top", "bottom", "left", "right"]}
+            >
+                <View className="px-6 pt-3 pb-2 flex-row items-center">
                     <TouchableOpacity
                         onPress={onClose}
-                        className="w-11 h-11 -ml-2 items-center justify-center"
-                        activeOpacity={0.7}
+                        style={{ width: 44, height: 44, marginLeft: -8, alignItems: "center", justifyContent: "center" }}
+                        activeOpacity={0.6}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("card_info.title")}
                     >
-                        <MaterialIcons name="arrow-back" size={24} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                        <MaterialIcons name="arrow-back" size={24} color={tokens.primaryText} />
                     </TouchableOpacity>
-                    <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold flex-1 ml-3">
+                    <Text style={{ color: tokens.title }} className="text-lg font-bold flex-1 ml-1">
                         {t("card_info.title")}
                     </Text>
                     <TouchableOpacity
                         onPress={onClose}
-                        className="w-11 h-11 -mr-2 items-center justify-center"
-                        activeOpacity={0.7}
+                        style={{ width: 44, height: 44, marginRight: -8, alignItems: "center", justifyContent: "center" }}
+                        activeOpacity={0.6}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("card_info.title")}
                     >
-                        <MaterialIcons name="close" size={26} color={isDark ? "#DCD3E4" : "#544A5E"} />
+                        <MaterialIcons name="close" size={24} color={tokens.primaryText} />
                     </TouchableOpacity>
                 </View>
 
                 {loading ? (
                     <View className="flex-1 justify-center items-center">
-                        <ActivityIndicator size="large" color={isDark ? "#B7A8C6" : "#5F4F73"} />
-                        <Text className="text-gray-500 dark:text-gray-400 text-base mt-3">
+                        <ActivityIndicator size="large" color={tokens.highlight} />
+                        <Text style={{ color: tokens.secondaryText }} className="text-sm mt-3">
                             {t("card_info.loading")}
                         </Text>
                     </View>
                 ) : !stats ? (
                     <View className="flex-1 justify-center items-center px-6">
-                        <Text className="text-gray-500 dark:text-gray-400 text-base text-center">
+                        <Text style={{ color: tokens.secondaryText }} className="text-base text-center">
                             {t("card_info.error_load")}
                         </Text>
                     </View>
                 ) : (
                     <ScrollView
-                        className="flex-1 px-6 pt-2 pb-10"
+                        className="flex-1 px-6 pt-2"
                         showsVerticalScrollIndicator={false}
+                        contentContainerStyle={{ paddingBottom: 40 }}
                     >
-                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold mb-3">
+                        <Text style={{ color: tokens.primaryText }} className="text-sm font-medium mb-1">
                             {t("card_info.memory_status")}
                         </Text>
                         {renderRows(memoryRows)}
 
-                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold mb-3">
+                        <Text style={{ color: tokens.primaryText }} className="text-sm font-medium mb-1">
                             {t("card_info.lifetime")}
                         </Text>
                         {renderRows(lifetimeRows)}
 
-                        <Text className="text-gray-700 dark:text-gray-200 text-xl font-bold mb-3">
+                        <Text style={{ color: tokens.primaryText }} className="text-sm font-medium mb-1">
                             {t("card_info.review_log")}
                         </Text>
 
                         {stats.logs.length === 0 ? (
-                            <Text className="text-gray-500 dark:text-gray-400 text-base py-3">
-                                {t("card_info.no_reviews")}
-                            </Text>
+                            <View
+                                style={{ backgroundColor: tokens.controlFill, borderRadius: tokens.controlRadius, ...tokens.controlShadow.card }}
+                                className="p-5 items-center"
+                            >
+                                <Text style={{ color: tokens.secondaryText }} className="text-sm text-center">
+                                    {t("card_info.no_reviews")}
+                                </Text>
+                            </View>
                         ) : (
-                            <View className="mb-8">
-                                {stats.logs.map((log) => {
+                            <View
+                                style={{ backgroundColor: tokens.controlFill, borderRadius: tokens.controlRadius, ...tokens.controlShadow.card }}
+                                className="px-4"
+                            >
+                                {stats.logs.map((log, index) => {
                                     const rating = getRatingLabel(log.rating);
                                     const logDate = new Date(log.reviewTime);
                                     const dateStr = logDate.toLocaleDateString(locale, { month: "short", day: "numeric" });
@@ -249,27 +275,29 @@ export const CardInfoModal: React.FC<CardInfoModalProps> = ({
                                         .replace("{time}", timeStr);
 
                                     return (
-                                        <View
-                                            key={log.id}
-                                            className="py-3"
-                                        >
-                                            <View className="flex-row items-center justify-between">
-                                                <Text className={`text-base font-bold ${rating.textClass}`}>
-                                                    {rating.text}
+                                        <View key={log.id}>
+                                            {index > 0 ? (
+                                                <View style={{ height: 1, backgroundColor: tokens.hairline }} />
+                                            ) : null}
+                                            <View className="py-3">
+                                                <View className="flex-row items-center justify-between">
+                                                    <Text style={{ color: rating.color }} className="text-sm font-medium">
+                                                        {rating.text}
+                                                    </Text>
+                                                    <Text style={{ color: tokens.primaryText }} className="text-sm font-medium">
+                                                        {log.scheduledDays}d
+                                                    </Text>
+                                                </View>
+                                                <Text style={{ color: tokens.secondaryText }} className="text-xs mt-1">
+                                                    {translateState(log.state)} · {dateTimeStr}
+                                                    {log.reviewDuration > 0 ? ` · ${formatSeconds(log.reviewDuration / 1000)}` : ""}
                                                 </Text>
-                                                <Text className="text-base font-bold text-gray-700 dark:text-gray-300">
-                                                    {log.scheduledDays}d
+                                                <Text style={{ color: tokens.secondaryText }} className="text-xs mt-0.5">
+                                                    {t("card_info.log_metrics")
+                                                        .replace("{stability}", log.stability ? log.stability.toFixed(1) : "0")
+                                                        .replace("{difficulty}", log.difficulty ? log.difficulty.toFixed(1) : "0")}
                                                 </Text>
                                             </View>
-                                            <Text className="text-gray-500 dark:text-gray-400 text-sm mt-0.5">
-                                                {translateState(log.state)} · {dateTimeStr}
-                                                {log.reviewDuration > 0 ? ` · ${formatSeconds(log.reviewDuration / 1000)}` : ""}
-                                            </Text>
-                                            <Text className="text-gray-500 dark:text-gray-400 text-sm mt-0.5">
-                                                {t("card_info.log_metrics")
-                                                    .replace("{stability}", log.stability ? log.stability.toFixed(1) : "0")
-                                                    .replace("{difficulty}", log.difficulty ? log.difficulty.toFixed(1) : "0")}
-                                            </Text>
                                         </View>
                                     );
                                 })}

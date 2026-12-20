@@ -191,6 +191,22 @@ success: {
         light: "#4E7D5F",
         dark: "#9CC9AA"
     },
+    // Rating inks. The light theme sits on the forest fill, so the tonal red and
+    // amber step up to stay legible as text and as a data mark (>=4.5 / 3:1).
+    rating: {
+        again: {
+            light: "#FCA5A5",
+            dark: "#F87171"
+        },
+        hard: {
+            light: "#FDBA74",
+            dark: "#FB923C"
+        },
+        good: {
+            light: "#9CC9AA",
+            dark: "#9CC9AA"
+        }
+    },
     warning: {
         light: "#ea580c",
         dark: "#fb923c"
@@ -200,6 +216,35 @@ success: {
         dark: "#f87171"
     }
 } as const;
+
+/**
+ * The control vocabulary every screen shares: one opaque fill per state, one
+ * radius, two shadow weights, and the three text inks. Screens take these
+ * instead of rebuilding hex values, so a panel here and a chip on home cannot
+ * drift apart.
+ */
+export const controlTokens = (isDark: boolean) => {
+    const mode = isDark ? "dark" : "light";
+    return {
+        mode: mode as "dark" | "light",
+        canvasBg: palette.canvas[mode],
+        controlFill: palette.control.fill[mode],
+        controlFillRaise: palette.control.fillRaise[mode],
+        controlFillSelected: palette.control.fillSelected[mode],
+        controlShadow: palette.control.shadow[mode],
+        controlRadius: palette.control.radius,
+        primaryText: palette.text.primary[mode],
+        emphasisText: palette.text.emphasis[mode],
+        secondaryText: palette.text.secondary[mode],
+        mutedText: palette.text.muted[mode],
+        hairline: palette.border[mode],
+        danger: palette.danger[mode],
+        warning: palette.warning[mode],
+        title: palette.primary.brightDark,
+        highlight: isDark ? palette.primary.dark : palette.primary.default,
+        highlightInk: isDark ? palette.primary.inkDark : palette.primary.ink
+    };
+};
 
 export const getMarkdownThemeStyle = (isDark: boolean, bodySize = 17, align: "left" | "center" = "left") => {
     const primary = isDark ? palette.text.primary.dark : palette.text.primary.light;
@@ -229,7 +274,17 @@ return {
         em: { color: secondary },
         code: { ...body, color: primary },
         codeBlock: { ...body, color: primary },
-        math: { color: primary },
+        // LaTeX: no light slab behind a dark-theme equation, and no sharp-cornered
+        // box inside a 5px world. Equations sit on the card like the prose does.
+        math: {
+            fontSize: bodySize,
+            color: primary,
+            backgroundColor: isDark ? palette.control.fill.dark : palette.control.fill.light,
+            padding: 0,
+            marginTop: 8,
+            marginBottom: 12,
+            textAlign: (align === "center" ? "center" : "left") as "left" | "center"
+        },
         inlineMath: { color: primary }
     };
 };

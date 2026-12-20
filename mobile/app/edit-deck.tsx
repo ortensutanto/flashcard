@@ -565,7 +565,7 @@ export default function EditDeckScreen() {
                                 </Text>
                             </View>
                         ) : (
-                            displayCards.map((card, idx) => {
+                            displayCards.map((card) => {
                                 const isExpanded = !!expandedCardIds[card.id];
                                 const isMenuOpen = activeMenuCardId === card.id;
                                 const frontText = getFrontText(card);
@@ -589,7 +589,7 @@ export default function EditDeckScreen() {
                                     >
                                         <View className="flex-row items-center justify-between mb-1">
                                             <Text style={{ color: secondaryText }} className="text-xs font-medium flex-1" numberOfLines={1}>
-                                                {getCardTypeLabel(card.cardType)} #{idx + 1}
+                                                {getCardTypeLabel(card.cardType)}
                                             </Text>
 
                                             <View className="flex-row items-center gap-1">

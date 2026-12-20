@@ -12,6 +12,7 @@ import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { SUPPORTED_LANGUAGES, SupportedLanguage } from "../db/helpers/i18n";
+import { controlTokens } from "../constants/theme";
 
 interface AnchorRect {
     x: number;
@@ -73,8 +74,7 @@ const LanguageDropdownList: React.FC<{
 }> = ({ onSelect }) => {
     const { settings } = useAppSettings();
     const { colorScheme } = useColorScheme();
-    const isDark = colorScheme === "dark";
-    const primaryIconColor = isDark ? "#B7A8C6" : "#5F4F73";
+    const tokens = controlTokens(colorScheme === "dark");
 
     return (
         <>
@@ -87,39 +87,29 @@ const LanguageDropdownList: React.FC<{
                         onPress={() => onSelect(item.code)}
                         accessibilityRole="menuitem"
                         accessibilityState={{ selected: active }}
-                        className={`flex-row items-center justify-between px-2.5 py-2 rounded-lg ${
-                            active ? "bg-primary-50 dark:bg-primary-950/70" : ""
-                        }`}
+                        style={{
+                            backgroundColor: active ? tokens.controlFillSelected : "transparent",
+                            borderRadius: tokens.controlRadius
+                        }}
+                        className="flex-row items-center justify-between px-3 py-2.5"
                     >
-                        <View className="flex-row items-center gap-2 flex-1 pr-1">
-                            <View
-                                className={`w-6 h-6 rounded-md items-center justify-center ${
-                                    active
-                                        ? "bg-primary-800 dark:bg-primary-600"
-                                        : "bg-gray-100 dark:bg-gray-800"
-                                }`}
-                            >
-                                <Text
-                                    className={`text-[10px] font-bold ${
-                                        active ? "text-white" : "text-gray-600 dark:text-gray-300"
-                                    }`}
-                                >
-                                    {item.shortLabel}
-                                </Text>
-                            </View>
+                        <View className="flex-row items-center gap-2.5 flex-1 pr-1">
                             <Text
-                                className={`text-xs font-bold flex-1 ${
-                                    active
-                                        ? "text-primary-900 dark:text-primary-200"
-                                        : "text-gray-700 dark:text-gray-200"
-                                }`}
+                                style={{ color: active ? tokens.title : tokens.secondaryText }}
+                                className="text-xs font-medium"
+                            >
+                                {item.shortLabel}
+                            </Text>
+                            <Text
+                                style={{ color: active ? tokens.title : tokens.primaryText }}
+                                className="text-sm flex-1"
                                 numberOfLines={1}
                             >
                                 {item.nativeName}
                             </Text>
                         </View>
                         {active && (
-                            <MaterialIcons name="check" size={15} color={primaryIconColor} />
+                            <MaterialIcons name="check" size={16} color={tokens.highlight} />
                         )}
                     </TouchableOpacity>
                 );
@@ -140,6 +130,7 @@ export const LanguageSwitcherHost: React.FC<LanguageSwitcherHostProps> = ({
     const { settings, updateSettings } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const tokens = controlTokens(isDark);
     const { width: windowWidth, height: windowHeight } = useWindowDimensions();
     const [menuState, setMenuState] = useState<HostMenuState | null>(null);
 
@@ -206,13 +197,11 @@ export const LanguageSwitcherHost: React.FC<LanguageSwitcherHostProps> = ({
                                 right: menuRight,
                                 width: 180,
                                 zIndex: 1000,
-                                shadowColor: "#000",
-                                shadowOpacity: isDark ? 0.55 : 0.18,
-                                shadowRadius: 16,
-                                shadowOffset: { width: 0, height: 8 },
-                                elevation: 24
+                                backgroundColor: tokens.controlFill,
+                                borderRadius: tokens.controlRadius,
+                                ...tokens.controlShadow.card
                             }}
-                            className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-1.5"
+                            className="p-2.5"
                         >
                             <LanguageDropdownList onSelect={handleSelectFromHost} />
                         </View>
@@ -233,7 +222,7 @@ export const LanguageSwitcherPill: React.FC<LanguageSwitcherPillProps> = ({
     const { settings, updateSettings } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
-    const primaryIconColor = isDark ? "#B7A8C6" : "#5F4F73";
+    const tokens = controlTokens(isDark);
     const host = useContext(LanguageSwitcherContext);
     const pillRef = useRef<View>(null);
     const [inlineOpen, setInlineOpen] = useState(false);
@@ -271,20 +260,21 @@ export const LanguageSwitcherPill: React.FC<LanguageSwitcherPillProps> = ({
     return (
         <View ref={pillRef} collapsable={false} style={{ position: "relative", zIndex: 60 }}>
             <TouchableOpacity
-                activeOpacity={0.75}
+                activeOpacity={0.6}
                 onPress={handleToggle}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: isOpen }}
-                className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                className="flex-row items-center gap-1.5 px-3 py-2"
             >
-                <MaterialIcons name="public" size={14} color={primaryIconColor} />
-                <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
+                <MaterialIcons name="public" size={14} color={tokens.secondaryText} />
+                <Text style={{ color: tokens.primaryText }} className="text-xs font-medium">
                     {currentLang.shortLabel}
                 </Text>
                 <MaterialIcons
                     name={isOpen ? "expand-less" : "expand-more"}
-                    size={12}
-                    color={isDark ? "#9A90A8" : "#655C74"}
+                    size={14}
+                    color={tokens.secondaryText}
                 />
             </TouchableOpacity>
 
@@ -292,17 +282,15 @@ export const LanguageSwitcherPill: React.FC<LanguageSwitcherPillProps> = ({
                 <View
                     style={{
                         position: "absolute",
-                        top: 36,
+                        top: 40,
                         right: 0,
                         width: 176,
                         zIndex: 100,
-                        shadowColor: "#000",
-                        shadowOpacity: isDark ? 0.55 : 0.18,
-                        shadowRadius: 16,
-                        shadowOffset: { width: 0, height: 8 },
-                        elevation: 24
+                        backgroundColor: tokens.controlFill,
+                        borderRadius: tokens.controlRadius,
+                        ...tokens.controlShadow.card
                     }}
-                    className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-1.5"
+                    className="p-2.5"
                 >
                     <LanguageDropdownList onSelect={handleSelectInline} />
                 </View>

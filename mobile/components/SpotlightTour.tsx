@@ -13,6 +13,7 @@ interface SpotlightTourProps {
     onClose: () => void;
     onStartDemoDeck: () => void;
     onLanguageChange?: (lang: SupportedLanguage) => void;
+    onStepChange?: (stepIndex: number) => void;
 }
 
 export const SpotlightTour: React.FC<SpotlightTourProps> = ({
@@ -21,7 +22,8 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
     hasDemoDeck,
     onClose,
     onStartDemoDeck,
-    onLanguageChange
+    onLanguageChange,
+    onStepChange
 }) => {
     const { t } = useAppSettings();
 
@@ -30,8 +32,9 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
             {
                 id: "deck",
                 targetRef: targetRefs.deck,
-                padding: 6,
-                radius: 14,
+                padding: 0,
+                radius: 5,
+                settleDelay: 420,
                 icon: "menu-book",
                 title: t("tutorial.spot1_title"),
                 description: hasDemoDeck
@@ -42,7 +45,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
             {
                 id: "add",
                 targetRef: targetRefs.add,
-                padding: 6,
+                padding: 0,
                 radius: 999,
                 icon: "add-circle-outline",
                 title: t("tutorial.spot2_title"),
@@ -56,8 +59,9 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
             {
                 id: "streak",
                 targetRef: targetRefs.streak,
-                padding: 6,
-                radius: 14,
+                padding: 8,
+                radius: 5,
+                settleDelay: 420,
                 icon: "local-fire-department",
                 title: t("tutorial.spot3_title"),
                 description: t("tutorial.spot3_desc")
@@ -65,8 +69,8 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
             {
                 id: "sync",
                 targetRef: targetRefs.sync,
-                padding: 6,
-                radius: 12,
+                padding: 0,
+                radius: 999,
                 icon: "help-outline",
                 title: t("tutorial.spot4_title"),
                 description: t("tutorial.spot4_desc")
@@ -74,8 +78,8 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
             {
                 id: "nav",
                 targetRef: targetRefs.nav,
-                padding: 4,
-                radius: 14,
+                padding: 0,
+                radius: 999,
                 icon: "explore",
                 title: t("tutorial.spot5_title"),
                 description: t("tutorial.spot5_desc")
@@ -99,6 +103,7 @@ export const SpotlightTour: React.FC<SpotlightTourProps> = ({
             steps={steps}
             onClose={onClose}
             onLanguageChange={onLanguageChange}
+            onStepChange={onStepChange}
             primaryFinalCta={primaryFinalCta}
         />
     );

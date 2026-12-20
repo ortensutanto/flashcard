@@ -283,8 +283,9 @@ const aiAbortRef = useRef<AbortController | null>(null);
             {
                 id: "deck",
                 targetRef: deckSectionRef,
-                padding: 6,
-                radius: 12,
+                padding: 0,
+                radius: 5,
+                settleDelay: 420,
                 icon: "folder-open",
                 title: t("create_card_tutorial.step1_title"),
                 description: t("create_card_tutorial.step1_desc")
@@ -292,8 +293,9 @@ const aiAbortRef = useRef<AbortController | null>(null);
             {
                 id: "type",
                 targetRef: typeSectionRef,
-                padding: 6,
-                radius: 12,
+                padding: 0,
+                radius: 5,
+                settleDelay: 420,
                 icon: "layers",
                 title: t("create_card_tutorial.step2_title"),
                 description: t("create_card_tutorial.step2_desc"),
@@ -306,8 +308,9 @@ const aiAbortRef = useRef<AbortController | null>(null);
             {
                 id: "ai",
                 targetRef: aiButtonRef,
-                padding: 6,
-                radius: 14,
+                padding: 0,
+                radius: 5,
+                settleDelay: 420,
                 icon: "auto-awesome",
                 title: t("create_card_tutorial.step3_title"),
                 description: t("create_card_tutorial.step3_desc")
@@ -315,8 +318,9 @@ const aiAbortRef = useRef<AbortController | null>(null);
             {
                 id: "front",
                 targetRef: frontCardRef,
-                padding: 6,
-                radius: 14,
+                padding: 0,
+                radius: 5,
+                settleDelay: 420,
                 icon: "edit",
                 title: t("create_card_tutorial.step4_title"),
                 description: t("create_card_tutorial.step4_desc")
@@ -324,8 +328,8 @@ const aiAbortRef = useRef<AbortController | null>(null);
             {
                 id: "save",
                 targetRef: headerActionsRef,
-                padding: 6,
-                radius: 12,
+                padding: 0,
+                radius: 5,
                 icon: "done-all",
                 title: t("create_card_tutorial.step5_title"),
                 description: t("create_card_tutorial.step5_desc")
