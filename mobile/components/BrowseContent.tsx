@@ -31,6 +31,18 @@ interface BrowseContentProps {
     paddingBottom?: number;
 }
 
+function formatCardPreview(raw: string): string {
+    return raw
+        .replace(/\{\{c\d+::(.*?)(?:::(.*?))?\}\}/gi, "$1")
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+        .replace(/(^|\n)\s{0,3}(?:#{1,6}\s+|>\s+)/g, "$1")
+        .replace(/(\*\*|__|~~|`)(.*?)\1/g, "$2")
+        .replace(/(^|[^\w*])\*([^*\n]+)\*(?=[^\w*]|$)/g, "$1$2")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
 export const BrowseContent: React.FC<BrowseContentProps> = ({ paddingBottom = 110 }) => {
     const db = useSQLiteContext();
     const router = useRouter();
@@ -694,7 +706,7 @@ function SearchResults({
                                     className="text-base"
                                     numberOfLines={2}
                                 >
-                                    {card.frontPreview || t("browse.no_text")}
+                                    {formatCardPreview(card.frontPreview) || t("browse.no_text")}
                                 </Text>
                                 <View className="flex-row items-center mt-2">
                                     <MaterialIcons

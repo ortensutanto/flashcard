@@ -57,9 +57,22 @@ interface KpiItem {
     extraSub?: string;
 }
 
+const STABILITY_UNIT_MAP: Record<string, { d: string; m: string; y: string }> = {
+    en: { d: "d", m: "m", y: "y" },
+    id: { d: "hr", m: "bln", y: "thn" },
+    ja: { d: "日", m: "ヶ月", y: "年" },
+    zh: { d: "天", m: "月", y: "年" },
+    es: { d: "d", m: "m", y: "a" }
+};
+
+function localizeStabilityLabel(label: string, lang: string): string {
+    const units = STABILITY_UNIT_MAP[lang] ?? STABILITY_UNIT_MAP.en;
+    return label.replace(/([dmy])$/, (u) => units[u as "d" | "m" | "y"] ?? u);
+}
+
 export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBottom = 100 }) => {
     const db = useSQLiteContext();
-    const { t } = useAppSettings();
+    const { t, settings } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
     const mode = isDark ? "dark" : "light";
@@ -641,7 +654,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
 
         const items: { label: string; detailLabel?: string; count: number; extra?: number }[] =
             fsrsExplorerTab === "stability"
-                ? data.stabilityBins.map((b) => ({ label: b.label, count: b.count, extra: undefined }))
+                ? data.stabilityBins.map((b) => ({ label: localizeStabilityLabel(b.label, settings.language), count: b.count, extra: undefined }))
                 : fsrsExplorerTab === "difficulty"
                 ? data.difficultyBins.map((b) => ({ label: b.label, count: b.count, extra: undefined }))
                 : hourlyBuckets;
