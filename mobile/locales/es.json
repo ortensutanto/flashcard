@@ -27,7 +27,8 @@
     "help_section_concepts": "Resumen y Conceptos",
     "help_section_interactive": "Tours Interactivos y Práctica",
     "select_language_title": "Seleccionar Idioma",
-    "a11y_close_help": "Cerrar ayuda y guías"
+    "a11y_close_help": "Cerrar ayuda y guías",
+    "close": "Cerrar"
   },
   "profile": {
     "title": "Perfil y Cuentas",
@@ -704,6 +705,8 @@
     "review_heatmap": "Mapa de actividad",
     "days_active": "{count} días activos",
     "days_active_one": "1 día activo",
+    "prev_day": "Día anterior",
+    "next_day": "Día siguiente",
     "total_reviews": "Total de repasos",
     "days_studied": "Días estudiados",
     "daily_average": "Promedio diario",

@@ -21,6 +21,7 @@ import {
     requestNotificationPermission,
     scheduleDailyStudyReminder
 } from "../../services/notifications";
+import { palette, controlTokens } from "../../constants/theme";
 
 const GOAL_OPTIONS = [10, 20, 30, 50, 100, 200];
 const REMINDER_TIMES = ["08:00", "13:00", "18:00", "20:00", "22:00"];
@@ -30,6 +31,9 @@ export default function NotificationsSettingsScreen() {
     const { settings, updateSettings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
+    const canvasBg = palette.canvas[mode];
 
     const [badgeData, setBadgeData] = useState<BadgeData | null>(null);
 
@@ -99,42 +103,60 @@ export default function NotificationsSettingsScreen() {
     const goalCards = settings.dailyGoalCards || 50;
     const progressPct = Math.min(Math.round((todayReviews / goalCards) * 100), 100);
 
+    const cardSurface = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.card
+    };
+
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: t("notifications.title"),
-                    headerShadowVisible: false
+                    headerShadowVisible: false,
+                    headerTintColor: tokens.primaryText,
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: tokens.title
+                    }
                 }}
             />
 
-            <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
-                <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 mb-5 p-4">
+            <ScrollView className="flex-1 px-6 pt-5" showsVerticalScrollIndicator={false}>
+                <View style={cardSurface} className="mb-5 p-4">
                     <View className="flex-row items-baseline gap-2">
-                        <Text className="text-base font-bold text-gray-800 dark:text-gray-100">
+                        <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">
                             {t("notifications.daily_goal")}
                         </Text>
-                        <Text className="text-sm text-gray-500 dark:text-gray-400 flex-1">
+                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] flex-1">
                             {goalCards} {t("notifications.daily_goal_sub")}
                         </Text>
                     </View>
 
                     <View className="mt-4">
                         <View className="flex-row justify-between items-center mb-1.5">
-                            <Text className="text-sm text-gray-500 dark:text-gray-400">
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px]">
                                 {t("notifications.today_progress")}
                             </Text>
-                            <Text className="text-sm font-bold text-primary-800 dark:text-primary-300">
+                            <Text style={{ color: tokens.highlight }} className="text-[13px] font-bold">
                                 {progressPct}%
                             </Text>
                         </View>
-                        <View className="h-2 w-full bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                        <View
+                            style={{ backgroundColor: tokens.controlFillRaise, borderRadius: tokens.controlRadius }}
+                            className="h-2 w-full overflow-hidden"
+                        >
                             <View
-                                className="h-full bg-primary-800 dark:bg-primary-500 rounded-full"
-                                style={{ width: `${progressPct}%` }}
+                                style={{ backgroundColor: tokens.highlight, width: `${progressPct}%` }}
+                                className="h-full"
                             />
                         </View>
-                        <Text className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-2">
                             {t("notifications.cards_reviewed")
                                 .replace("{count}", String(todayReviews))
                                 .replace("{goal}", String(goalCards))}
@@ -153,16 +175,17 @@ export default function NotificationsSettingsScreen() {
                                     accessibilityState={{ selected: isSelected }}
                                     accessibilityLabel={`${goal} ${t("notifications.daily_goal_sub")}`}
                                     onPress={() => handleSelectGoal(goal)}
-                                    className={`flex-1 min-w-[64px] h-12 rounded-lg border items-center justify-center ${
-                                        isSelected
-                                            ? "bg-primary-800 border-primary-800"
-                                            : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                    }`}
+                                    style={{
+                                        backgroundColor: isSelected
+                                            ? tokens.controlFillSelected
+                                            : tokens.controlFillRaise,
+                                        borderRadius: tokens.controlRadius
+                                    }}
+                                    className="flex-1 min-w-[64px] min-h-[44px] items-center justify-center"
                                 >
                                     <Text
-                                        className={`text-sm font-bold ${
-                                            isSelected ? "text-white" : "text-gray-700 dark:text-gray-300"
-                                        }`}
+                                        style={{ color: isSelected ? tokens.title : tokens.primaryText }}
+                                        className="text-[15px] font-bold"
                                     >
                                         {goal}
                                     </Text>
@@ -172,22 +195,23 @@ export default function NotificationsSettingsScreen() {
                     </View>
                 </View>
 
-                <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 mb-5 overflow-hidden">
-                    <View className="flex-row items-center gap-3.5 px-4 py-4">
-                        <MaterialIcons name="notifications" size={20} color={isDark ? "#B4ACBE" : "#8E8496"} />
+                <View style={cardSurface} className="mb-5 overflow-hidden">
+                    <View className="min-h-[56px] flex-row items-center gap-3.5 px-4 py-3.5">
+                        <MaterialIcons name="notifications" size={20} color={tokens.secondaryText} />
                         <View className="flex-1 pr-4">
-                            <Text className="text-base text-gray-800 dark:text-gray-100 font-medium">
+                            <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-medium">
                                 {t("notifications.study_reminder")}
                             </Text>
-                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5">
                                 {t("notifications.reminder_time")}
                             </Text>
                         </View>
                         <Switch
                             value={settings.studyReminderEnabled}
                             onValueChange={handleToggleReminder}
-                            trackColor={{ false: isDark ? "#544A5E" : "#DCD3E4", true: "#73628A" }}
-                            thumbColor="#ffffff"
+                            trackColor={{ false: tokens.controlFillRaise, true: tokens.highlight }}
+                            thumbColor={palette.text.emphasis[mode]}
+                            accessibilityLabel={t("notifications.study_reminder")}
                         />
                     </View>
 
@@ -204,16 +228,17 @@ export default function NotificationsSettingsScreen() {
                                         accessibilityState={{ selected: isSelected }}
                                         accessibilityLabel={timeStr}
                                         onPress={() => handleSelectTime(timeStr)}
-                                        className={`flex-1 h-12 rounded-lg border items-center justify-center ${
-                                            isSelected
-                                                ? "bg-primary-800 border-primary-800"
-                                                : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                        }`}
+                                        style={{
+                                            backgroundColor: isSelected
+                                                ? tokens.controlFillSelected
+                                                : tokens.controlFillRaise,
+                                            borderRadius: tokens.controlRadius
+                                        }}
+                                        className="flex-1 min-h-[44px] items-center justify-center"
                                     >
                                         <Text
-                                            className={`text-sm font-bold ${
-                                                isSelected ? "text-white" : "text-gray-700 dark:text-gray-300"
-                                            }`}
+                                            style={{ color: isSelected ? tokens.title : tokens.primaryText }}
+                                            className="text-[13px] font-bold"
                                         >
                                             {timeStr}
                                         </Text>
@@ -223,7 +248,6 @@ export default function NotificationsSettingsScreen() {
                         </View>
                     ) : null}
                 </View>
-
             </ScrollView>
         </SafeAreaView>
     );

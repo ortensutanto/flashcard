@@ -27,7 +27,8 @@
     "help_section_concepts": "基本ガイドと仕組み",
     "help_section_interactive": "対話型ツアーと練習デッキ",
     "select_language_title": "表示言語を選択",
-    "a11y_close_help": "ヘルプとガイドを閉じる"
+    "a11y_close_help": "ヘルプとガイドを閉じる",
+    "close": "閉じる"
   },
   "profile": {
     "title": "プロフィールとアカウント",
@@ -704,6 +705,8 @@
     "review_heatmap": "学習ヒートマップ",
     "days_active": "活動日数 {count}日",
     "days_active_one": "活動日数 1日",
+    "prev_day": "前日",
+    "next_day": "翌日",
     "total_reviews": "合計レビュー数",
     "days_studied": "学習した割合",
     "daily_average": "1日平均",

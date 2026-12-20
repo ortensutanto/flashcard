@@ -5,7 +5,8 @@ import {
     ScrollView,
     TouchableOpacity,
     ActivityIndicator,
-    RefreshControl
+    RefreshControl,
+    useWindowDimensions
 } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useColorScheme } from "nativewind";
@@ -26,8 +27,6 @@ interface UserStatsContentProps {
 }
 
 const FORECAST_RANGE_DAYS = 14;
-
-type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
 interface StatRowProps {
     label: string;
@@ -75,6 +74,12 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
         borderRadius: tokens.controlRadius,
         ...tokens.controlShadow.chip
     };
+    const { width: windowWidth } = useWindowDimensions();
+    // Expanded width (tablet, iPad Split View wide half, landscape) reflows the
+    // summary band and caps the reading measure. Split View narrow windows fall
+    // back to the phone layout automatically.
+    const isExpanded = windowWidth >= 700;
+    const contentMaxWidth = 840;
     const scrollRef = useRef<ScrollView>(null);
 
     const [viewMode, setViewMode] = useState<"summary" | "details">("summary");
@@ -288,13 +293,14 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                 <View style={cardSurface} className="p-4 mb-3.5">
                     <View className="flex-row flex-wrap">
                         {allKpis.map((item, idx) => {
-                            const isRight = idx % 2 === 1;
-                            const isBottom = idx >= 2;
+                            const columns = isExpanded ? 4 : 2;
+                            const isRight = idx % columns !== 0;
+                            const isBottom = idx >= columns;
                             return (
                                 <View
                                     key={item.id}
                                     style={{
-                                        width: "50%",
+                                        width: `${100 / (isExpanded ? 4 : 2)}%`,
                                         paddingLeft: isRight ? 14 : 0,
                                         paddingRight: isRight ? 0 : 14,
                                         paddingTop: isBottom ? 12 : 0,
@@ -305,13 +311,13 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                         borderTopColor: tokens.hairline
                                     }}
                                 >
-                                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium">
+                                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium" numberOfLines={2}>
                                         {item.label}
                                     </Text>
                                     <Text style={{ color: tokens.emphasisText }} className="text-[20px] font-bold mt-0.5" numberOfLines={1}>
                                         {item.value}
                                     </Text>
-                                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5" numberOfLines={1}>
+                                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5" numberOfLines={2}>
                                         {item.sub}
                                     </Text>
                                     {item.extraSub ? (
@@ -381,7 +387,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                                 backgroundColor: isSel ? tokens.controlFillSelected : tokens.controlFillRaise,
                                                 borderRadius: tokens.controlRadius
                                             }}
-                                            className="flex-1 flex-row items-center justify-between px-2.5 py-2"
+                                            className="flex-1 min-h-[44px] flex-row items-center justify-between px-2.5 py-2"
                                         >
                                             <View className="flex-row items-center gap-2 flex-1 pr-1">
                                                 <View
@@ -463,7 +469,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                                 backgroundColor: isSel ? tokens.controlFillSelected : tokens.controlFillRaise,
                                                 borderRadius: tokens.controlRadius
                                             }}
-                                            className="flex-1 items-center py-2 px-1"
+                                            className="flex-1 min-h-[44px] items-center justify-center py-2 px-1"
                                         >
                                             <Text style={{ color: r.textColor }} className="text-[13px] font-bold" numberOfLines={1}>
                                                 {r.label}
@@ -516,7 +522,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                             : tokens.controlFill,
                                         borderRadius: tokens.controlRadius
                                     }}
-                                    className="flex-row items-center gap-1.5 px-3 py-2"
+                                    className="min-h-[44px] flex-row items-center gap-1.5 px-3 py-2"
                                 >
                                     <MaterialIcons
                                         name={badge.unlocked ? "emoji-events" : "radio-button-unchecked"}
@@ -601,10 +607,10 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
     };
 
     const renderFsrsExplorerCard = (data: UserGlobalStats) => {
-        const tabs: { key: "stability" | "difficulty" | "hourly"; label: string; icon: IconName }[] = [
-            { key: "stability", label: t("stats.fsrs_tab_stability"), icon: "verified-user" },
-            { key: "difficulty", label: t("stats.fsrs_tab_difficulty"), icon: "speed" },
-            { key: "hourly", label: t("stats.fsrs_tab_hourly"), icon: "schedule" }
+        const tabs: { key: "stability" | "difficulty" | "hourly"; label: string }[] = [
+            { key: "stability", label: t("stats.fsrs_tab_stability") },
+            { key: "difficulty", label: t("stats.fsrs_tab_difficulty") },
+            { key: "hourly", label: t("stats.fsrs_tab_hourly") }
         ];
 
         const hourlyBuckets: { label: string; detailLabel: string; count: number; extra: number }[] = [];
@@ -676,17 +682,12 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                     backgroundColor: active ? tokens.controlFillSelected : "transparent",
                                     borderRadius: tokens.controlRadius
                                 }}
-                                className="flex-1 flex-row items-center justify-center py-2 px-1.5 gap-1"
+                                className="flex-1 min-h-[44px] items-center justify-center px-2"
                             >
-                                <MaterialIcons
-                                    name={tab.icon}
-                                    size={13}
-                                    color={active ? tokens.highlight : tokens.mutedText}
-                                />
                                 <Text
                                     style={{ color: active ? tokens.title : tokens.secondaryText }}
                                     className="text-[13px] font-bold"
-                                    numberOfLines={1}
+                                    numberOfLines={2}
                                 >
                                     {tab.label}
                                 </Text>
@@ -729,7 +730,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                 className="flex-1 items-center justify-end h-full"
                             >
                                 {item.count > 0 && isSel && (
-                                    <Text style={{ color: tokens.highlight }} className="text-[10px] font-bold mb-1" numberOfLines={1}>
+                                    <Text style={{ color: tokens.highlight }} className="text-[11px] font-bold mb-1" numberOfLines={1}>
                                         {item.count}
                                     </Text>
                                 )}
@@ -761,9 +762,9 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                 <Text
                                     numberOfLines={1}
                                     style={{ color: isSel ? tokens.title : tokens.secondaryText }}
-                                    className={`text-[9px] ${isSel ? "font-bold" : ""}`}
+                                    className={`text-[11px] ${isSel ? "font-bold" : ""}`}
                                 >
-                                    {item.label}
+                                    {idx % 3 === 0 || isSel ? item.label : " "}
                                 </Text>
                             </TouchableOpacity>
                         );
@@ -910,7 +911,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
             }
         >
             {stats && (
-                <>
+                <View style={{ width: "100%", maxWidth: contentMaxWidth, alignSelf: "center" }}>
                     <View style={{ backgroundColor: tokens.controlFill, borderRadius: tokens.controlRadius, ...tokens.controlShadow.chip }} className="p-1 flex-row mb-4">
                         {(["summary", "details"] as const).map((tabKey) => {
                             const active = viewMode === tabKey;
@@ -925,7 +926,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                                         backgroundColor: active ? tokens.controlFillSelected : "transparent",
                                         borderRadius: tokens.controlRadius
                                     }}
-                                    className="flex-1 py-2.5 items-center justify-center"
+                                    className="flex-1 min-h-[44px] items-center justify-center"
                                 >
                                     <Text
                                         style={{ color: active ? tokens.title : tokens.secondaryText }}
@@ -939,7 +940,7 @@ export const UserStatsContent: React.FC<UserStatsContentProps> = ({ paddingBotto
                     </View>
 
                     {viewMode === "summary" ? renderSummaryView(stats) : renderDetailsView(stats)}
-                </>
+                </View>
             )}
         </ScrollView>
     );

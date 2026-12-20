@@ -151,9 +151,12 @@ teal: {
         dark: "#3E6B50"
     },
 
-heatmap: {
-        light: ["#EAEAEA", "#CBC5EA", "#9684AC", "#73628A", "#4E7D5F"],
-        dark: ["#332E36", "#3D3740", "#5F5468", "#9684AC", "#9CC9AA"]
+// Review heatmap: one sage ladder per theme, from "nothing here" to the
+    // accent. Reading volume, so the empty cell must stay quieter than the card
+    // and the top tier must be the palette's sage, not a second hue.
+    heatmap: {
+        light: ["#3E4C3F", "#506552", "#687F61", "#8EA67F", "#B8D0AA"],
+        dark: ["#2A312B", "#3B503D", "#56745B", "#7FA07E", "#A9C29A"]
     },
 
     cardState: {

@@ -27,7 +27,8 @@
     "help_section_concepts": "Ringkasan & Konsep",
     "help_section_interactive": "Tur & Latihan Interaktif",
     "select_language_title": "Pilih Bahasa Antarmuka",
-    "a11y_close_help": "Tutup bantuan dan panduan"
+    "a11y_close_help": "Tutup bantuan dan panduan",
+    "close": "Tutup"
   },
   "profile": {
     "title": "Profil & Akun",
@@ -704,6 +705,8 @@
     "review_heatmap": "Kalender aktivitas ulasan",
     "days_active": "Aktif {count} hari",
     "days_active_one": "Aktif 1 hari",
+    "prev_day": "Hari sebelumnya",
+    "next_day": "Hari berikutnya",
     "total_reviews": "Total ulasan",
     "days_studied": "Hari belajar",
     "daily_average": "Rata-rata harian",

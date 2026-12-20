@@ -27,7 +27,8 @@
     "help_section_concepts": "核心概念与指南",
     "help_section_interactive": "互动导览与练习牌组",
     "select_language_title": "选择界面语言",
-    "a11y_close_help": "关闭帮助与指南"
+    "a11y_close_help": "关闭帮助与指南",
+    "close": "关闭"
   },
   "profile": {
     "title": "个人资料与账号",
@@ -704,6 +705,8 @@
     "review_heatmap": "复习热力图",
     "days_active": "活跃 {count} 天",
     "days_active_one": "活跃 1 天",
+    "prev_day": "前一天",
+    "next_day": "后一天",
     "total_reviews": "总复习次数",
     "days_studied": "学习天数占比",
     "daily_average": "日均复习",

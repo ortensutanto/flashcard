@@ -14,12 +14,16 @@ import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { changePasswordApi } from "../../services/auth";
+import { palette, controlTokens } from "../../constants/theme";
 
 export default function ChangePasswordScreen() {
     const router = useRouter();
     const { settings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
+    const canvasBg = palette.canvas[mode];
 
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
@@ -60,10 +64,11 @@ export default function ChangePasswordScreen() {
         }
     };
 
-    const fieldClass =
-        "bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3 flex-row items-center";
-    const labelClass = "text-primary-900 dark:text-primary-400 text-base font-bold mb-2";
-    const fieldIconColor = isDark ? "#B4ACBE" : "#8E8496";
+    const fieldStyle = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
 
     const renderField = (
         labelKey: string,
@@ -79,17 +84,21 @@ export default function ChangePasswordScreen() {
         } = {}
     ) => (
         <View className="mb-5">
-            <Text className={labelClass}>{t(labelKey)}</Text>
-            <View className={fieldClass}>
+            <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium mb-2">
+                {t(labelKey)}
+            </Text>
+            <View style={fieldStyle} className="min-h-[48px] flex-row items-center px-4 py-3">
                 <TextInput
-                    className="flex-1 text-base text-gray-900 dark:text-white p-0"
+                    style={{ color: tokens.primaryText }}
+                    className="flex-1 text-[15px] p-0"
                     value={value}
                     onChangeText={onChangeText}
                     placeholder={t(placeholderKey)}
-                    placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                    placeholderTextColor={tokens.secondaryText}
                     secureTextEntry={options.secureTextEntry}
                     keyboardType={options.keyboardType}
                     autoCapitalize={options.autoCapitalize}
+                    accessibilityLabel={t(labelKey)}
                 />
                 {options.showVisibleIcon ? (
                     <TouchableOpacity
@@ -101,7 +110,7 @@ export default function ChangePasswordScreen() {
                         <MaterialIcons
                             name={options.secureTextEntry ? "visibility" : "visibility-off"}
                             size={20}
-                            color={fieldIconColor}
+                            color={tokens.secondaryText}
                         />
                     </TouchableOpacity>
                 ) : null}
@@ -110,23 +119,32 @@ export default function ChangePasswordScreen() {
     );
 
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: t("profile.change_password"),
-                    headerShadowVisible: false
+                    headerShadowVisible: false,
+                    headerTintColor: tokens.primaryText,
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: tokens.title
+                    }
                 }}
             />
 
             <ScrollView
-                className="flex-1 px-6 pt-6"
+                className="flex-1 px-6 pt-5"
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
             >
                 {renderField(
                     "profile.current_password",
                     "profile.current_password_placeholder",
-                                        currentPassword,
+                    currentPassword,
                     setCurrentPassword,
                     {
                         secureTextEntry: !showCurrentPassword,
@@ -138,7 +156,7 @@ export default function ChangePasswordScreen() {
                 {renderField(
                     "profile.new_password",
                     "profile.new_password_placeholder",
-                                        newPassword,
+                    newPassword,
                     setNewPassword,
                     {
                         secureTextEntry: !showNewPassword,
@@ -150,7 +168,7 @@ export default function ChangePasswordScreen() {
                 {renderField(
                     "profile.confirm_new_password",
                     "profile.confirm_new_password_placeholder",
-                                        confirmNewPassword,
+                    confirmNewPassword,
                     setConfirmNewPassword,
                     { secureTextEntry: !showNewPassword }
                 )}
@@ -161,14 +179,16 @@ export default function ChangePasswordScreen() {
                     activeOpacity={0.85}
                     accessibilityRole="button"
                     accessibilityState={{ disabled: submitting }}
-                    className={`h-12 rounded-xl items-center justify-center mb-3 ${
-                        submitting ? "bg-gray-300 dark:bg-gray-700" : "bg-primary-800"
-                    }`}
+                    style={{
+                        backgroundColor: submitting ? tokens.controlFillRaise : tokens.highlight,
+                        borderRadius: tokens.controlRadius
+                    }}
+                    className="min-h-[48px] items-center justify-center mb-3"
                 >
                     {submitting ? (
-                        <ActivityIndicator color="#ffffff" size="small" />
+                        <ActivityIndicator color={tokens.secondaryText} size="small" />
                     ) : (
-                        <Text className="text-white font-bold text-base">
+                        <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
                             {t("profile.update_password_button")}
                         </Text>
                     )}
@@ -178,9 +198,9 @@ export default function ChangePasswordScreen() {
                     onPress={() => router.back()}
                     disabled={submitting}
                     accessibilityRole="button"
-                    className="h-12 items-center justify-center mb-6"
+                    className="min-h-[48px] items-center justify-center mb-6"
                 >
-                    <Text className="text-gray-500 dark:text-gray-400 font-bold text-base">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[15px] font-medium">
                         {t("profile.cancel")}
                     </Text>
                 </TouchableOpacity>

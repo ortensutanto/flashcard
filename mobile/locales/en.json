@@ -27,7 +27,8 @@
     "help_section_concepts": "Overview & Concepts",
     "help_section_interactive": "Interactive Tours & Practice",
     "select_language_title": "Select Interface Language",
-    "a11y_close_help": "Close help and guides"
+    "a11y_close_help": "Close help and guides",
+    "close": "Close"
   },
   "profile": {
     "title": "Profile & Accounts",
@@ -704,6 +705,8 @@
     "review_heatmap": "Review heatmap",
     "days_active": "{count} days active",
     "days_active_one": "1 day active",
+    "prev_day": "Previous day",
+    "next_day": "Next day",
     "total_reviews": "Total reviews",
     "days_studied": "Days studied",
     "daily_average": "Daily average",

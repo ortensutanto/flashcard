@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, useWindowDimensions } from "react-native";
 import Svg, { Rect, Text as SvgText, G } from "react-native-svg";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColorScheme } from "nativewind";
@@ -21,6 +21,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     longestStreak = 0
 }) => {
     const { colorScheme } = useColorScheme();
+    const { fontScale } = useWindowDimensions();
     const { t, settings } = useAppSettings();
     const isDark = colorScheme === "dark";
     const tokens = controlTokens(isDark);
@@ -43,10 +44,15 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     const selectedDay = effectiveDateStr ? days.find((d) => d.dateStr === effectiveDateStr) ?? null : null;
     const scrollRef = useRef<ScrollView>(null);
 
-    const cellSize = 14;
+    // Chart text follows the system font scale; the grid grows with it so the
+    // cells stay proportionate and readable instead of shrinking the labels.
+    const chartScale = Math.min(Math.max(fontScale, 1), 1.4);
+    const cellSize = Math.round(14 * chartScale);
     const cellGap = 4;
-    const labelOffsetX = 30;
-    const labelOffsetY = 18;
+    const labelOffsetX = Math.round(30 * chartScale);
+    const labelOffsetY = Math.round(18 * chartScale);
+    const svgFontSize = Math.round(10 * chartScale);
+    const monthHeaderY = Math.round(11 * chartScale);
     const labelColor = isDark ? palette.text.secondary.dark : palette.text.secondary.light;
     const weekCount = 53;
 
@@ -104,6 +110,20 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
 
     const scrollToNow = () => {
         scrollRef.current?.scrollTo({ x: gridWidth, animated: false });
+    };
+
+    const selectedIdx = selectedDay ? days.findIndex((d) => d.dateStr === selectedDay.dateStr) : -1;
+    const canStepBack = selectedIdx > 0;
+    const canStepForward = selectedIdx >= 0 && selectedIdx < days.length - 1;
+    const stepDay = (delta: number) => {
+        if (selectedIdx < 0) return;
+        const next = Math.min(days.length - 1, Math.max(0, selectedIdx + delta));
+        if (next === selectedIdx) return;
+        setHasClearedSelection(false);
+        setSelectedDateStr(days[next].dateStr);
+        // Keep the selected cell in view when stepping with the footer controls.
+        const weekX = labelOffsetX + Math.floor(next / 7) * (cellSize + cellGap);
+        scrollRef.current?.scrollTo({ x: Math.max(0, weekX - 60), animated: true });
     };
 
     return (
@@ -167,8 +187,8 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                                 <SvgText
                                     key={idx}
                                     x={m.x}
-                                    y={12}
-                                    fontSize="10"
+                                    y={monthHeaderY}
+                                    fontSize={svgFontSize}
                                     fontWeight="bold"
                                     fill={labelColor}
                                 >
@@ -182,8 +202,8 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                                 <SvgText
                                     key={row}
                                     x={4}
-                                    y={labelOffsetY + row * (cellSize + cellGap) + 11}
-                                    fontSize="10"
+                                    y={labelOffsetY + row * (cellSize + cellGap) + Math.round(11 * chartScale)}
+                                    fontSize={svgFontSize}
                                     fontWeight="bold"
                                     fill={labelColor}
                                 >
@@ -210,7 +230,10 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                                             rx={3}
                                             ry={3}
                                             fill={fillColor}
-                                            stroke={isSelected ? (isDark ? palette.primary.dark : palette.primary.default) : "none"}
+                                            opacity={
+                                                selectedDay && selectedDay.dateStr !== day.dateStr ? 0.45 : 1
+                                            }
+                                            stroke={isSelected ? (isDark ? palette.text.primary.dark : palette.text.primary.light) : "none"}
                                             strokeWidth={isSelected ? 2 : 0}
                                             accessibilityLabel={`${dayLabel(day)} — ${t("stats.cards_reviewed").replace("{count}", String(day.count))}`}
                                             onPress={() => {
@@ -238,6 +261,26 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                                 : t("stats.cards_reviewed").replace("{count}", String(selectedDay.count))}
                         </Text>
                     </View>
+                    <TouchableOpacity
+                        onPress={() => stepDay(-1)}
+                        disabled={!canStepBack}
+                        style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: canStepBack ? 1 : 0.35 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("stats.prev_day")}
+                        accessibilityState={{ disabled: !canStepBack }}
+                    >
+                        <MaterialIcons name="chevron-left" size={24} color={tokens.secondaryText} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        onPress={() => stepDay(1)}
+                        disabled={!canStepForward}
+                        style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: canStepForward ? 1 : 0.35 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("stats.next_day")}
+                        accessibilityState={{ disabled: !canStepForward }}
+                    >
+                        <MaterialIcons name="chevron-right" size={24} color={tokens.secondaryText} />
+                    </TouchableOpacity>
                     <TouchableOpacity
                         onPress={() => {
                             setHasClearedSelection(true);

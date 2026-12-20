@@ -12,6 +12,7 @@ import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../db/helpers/app-settings-context";
 import { SUPPORTED_LANGUAGES, SupportedLanguage } from "../db/helpers/i18n";
+import { controlTokens } from "../constants/theme";
 
 interface SettingsContentProps {
     paddingBottom?: number;
@@ -25,49 +26,13 @@ interface SettingsContentProps {
 
 type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
-interface SettingsRowProps {
+interface HelpGuideItem {
+    id: string;
     icon: IconName;
-    label: string;
-    subtitle?: string;
-    rightBadge?: string;
-    onPress: () => void;
-    isLast?: boolean;
+    title: string;
+    subtitle: string;
+    onPress?: () => void;
 }
-
-const SettingsRow: React.FC<SettingsRowProps> = ({
-    icon,
-    label,
-    subtitle,
-    rightBadge,
-    onPress,
-    isLast
-}) => (
-    <TouchableOpacity
-        activeOpacity={0.7}
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        className={`flex-row items-center gap-3.5 px-4 py-4 ${
-            isLast ? "" : "border-b border-gray-200 dark:border-gray-700"
-        }`}
-    >
-        <MaterialIcons name={icon} size={20} color="#8E8496" />
-        <View className="flex-1 pr-2">
-            <Text className="text-gray-800 dark:text-gray-100 text-base font-medium">{label}</Text>
-            {subtitle ? (
-                <Text className="text-gray-500 dark:text-gray-400 text-sm mt-0.5">{subtitle}</Text>
-            ) : null}
-        </View>
-        {rightBadge ? (
-            <View className="px-2.5 py-1 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-800 mr-1">
-                <Text className="text-xs font-bold text-primary-800 dark:text-primary-300">
-                    {rightBadge}
-                </Text>
-            </View>
-        ) : null}
-        <MaterialIcons name="chevron-right" size={18} color="#B4ACBE" />
-    </TouchableOpacity>
-);
 
 export const SettingsContent: React.FC<SettingsContentProps> = ({
     paddingBottom = 110,
@@ -82,7 +47,22 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
     const { settings, updateSettings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
-    const primaryIconColor = isDark ? "#B7A8C6" : "#5F4F73";
+    const tokens = controlTokens(isDark);
+
+    const cardSurface = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.card
+    };
+    const raisedSurface = {
+        backgroundColor: tokens.controlFillRaise,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
+    const rowStyle = {
+        borderBottomWidth: 1,
+        borderBottomColor: tokens.hairline
+    };
 
     const [isLanguageModalVisible, setIsLanguageModalVisible] = useState(false);
     const [isHelpModalVisible, setIsHelpModalVisible] = useState(false);
@@ -97,14 +77,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
         onOpenFsrsGuide ||
         onOpenDemoDeck
     );
-
-    interface HelpGuideItem {
-        id: string;
-        icon: IconName;
-        title: string;
-        subtitle: string;
-        onPress?: () => void;
-    }
 
     const conceptGuideCandidates: HelpGuideItem[] = [
         {
@@ -158,71 +130,166 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
         }
     };
 
+    const renderRow = (
+        icon: IconName,
+        label: string,
+        subtitle: string,
+        onPress: () => void,
+        options?: { badge?: string; isLast?: boolean }
+    ) => (
+        <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            style={options?.isLast ? undefined : rowStyle}
+            className="min-h-[56px] flex-row items-center gap-3.5 px-4 py-3.5"
+        >
+            <MaterialIcons name={icon} size={20} color={tokens.secondaryText} />
+            <View className="flex-1 pr-2">
+                <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-medium">
+                    {label}
+                </Text>
+                {subtitle ? (
+                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5">
+                        {subtitle}
+                    </Text>
+                ) : null}
+            </View>
+            {options?.badge ? (
+                <Text style={{ color: tokens.highlight }} className="text-[13px] font-bold mr-1">
+                    {options.badge}
+                </Text>
+            ) : null}
+            <MaterialIcons name="chevron-right" size={18} color={tokens.secondaryText} />
+        </TouchableOpacity>
+    );
+
+    const renderModalPanel = (children: React.ReactNode) => (
+        <View
+            accessibilityViewIsModal
+            style={{
+                width: "100%",
+                maxWidth: 420,
+                maxHeight: "88%",
+                backgroundColor: tokens.controlFill,
+                borderRadius: tokens.controlRadius,
+                ...tokens.controlShadow.card
+            }}
+            className="p-6"
+        >
+            {children}
+        </View>
+    );
+
+    const renderPanelHeader = (
+        icon: IconName,
+        title: string,
+        onClose: () => void,
+        closeLabel: string
+    ) => (
+        <>
+            <View className="flex-row justify-between items-center pb-3">
+                <View className="flex-row items-center gap-2.5 flex-1 pr-2">
+                    <MaterialIcons name={icon} size={18} color={tokens.highlight} />
+                    <Text style={{ color: tokens.title }} className="text-[20px] font-bold flex-1" numberOfLines={2}>
+                        {title}
+                    </Text>
+                </View>
+                <TouchableOpacity
+                    activeOpacity={0.6}
+                    onPress={onClose}
+                    accessibilityRole="button"
+                    accessibilityLabel={closeLabel}
+                    style={{ width: 44, height: 44, marginRight: -8, alignItems: "center", justifyContent: "center" }}
+                >
+                    <MaterialIcons name="close" size={22} color={tokens.primaryText} />
+                </TouchableOpacity>
+            </View>
+            <View style={{ height: 1, backgroundColor: tokens.hairline }} className="mb-3" />
+        </>
+    );
+
+    const renderGuideRow = (guide: HelpGuideItem, isLast: boolean) => (
+        <TouchableOpacity
+            key={guide.id}
+            activeOpacity={0.7}
+            onPress={() => handleTriggerGuide(guide.onPress)}
+            accessibilityRole="button"
+            style={isLast ? undefined : rowStyle}
+            className="min-h-[56px] flex-row items-center gap-3.5 px-4 py-3.5"
+        >
+            <MaterialIcons name={guide.icon} size={20} color={tokens.secondaryText} />
+            <View className="flex-1 pr-2">
+                <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-medium">
+                    {guide.title}
+                </Text>
+                <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5 leading-4">
+                    {guide.subtitle}
+                </Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={18} color={tokens.secondaryText} />
+        </TouchableOpacity>
+    );
+
     return (
         <>
             <ScrollView
-                className="flex-1 px-6 pt-6"
+                className="flex-1 px-6 pt-5"
                 contentContainerStyle={{ paddingBottom }}
                 showsVerticalScrollIndicator={false}
             >
-                <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                    <SettingsRow
-                        icon="person"
-                        label={t("settings.profile_accounts")}
-                        subtitle={t("settings.profile_sub")}
-                        onPress={() => router.push("/settings/profile" as any)}
-                    />
-
-                    <SettingsRow
-                        icon="public"
-                        label={t("settings.interface_language")}
-                        subtitle={`${currentLanguageOption.nativeName} (${currentLanguageOption.englishName})`}
-                        rightBadge={currentLanguageOption.shortLabel}
-                        onPress={() => setIsLanguageModalVisible(true)}
-                    />
-
-                    <SettingsRow
-                        icon="photo-library"
-                        label={t("settings.learning_setting")}
-                        subtitle={t("settings.learning_sub")}
-                        onPress={() => router.push("/settings/learning" as any)}
-                    />
-
-                    <SettingsRow
-                        icon="notifications"
-                        label={t("settings.notifications_goals")}
-                        subtitle={t("settings.notifications_sub")}
-                        onPress={() => router.push("/settings/notifications" as any)}
-                    />
-
-                    <SettingsRow
-                        icon="contrast"
-                        label={t("settings.appearance")}
-                        subtitle={t("settings.appearance_sub")}
-                        onPress={() => router.push("/settings/appearance" as any)}
-                    />
-
-                    <SettingsRow
-                        icon="sync"
-                        label={t("settings.synchronization")}
-                        subtitle={t("settings.sync_sub")}
-                        onPress={() => router.push("/settings/sync" as any)}
-                        isLast={!hasAnyHelpGuide}
-                    />
-
-                    {hasAnyHelpGuide && (
-                        <SettingsRow
-                            icon="support"
-                            label={t("settings.help_center")}
-                            subtitle={t("settings.help_center_sub")}
-                            onPress={() => setIsHelpModalVisible(true)}
-                            isLast
-                        />
+                <View style={cardSurface} className="overflow-hidden">
+                    {renderRow(
+                        "person",
+                        t("settings.profile_accounts"),
+                        t("settings.profile_sub"),
+                        () => router.push("/settings/profile" as any)
                     )}
+                    {renderRow(
+                        "public",
+                        t("settings.interface_language"),
+                        `${currentLanguageOption.nativeName} (${currentLanguageOption.englishName})`,
+                        () => setIsLanguageModalVisible(true),
+                        { badge: currentLanguageOption.shortLabel }
+                    )}
+                    {renderRow(
+                        "school",
+                        t("settings.learning_setting"),
+                        t("settings.learning_sub"),
+                        () => router.push("/settings/learning" as any)
+                    )}
+                    {renderRow(
+                        "notifications",
+                        t("settings.notifications_goals"),
+                        t("settings.notifications_sub"),
+                        () => router.push("/settings/notifications" as any)
+                    )}
+                    {renderRow(
+                        "contrast",
+                        t("settings.appearance"),
+                        t("settings.appearance_sub"),
+                        () => router.push("/settings/appearance" as any)
+                    )}
+                    {renderRow(
+                        "sync",
+                        t("settings.synchronization"),
+                        t("settings.sync_sub"),
+                        () => router.push("/settings/sync" as any),
+                        { isLast: !hasAnyHelpGuide }
+                    )}
+                    {hasAnyHelpGuide
+                        ? renderRow(
+                              "support",
+                              t("settings.help_center"),
+                              t("settings.help_center_sub"),
+                              () => setIsHelpModalVisible(true),
+                              { isLast: true }
+                          )
+                        : null}
                 </View>
             </ScrollView>
 
-            {/* Interface Language Picker Modal */}
             <Modal
                 visible={isLanguageModalVisible}
                 transparent
@@ -230,108 +297,88 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 statusBarTranslucent
                 onRequestClose={() => setIsLanguageModalVisible(false)}
             >
-                <View className="flex-1 bg-black/55 justify-center items-center px-5 py-6">
+                <View className="flex-1 bg-black/50 justify-center items-center px-5 py-6">
                     <Pressable
                         className="absolute inset-0"
                         onPress={() => setIsLanguageModalVisible(false)}
+                        accessible={false}
                     />
-
-                    <View
-                        accessibilityViewIsModal
-                        className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
-                        style={{
-                            shadowColor: "#000",
-                            shadowOpacity: isDark ? 0.55 : 0.2,
-                            shadowRadius: 32,
-                            shadowOffset: { width: 0, height: 14 },
-                            elevation: 20
-                        }}
-                    >
-                        <View className="px-5 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700 flex-row items-center justify-between">
-                            <View className="flex-row items-center gap-2.5 flex-1">
-                                <View className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                    <MaterialIcons name="public" size={18} color={primaryIconColor} />
-                                </View>
-                                <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1" numberOfLines={1}>
-                                    {t("settings.select_language_title")}
-                                </Text>
-                            </View>
-                            <TouchableOpacity
-                                activeOpacity={0.75}
-                                onPress={() => setIsLanguageModalVisible(false)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                className="w-8 h-8 rounded-lg items-center justify-center"
-                            >
-                                <MaterialIcons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <View className="p-4 gap-2">
-                            {SUPPORTED_LANGUAGES.map((lang) => {
-                                const isSelected = settings.language === lang.code;
-                                return (
-                                    <TouchableOpacity
-                                        key={lang.code}
-                                        activeOpacity={0.75}
-                                        accessibilityRole="radio"
-                                        accessibilityState={{ selected: isSelected }}
-                                        onPress={() => {
-                                            updateSettings({ language: lang.code });
-                                            setIsLanguageModalVisible(false);
-                                            onLanguageChange?.(lang.code);
-                                        }}
-                                        className={`flex-row items-center justify-between px-4 py-3.5 rounded-xl border ${
-                                            isSelected
-                                                ? "bg-primary-50 dark:bg-primary-950/60 border-primary-300 dark:border-primary-800"
-                                                : "bg-gray-50 dark:bg-gray-800/70 border-gray-200 dark:border-gray-700"
-                                        }`}
-                                    >
-                                        <View className="flex-row items-center gap-3 flex-1">
-                                            <View
-                                                className={`w-9 h-9 rounded-lg items-center justify-center border ${
-                                                    isSelected
-                                                        ? "bg-primary-800 dark:bg-primary-600 border-primary-800 dark:border-primary-500"
-                                                        : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                                }`}
+                    {renderModalPanel(
+                        <>
+                            {renderPanelHeader(
+                                "public",
+                                t("settings.select_language_title"),
+                                () => setIsLanguageModalVisible(false),
+                                t("settings.close")
+                            )}
+                            <ScrollView showsVerticalScrollIndicator={false}>
+                                <View className="gap-2">
+                                    {SUPPORTED_LANGUAGES.map((lang) => {
+                                        const isSelected = settings.language === lang.code;
+                                        return (
+                                            <TouchableOpacity
+                                                key={lang.code}
+                                                activeOpacity={0.75}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{ selected: isSelected }}
+                                                onPress={() => {
+                                                    updateSettings({ language: lang.code });
+                                                    setIsLanguageModalVisible(false);
+                                                    onLanguageChange?.(lang.code);
+                                                }}
+                                                style={{
+                                                    backgroundColor: isSelected
+                                                        ? tokens.controlFillSelected
+                                                        : tokens.controlFillRaise,
+                                                    borderRadius: tokens.controlRadius
+                                                }}
+                                                className="min-h-[56px] flex-row items-center justify-between px-4 py-3"
                                             >
-                                                <Text
-                                                    className={`text-xs font-bold ${
-                                                        isSelected ? "text-white" : "text-gray-700 dark:text-gray-300"
-                                                    }`}
-                                                >
-                                                    {lang.shortLabel}
-                                                </Text>
-                                            </View>
-                                            <View className="flex-1">
-                                                <Text
-                                                    className={`text-sm font-bold ${
-                                                        isSelected
-                                                            ? "text-primary-900 dark:text-primary-200"
-                                                            : "text-gray-800 dark:text-gray-100"
-                                                    }`}
-                                                >
-                                                    {lang.nativeName}
-                                                </Text>
-                                                <Text className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                                    {lang.englishName}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                        <MaterialIcons
-                                            name={isSelected ? "check-circle" : "radio-button-unchecked"}
-                                            size={22}
-                                            color={isSelected ? primaryIconColor : isDark ? "#655C74" : "#B4ACBE"}
-                                        />
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
-                    </View>
+                                                <View className="flex-row items-center gap-3 flex-1">
+                                                    <View
+                                                        style={{
+                                                            minWidth: 36,
+                                                            backgroundColor: isSelected
+                                                                ? tokens.highlight
+                                                                : tokens.controlFill,
+                                                            borderRadius: tokens.controlRadius
+                                                        }}
+                                                        className="h-9 px-2 items-center justify-center"
+                                                    >
+                                                        <Text
+                                                            style={{ color: isSelected ? tokens.highlightInk : tokens.secondaryText }}
+                                                            className="text-[13px] font-bold"
+                                                        >
+                                                            {lang.shortLabel}
+                                                        </Text>
+                                                    </View>
+                                                    <View className="flex-1">
+                                                        <Text
+                                                            style={{ color: isSelected ? tokens.title : tokens.emphasisText }}
+                                                            className="text-[15px] font-bold"
+                                                        >
+                                                            {lang.nativeName}
+                                                        </Text>
+                                                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5">
+                                                            {lang.englishName}
+                                                        </Text>
+                                                    </View>
+                                                </View>
+                                                <MaterialIcons
+                                                    name={isSelected ? "check-circle" : "radio-button-unchecked"}
+                                                    size={22}
+                                                    color={isSelected ? tokens.highlight : tokens.mutedText}
+                                                />
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            </ScrollView>
+                        </>
+                    )}
                 </View>
             </Modal>
 
-            {/* Consolidated Help & Guides Modal */}
             <Modal
                 visible={isHelpModalVisible}
                 transparent
@@ -339,124 +386,49 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 statusBarTranslucent
                 onRequestClose={() => setIsHelpModalVisible(false)}
             >
-                <View className="flex-1 bg-black/55 justify-center items-center px-5 py-6">
+                <View className="flex-1 bg-black/50 justify-center items-center px-5 py-6">
                     <Pressable
                         className="absolute inset-0"
                         onPress={() => setIsHelpModalVisible(false)}
                         accessibilityLabel={t("settings.a11y_close_help")}
+                        accessible={false}
                     />
-
-                    <View
-                        accessibilityViewIsModal
-                        className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
-                        style={{
-                            maxHeight: "88%",
-                            shadowColor: "#000",
-                            shadowOpacity: isDark ? 0.55 : 0.2,
-                            shadowRadius: 32,
-                            shadowOffset: { width: 0, height: 14 },
-                            elevation: 20
-                        }}
-                    >
-                        <View className="px-5 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700 flex-row items-center justify-between gap-2">
-                            <View className="flex-row items-center gap-2.5 flex-1">
-                                <View className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                    <MaterialIcons name="support" size={18} color={primaryIconColor} />
-                                </View>
-                                <Text className="text-base font-bold text-gray-900 dark:text-gray-100 flex-1" numberOfLines={1}>
-                                    {t("settings.help_center")}
-                                </Text>
-                            </View>
-                            <TouchableOpacity
-                                activeOpacity={0.75}
-                                onPress={() => setIsHelpModalVisible(false)}
-                                hitSlop={8}
-                                accessibilityRole="button"
-                                accessibilityLabel={t("settings.a11y_close_help")}
-                                className="w-8 h-8 rounded-lg items-center justify-center"
-                            >
-                                <MaterialIcons name="close" size={20} color={isDark ? "#B4ACBE" : "#655C74"} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <ScrollView
-                            showsVerticalScrollIndicator={false}
-                            bounces={false}
-                            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20 }}
-                        >
-                            {conceptGuides.length > 0 && (
-                                <View className="mb-5">
-                                    <Text className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2.5">
-                                        {t("settings.help_section_concepts")}
-                                    </Text>
-                                    <View className="bg-gray-50 dark:bg-gray-800/70 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                                        {conceptGuides.map((guide, idx) => (
-                                            <TouchableOpacity
-                                                key={guide.id}
-                                                activeOpacity={0.75}
-                                                onPress={() => handleTriggerGuide(guide.onPress)}
-                                                accessibilityRole="button"
-                                                className={`flex-row items-center gap-3.5 px-4 py-3.5 ${
-                                                    idx === conceptGuides.length - 1
-                                                        ? ""
-                                                        : "border-b border-gray-200 dark:border-gray-700"
-                                                }`}
-                                            >
-                                                <View className="w-9 h-9 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                                    <MaterialIcons name={guide.icon} size={18} color={primaryIconColor} />
-                                                </View>
-                                                <View className="flex-1 pr-2">
-                                                    <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">
-                                                        {guide.title}
-                                                    </Text>
-                                                    <Text className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-4">
-                                                        {guide.subtitle}
-                                                    </Text>
-                                                </View>
-                                                <MaterialIcons name="chevron-right" size={18} color="#B4ACBE" />
-                                            </TouchableOpacity>
-                                        ))}
-                                    </View>
-                                </View>
+                    {renderModalPanel(
+                        <>
+                            {renderPanelHeader(
+                                "support",
+                                t("settings.help_center"),
+                                () => setIsHelpModalVisible(false),
+                                t("settings.a11y_close_help")
                             )}
-
-                            {interactiveGuides.length > 0 && (
-                                <View>
-                                    <Text className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2.5">
-                                        {t("settings.help_section_interactive")}
-                                    </Text>
-                                    <View className="bg-gray-50 dark:bg-gray-800/70 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                                        {interactiveGuides.map((guide, idx) => (
-                                            <TouchableOpacity
-                                                key={guide.id}
-                                                activeOpacity={0.75}
-                                                onPress={() => handleTriggerGuide(guide.onPress)}
-                                                accessibilityRole="button"
-                                                className={`flex-row items-center gap-3.5 px-4 py-3.5 ${
-                                                    idx === interactiveGuides.length - 1
-                                                        ? ""
-                                                        : "border-b border-gray-200 dark:border-gray-700"
-                                                }`}
-                                            >
-                                                <View className="w-9 h-9 rounded-lg bg-primary-50 dark:bg-primary-950/70 border border-primary-200 dark:border-primary-900 items-center justify-center">
-                                                    <MaterialIcons name={guide.icon} size={18} color={primaryIconColor} />
-                                                </View>
-                                                <View className="flex-1 pr-2">
-                                                    <Text className="text-sm font-bold text-gray-800 dark:text-gray-100">
-                                                        {guide.title}
-                                                    </Text>
-                                                    <Text className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-4">
-                                                        {guide.subtitle}
-                                                    </Text>
-                                                </View>
-                                                <MaterialIcons name="chevron-right" size={18} color="#B4ACBE" />
-                                            </TouchableOpacity>
-                                        ))}
+                            <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+                                {conceptGuides.length > 0 && (
+                                    <View className="mb-5">
+                                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-bold mb-2">
+                                            {t("settings.help_section_concepts")}
+                                        </Text>
+                                        <View style={raisedSurface} className="overflow-hidden">
+                                            {conceptGuides.map((guide, idx) =>
+                                                renderGuideRow(guide, idx === conceptGuides.length - 1)
+                                            )}
+                                        </View>
                                     </View>
-                                </View>
-                            )}
-                        </ScrollView>
-                    </View>
+                                )}
+                                {interactiveGuides.length > 0 && (
+                                    <View>
+                                        <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-bold mb-2">
+                                            {t("settings.help_section_interactive")}
+                                        </Text>
+                                        <View style={raisedSurface} className="overflow-hidden">
+                                            {interactiveGuides.map((guide, idx) =>
+                                                renderGuideRow(guide, idx === interactiveGuides.length - 1)
+                                            )}
+                                        </View>
+                                    </View>
+                                )}
+                            </ScrollView>
+                        </>
+                    )}
                 </View>
             </Modal>
         </>

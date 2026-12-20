@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView } from "react-native";
 import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { palette, controlTokens } from "../../constants/theme";
@@ -38,6 +38,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
 
     const [rangeDays, setRangeDays] = useState<7 | 14>(14);
     const [selectedIdx, setSelectedIdx] = useState<number>(0);
+    const [chartViewport, setChartViewport] = useState(0);
 
     const visibleDays = days.slice(0, rangeDays);
     const activeIdx = selectedIdx < visibleDays.length ? selectedIdx : 0;
@@ -49,6 +50,13 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
     const track = isDark ? palette.surfaceSubtle.dark : palette.surfaceSubtle.light;
 
     const maxCount = Math.max(1, ...visibleDays.map((d) => d.count));
+    // Each day gets a full-height slot, at least 40 pt wide. When 14 slots do
+    // not fit, the chart scrolls horizontally instead of shrinking the targets.
+    const slotWidth = chartViewport > 0
+        ? Math.max(40, chartViewport / Math.max(1, visibleDays.length))
+        : 40;
+    const chartWidth = slotWidth * visibleDays.length;
+    const chartScrolls = chartViewport > 0 && chartWidth > chartViewport + 1;
 
     return (
         <View
@@ -81,7 +89,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                                     backgroundColor: active ? tokens.controlFillSelected : "transparent",
                                     borderRadius: tokens.controlRadius
                                 }}
-                                className="px-2.5 py-1"
+                                className="min-h-[44px] px-3 justify-center"
                             >
                                 <Text
                                     style={{ color: active ? tokens.title : tokens.secondaryText }}
@@ -111,6 +119,14 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                 </View>
             )}
 
+            <View onLayout={(e) => setChartViewport(e.nativeEvent.layout.width)}>
+                <ScrollView
+                    horizontal
+                    scrollEnabled={chartScrolls}
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ flexGrow: 1 }}
+                >
+                    <View style={{ width: chartWidth }}>
             <View className="flex-row items-end" style={{ height: CHART_HEIGHT }}>
                 {visibleDays.map((day, idx) => {
                     const isToday = idx === 0;
@@ -127,12 +143,13 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                             onPress={() => setSelectedIdx(idx)}
                             accessibilityRole="button"
                             accessibilityState={{ selected: isSelected }}
-                            className="flex-1 items-center justify-end h-full"
+                            style={{ width: slotWidth }}
+                            className="items-center justify-end h-full"
                         >
                             {day.count > 0 && isSelected && (
                                 <Text
                                     style={{ color: tokens.highlight }}
-                                    className="text-[10px] font-bold mb-1"
+                                    className="text-[11px] font-bold mb-1"
                                     numberOfLines={1}
                                 >
                                     {day.count}
@@ -176,11 +193,12 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                             key={day.dateStr}
                             activeOpacity={0.75}
                             onPress={() => setSelectedIdx(idx)}
-                            className="flex-1 items-center py-0.5"
+                            style={{ width: slotWidth }}
+                            className="items-center py-1"
                         >
                             <Text
                                 numberOfLines={1}
-                                className={`text-[10px] ${
+                                className={`text-[11px] ${
                                     isSelected || idx === 0 ? "font-bold" : ""
                                 }`}
                                 style={{
@@ -191,11 +209,18 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ days }) => {
                                         : tokens.secondaryText
                                 }}
                             >
-                                {idx === 0 ? t("stats.today") : formatWeekday(day.dateStr, day.label)}
+                                {rangeDays === 7 || idx === 0 || isSelected || idx % 2 === 0
+                                    ? idx === 0
+                                        ? t("stats.today")
+                                        : formatWeekday(day.dateStr, day.label)
+                                    : " "}
                             </Text>
                         </TouchableOpacity>
                     );
                 })}
+            </View>
+                    </View>
+                </ScrollView>
             </View>
 
             <View style={{ borderTopWidth: 1, borderTopColor: tokens.hairline }} className="mt-4 pt-2">

@@ -13,12 +13,16 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useColorScheme } from "nativewind";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { useSync } from "../../hooks/useSync";
+import { palette, controlTokens } from "../../constants/theme";
 
 export default function SyncSettingsScreen() {
     const router = useRouter();
     const { settings, updateSettings, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
+    const canvasBg = palette.canvas[mode];
     const {
         syncState,
         pendingCounts,
@@ -28,6 +32,17 @@ export default function SyncSettingsScreen() {
     } = useSync();
 
     const isSignedIn = Boolean(settings.authToken);
+
+    const cardSurface = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.card
+    };
+    const raisedSurface = {
+        backgroundColor: tokens.controlFillRaise,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
 
     const formatLastSync = () => {
         if (!lastSyncAt) return null;
@@ -42,65 +57,73 @@ export default function SyncSettingsScreen() {
 
     const lastSyncText = formatLastSync();
 
+    const statusTone = !isSignedIn
+        ? palette.rating.hard[mode]
+        : syncState === "error"
+        ? palette.rating.again[mode]
+        : tokens.highlight;
+
+    const statusText = !isSignedIn
+        ? t("sync.status_guest")
+        : syncState === "syncing"
+        ? t("sync.status_syncing")
+        : syncState === "error"
+        ? lastError || "Sync failed"
+        : pendingCounts.total > 0
+        ? `${pendingCounts.total} ${t("sync.status_pending")}`
+        : `${t("sync.status_connected")}${lastSyncText ? ` • ${lastSyncText}` : ""}`;
+
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: t("sync.title"),
-                    headerShadowVisible: false
+                    headerShadowVisible: false,
+                    headerTintColor: tokens.primaryText,
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: tokens.title
+                    }
                 }}
             />
 
-            <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
+            <ScrollView className="flex-1 px-6 pt-5" showsVerticalScrollIndicator={false}>
                 {!isSignedIn && (
-                    <View className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 rounded-xl mb-5 flex-row items-center gap-3">
-                        <MaterialIcons name="info-outline" size={20} color="#b45309" />
-                        <Text className="text-amber-900 dark:text-amber-200 text-base flex-1">
+                    <View style={raisedSurface} className="p-4 mb-5 flex-row items-center gap-3">
+                        <MaterialIcons name="info-outline" size={20} color={palette.rating.hard[mode]} />
+                        <Text style={{ color: tokens.primaryText }} className="text-[15px] flex-1">
                             {t("sync.sync_disabled_hint")}
                         </Text>
                     </View>
                 )}
 
-                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
+                <View style={cardSurface} className="p-4 mb-5">
                     <View className="flex-row justify-between items-center">
                         <View className="flex-row items-center gap-3 flex-1 pr-3">
                             {!isSignedIn ? (
-                                <MaterialIcons name="person" size={20} color={isDark ? "#fbbf24" : "#b45309"} />
+                                <MaterialIcons name="person" size={20} color={palette.rating.hard[mode]} />
                             ) : syncState === "syncing" ? (
-                                <ActivityIndicator size="small" color={isDark ? "#B7A8C6" : "#5F4F73"} />
+                                <ActivityIndicator size="small" color={tokens.highlight} />
                             ) : syncState === "error" ? (
-                                <MaterialIcons name="error-outline" size={20} color={isDark ? "#fb7185" : "#e11d48"} />
+                                <MaterialIcons name="error-outline" size={20} color={palette.rating.again[mode]} />
                             ) : (
-                                <MaterialIcons name="cloud-done" size={20} color={isDark ? "#CBC5EA" : "#4A7080"} />
+                                <MaterialIcons name="cloud-done" size={20} color={tokens.highlight} />
                             )}
 
                             <View className="flex-1">
-                                <Text className="text-gray-800 dark:text-gray-100 text-base font-bold">
+                                <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-bold">
                                     {syncState === "error" ? t("sync.status_error") : t("sync.sync_status")}
                                 </Text>
                                 <Text
-                                    className={`text-base font-medium mt-0.5 ${
-                                        !isSignedIn
-                                            ? "text-amber-600 dark:text-amber-400"
-                                            : syncState === "syncing"
-                                            ? "text-primary-700 dark:text-primary-400"
-                                            : syncState === "error"
-                                            ? "text-rose-600 dark:text-rose-400"
-                                            : pendingCounts.total > 0
-                                            ? "text-primary-700 dark:text-primary-400"
-                                            : "text-primary-700 dark:text-primary-400"
-                                    }`}
-                                    numberOfLines={1}
+                                    style={{ color: statusTone }}
+                                    className="text-[13px] font-medium mt-0.5"
+                                    numberOfLines={2}
                                 >
-                                    {!isSignedIn
-                                        ? t("sync.status_guest")
-                                        : syncState === "syncing"
-                                        ? t("sync.status_syncing")
-                                        : syncState === "error"
-                                        ? lastError || "Sync failed"
-                                        : pendingCounts.total > 0
-                                        ? `${pendingCounts.total} ${t("sync.status_pending")}`
-                                        : `${t("sync.status_connected")}${lastSyncText ? ` • ${lastSyncText}` : ""}`}
+                                    {statusText}
                                 </Text>
                             </View>
                         </View>
@@ -110,9 +133,12 @@ export default function SyncSettingsScreen() {
                                 activeOpacity={0.85}
                                 onPress={() => router.push("/settings/profile" as any)}
                                 accessibilityRole="button"
-                                className="h-12 px-4 rounded-xl bg-primary-800 items-center justify-center"
+                                style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                                className="min-h-[44px] px-4 items-center justify-center"
                             >
-                                <Text className="text-white text-sm font-bold">Sign In</Text>
+                                <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
+                                    {t("profile.sign_in")}
+                                </Text>
                             </TouchableOpacity>
                         ) : (
                             <TouchableOpacity
@@ -121,19 +147,23 @@ export default function SyncSettingsScreen() {
                                 disabled={syncState === "syncing"}
                                 accessibilityRole="button"
                                 accessibilityState={{ disabled: syncState === "syncing" }}
-                                className={`h-12 px-4 rounded-xl flex-row items-center gap-1.5 justify-center ${
-                                    syncState === "syncing" ? "bg-gray-100 dark:bg-gray-800" : "bg-primary-800"
-                                }`}
+                                style={{
+                                    backgroundColor:
+                                        syncState === "syncing" ? tokens.controlFillRaise : tokens.highlight,
+                                    borderRadius: tokens.controlRadius
+                                }}
+                                className="min-h-[44px] px-4 flex-row items-center gap-1.5 justify-center"
                             >
                                 <MaterialIcons
                                     name="sync"
                                     size={16}
-                                    color={syncState === "syncing" ? (isDark ? "#B4ACBE" : "#8E8496") : "#ffffff"}
+                                    color={syncState === "syncing" ? tokens.secondaryText : tokens.highlightInk}
                                 />
                                 <Text
-                                    className={`text-sm font-bold ${
-                                        syncState === "syncing" ? "text-gray-500 dark:text-gray-400" : "text-white"
-                                    }`}
+                                    style={{
+                                        color: syncState === "syncing" ? tokens.secondaryText : tokens.highlightInk
+                                    }}
+                                    className="text-[15px] font-medium"
                                 >
                                     {t("sync.sync_now")}
                                 </Text>
@@ -142,13 +172,19 @@ export default function SyncSettingsScreen() {
                     </View>
                 </View>
 
-                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-5">
-                    <View className="flex-row justify-between items-center pb-4 mb-4 border-b border-gray-200 dark:border-gray-700">
+                <View style={cardSurface} className="p-4 mb-5">
+                    <View
+                        style={{ borderBottomWidth: 1, borderBottomColor: tokens.hairline }}
+                        className="flex-row justify-between items-center pb-4 mb-4"
+                    >
                         <View className="flex-1 pr-4">
-                            <Text className={`text-base font-bold ${isSignedIn ? "text-gray-800 dark:text-gray-100" : "text-gray-500 dark:text-gray-400"}`}>
+                            <Text
+                                style={{ color: isSignedIn ? tokens.emphasisText : tokens.secondaryText }}
+                                className="text-[15px] font-bold"
+                            >
                                 {t("sync.auto_sync")}
                             </Text>
-                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5">
                                 {t("sync.auto_sync_sub")}
                             </Text>
                         </View>
@@ -156,17 +192,21 @@ export default function SyncSettingsScreen() {
                             value={settings.autoSync}
                             disabled={!isSignedIn}
                             onValueChange={(val) => updateSettings({ autoSync: val })}
-                            trackColor={{ false: "#DCD3E4", true: "#5F4F73" }}
-                            thumbColor="#ffffff"
+                            trackColor={{ false: tokens.controlFillRaise, true: tokens.highlight }}
+                            thumbColor={palette.text.emphasis[mode]}
+                            accessibilityLabel={t("sync.auto_sync")}
                         />
                     </View>
 
                     <View className="flex-row justify-between items-center">
                         <View className="flex-1 pr-4">
-                            <Text className={`text-base font-bold ${isSignedIn ? "text-gray-800 dark:text-gray-100" : "text-gray-500 dark:text-gray-400"}`}>
+                            <Text
+                                style={{ color: isSignedIn ? tokens.emphasisText : tokens.secondaryText }}
+                                className="text-[15px] font-bold"
+                            >
                                 {t("sync.metered")}
                             </Text>
-                            <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5">
                                 {t("sync.metered_sub")}
                             </Text>
                         </View>
@@ -174,17 +214,21 @@ export default function SyncSettingsScreen() {
                             value={settings.syncMetered}
                             disabled={!isSignedIn}
                             onValueChange={(val) => updateSettings({ syncMetered: val })}
-                            trackColor={{ false: "#DCD3E4", true: "#5F4F73" }}
-                            thumbColor="#ffffff"
+                            trackColor={{ false: tokens.controlFillRaise, true: tokens.highlight }}
+                            thumbColor={palette.text.emphasis[mode]}
+                            accessibilityLabel={t("sync.metered")}
                         />
                     </View>
                 </View>
 
-                <View className="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 mb-6">
-                    <Text className={`text-base font-bold ${isSignedIn ? "text-gray-800 dark:text-gray-100" : "text-gray-500 dark:text-gray-400"}`}>
+                <View style={cardSurface} className="p-4 mb-6">
+                    <Text
+                        style={{ color: isSignedIn ? tokens.emphasisText : tokens.secondaryText }}
+                        className="text-[15px] font-bold"
+                    >
                         {t("sync.network_timeout")}
                     </Text>
-                    <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5 mb-4">
+                    <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5 mb-4">
                         {t("sync.timeout_sub")}
                     </Text>
 
@@ -199,22 +243,20 @@ export default function SyncSettingsScreen() {
                                     onPress={() => updateSettings({ networkTimeoutSec: sec })}
                                     accessibilityRole="button"
                                     accessibilityState={{ selected: isSelected, disabled: isDisabled }}
-                                    className={`flex-1 py-3.5 rounded-lg border items-center ${
-                                        isSelected
-                                            ? "bg-primary-800 border-primary-800"
-                                            : isDisabled
-                                            ? "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700"
-                                            : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700"
-                                    }`}
+                                    style={{
+                                        backgroundColor: isSelected
+                                            ? tokens.controlFillSelected
+                                            : tokens.controlFillRaise,
+                                        borderRadius: tokens.controlRadius,
+                                        opacity: isDisabled ? 0.5 : 1
+                                    }}
+                                    className="flex-1 min-h-[44px] items-center justify-center"
                                 >
                                     <Text
-                                        className={`text-sm font-bold ${
-                                            isSelected
-                                                ? "text-white"
-                                                : isDisabled
-                                                ? "text-gray-400 dark:text-gray-500"
-                                                : "text-gray-700 dark:text-gray-300"
-                                        }`}
+                                        style={{
+                                            color: isSelected ? tokens.title : tokens.primaryText
+                                        }}
+                                        className="text-[13px] font-bold"
                                     >
                                         {sec >= 60 ? `${Math.round(sec / 60)}m` : `${sec}s`}
                                     </Text>

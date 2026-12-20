@@ -14,12 +14,16 @@ import { useColorScheme } from "nativewind";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useAppSettings } from "../../db/helpers/app-settings-context";
 import { updateProfileApi } from "../../services/auth";
+import { palette, controlTokens } from "../../constants/theme";
 
 export default function ProfileSettingsScreen() {
     const router = useRouter();
     const { settings, updateSettings, logout, t } = useAppSettings();
     const { colorScheme } = useColorScheme();
     const isDark = colorScheme === "dark";
+    const mode = isDark ? "dark" : "light";
+    const tokens = controlTokens(isDark);
+    const canvasBg = palette.canvas[mode];
 
     const isSignedIn = Boolean(settings.authToken);
 
@@ -90,32 +94,52 @@ export default function ProfileSettingsScreen() {
         ]);
     };
 
-    const fieldClass =
-        "bg-gray-100 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3 flex-row items-center";
-    const labelClass = "text-primary-900 dark:text-primary-400 text-base font-bold mb-2";
-    const fieldIconColor = isDark ? "#B4ACBE" : "#8E8496";
+    const cardSurface = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.card
+    };
+    const raisedSurface = {
+        backgroundColor: tokens.controlFillRaise,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
+    const fieldStyle = {
+        backgroundColor: tokens.controlFill,
+        borderRadius: tokens.controlRadius,
+        ...tokens.controlShadow.chip
+    };
 
     return (
-        <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-950" edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: canvasBg }} edges={["bottom", "left", "right"]}>
             <Stack.Screen
                 options={{
                     title: t("profile.title"),
-                    headerShadowVisible: false
+                    headerShadowVisible: false,
+                    headerTintColor: tokens.primaryText,
+                    headerStyle: {
+                        backgroundColor: canvasBg
+                    },
+                    headerTitleStyle: {
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: tokens.title
+                    }
                 }}
             />
 
             <ScrollView
-                className="flex-1 px-6 pt-6"
+                className="flex-1 px-6 pt-5"
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
             >
                 {!isSignedIn ? (
-                    <View className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 mb-5">
-                        <MaterialIcons name="account-circle" size={32} color={isDark ? "#B4ACBE" : "#8E8496"} />
-                        <Text className="text-lg font-bold text-gray-800 dark:text-gray-100 mt-3">
+                    <View style={cardSurface} className="p-5 mb-5">
+                        <MaterialIcons name="account-circle" size={32} color={tokens.secondaryText} />
+                        <Text style={{ color: tokens.emphasisText }} className="text-[17px] font-bold mt-3">
                             {t("profile.guest_account")}
                         </Text>
-                        <Text className="text-base text-gray-500 dark:text-gray-400 mt-1 mb-5">
+                        <Text style={{ color: tokens.secondaryText }} className="text-[15px] mt-1 mb-5">
                             {t("profile.guest_sub")}
                         </Text>
                         <View className="flex-row gap-3">
@@ -123,17 +147,21 @@ export default function ProfileSettingsScreen() {
                                 activeOpacity={0.85}
                                 accessibilityRole="button"
                                 onPress={() => router.push("/login" as any)}
-                                className="flex-1 h-12 items-center justify-center rounded-xl bg-primary-800"
+                                style={{ backgroundColor: tokens.highlight, borderRadius: tokens.controlRadius }}
+                                className="flex-1 min-h-[48px] items-center justify-center"
                             >
-                                <Text className="text-white font-bold text-base">{t("profile.sign_in")}</Text>
+                                <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
+                                    {t("profile.sign_in")}
+                                </Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 accessibilityRole="button"
                                 onPress={() => router.push("/register" as any)}
-                                className="flex-1 h-12 items-center justify-center rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700"
+                                style={raisedSurface}
+                                className="flex-1 min-h-[48px] items-center justify-center"
                             >
-                                <Text className="text-gray-800 dark:text-gray-100 font-bold text-base">
+                                <Text style={{ color: tokens.primaryText }} className="text-[15px] font-medium">
                                     {t("profile.register")}
                                 </Text>
                             </TouchableOpacity>
@@ -144,29 +172,37 @@ export default function ProfileSettingsScreen() {
                 {isSignedIn ? (
                     <>
                         <View className="mb-4">
-                            <Text className={labelClass}>{t("profile.username")}</Text>
-                            <View className={fieldClass}>
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium mb-2">
+                                {t("profile.username")}
+                            </Text>
+                            <View style={fieldStyle} className="min-h-[48px] flex-row items-center px-4 py-3">
                                 <TextInput
-                                    className="flex-1 text-base text-gray-900 dark:text-white p-0"
+                                    style={{ color: tokens.primaryText }}
+                                    className="flex-1 text-[15px] p-0"
                                     value={usernameInput}
                                     onChangeText={setUsernameInput}
                                     placeholder={t("profile.username_placeholder")}
-                                    placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                    placeholderTextColor={tokens.secondaryText}
+                                    accessibilityLabel={t("profile.username")}
                                 />
                             </View>
                         </View>
 
                         <View className="mb-5">
-                            <Text className={labelClass}>{t("profile.email")}</Text>
-                            <View className={fieldClass}>
+                            <Text style={{ color: tokens.secondaryText }} className="text-[13px] font-medium mb-2">
+                                {t("profile.email")}
+                            </Text>
+                            <View style={fieldStyle} className="min-h-[48px] flex-row items-center px-4 py-3">
                                 <TextInput
-                                    className="flex-1 text-base text-gray-900 dark:text-white p-0"
+                                    style={{ color: tokens.primaryText }}
+                                    className="flex-1 text-[15px] p-0"
                                     value={emailInput}
                                     onChangeText={setEmailInput}
                                     keyboardType="email-address"
                                     autoCapitalize="none"
                                     placeholder={t("profile.email_placeholder")}
-                                    placeholderTextColor={isDark ? "#B4ACBE" : "#8E8496"}
+                                    placeholderTextColor={tokens.secondaryText}
+                                    accessibilityLabel={t("profile.email")}
                                 />
                             </View>
                         </View>
@@ -175,18 +211,19 @@ export default function ProfileSettingsScreen() {
                             activeOpacity={0.7}
                             accessibilityRole="button"
                             onPress={() => router.push("/settings/change-password" as any)}
-                            className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 mb-5 flex-row items-center gap-3.5 px-4 py-4"
+                            style={cardSurface}
+                            className="mb-5 min-h-[56px] flex-row items-center gap-3.5 px-4 py-3.5"
                         >
-                            <MaterialIcons name="vpn-key" size={20} color={fieldIconColor} />
+                            <MaterialIcons name="vpn-key" size={20} color={tokens.secondaryText} />
                             <View className="flex-1 pr-2">
-                                <Text className="text-base text-gray-800 dark:text-gray-100 font-medium">
+                                <Text style={{ color: tokens.emphasisText }} className="text-[15px] font-medium">
                                     {t("profile.change_password")}
                                 </Text>
-                                <Text className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                                <Text style={{ color: tokens.secondaryText }} className="text-[13px] mt-0.5">
                                     {t("profile.change_password_sub")}
                                 </Text>
                             </View>
-                            <MaterialIcons name="chevron-right" size={18} color="#B4ACBE" />
+                            <MaterialIcons name="chevron-right" size={18} color={tokens.secondaryText} />
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -195,14 +232,16 @@ export default function ProfileSettingsScreen() {
                             activeOpacity={0.85}
                             accessibilityRole="button"
                             accessibilityState={{ disabled: isSaving }}
-                            className={`h-12 rounded-xl items-center justify-center mb-3 ${
-                                isSaving ? "bg-gray-300 dark:bg-gray-700" : "bg-primary-800"
-                            }`}
+                            style={{
+                                backgroundColor: isSaving ? tokens.controlFillRaise : tokens.highlight,
+                                borderRadius: tokens.controlRadius
+                            }}
+                            className="min-h-[48px] items-center justify-center mb-3"
                         >
                             {isSaving ? (
-                                <ActivityIndicator color="#ffffff" size="small" />
+                                <ActivityIndicator color={tokens.secondaryText} size="small" />
                             ) : (
-                                <Text className="text-white font-bold text-base">
+                                <Text style={{ color: tokens.highlightInk }} className="text-[15px] font-medium">
                                     {t("profile.save_changes")}
                                 </Text>
                             )}
@@ -212,9 +251,10 @@ export default function ProfileSettingsScreen() {
                             onPress={handleLogout}
                             activeOpacity={0.85}
                             accessibilityRole="button"
-                            className="h-12 rounded-xl items-center justify-center bg-white dark:bg-gray-900 border border-rose-200 dark:border-rose-900 mb-6"
+                            style={raisedSurface}
+                            className="min-h-[48px] items-center justify-center mb-6"
                         >
-                            <Text className="text-rose-600 dark:text-rose-400 font-bold text-base">
+                            <Text style={{ color: palette.rating.again[mode] }} className="text-[15px] font-medium">
                                 {t("profile.log_out")}
                             </Text>
                         </TouchableOpacity>
